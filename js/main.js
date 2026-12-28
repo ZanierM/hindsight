@@ -247,7 +247,7 @@ function vacancies() {
     add(big(T), c => `Big ground, big history, ${L(c.lg).name}. ${G_.ord(Z.place(c.id))}. Sense of humour useful.`);
     const best = T.filter(top).sort((a, b) => row(b).pts / row(b).p - row(a).pts / row(a).p)[0];
     add(best, c => `${row(c).pts} points from ${row(c).p}. You can only make it worse.`);
-    add(s('Toronto') || s('Vancouver'), c => `The season starts in February, if they can find the pitch.`);
+    add(s('Toronto') || s('Vancouver'), c => 'A short season in the spring, then a proper one from July. Bring boots, and a shovel.');
     add(small(), tiny);
   }
   $('#dock').hidden = true;
@@ -280,7 +280,7 @@ act.anyl = id => {
   );
 };
 const THANKS =
-  'Results, fixtures and match figures from open-matchday and pl-catalogue (github.com/oladeeayo). Squads from open-football-database (github.com/ZOXEXIVO) and football-datasets (github.com/salimt). For personal use only, never for money. Figures by the MakeHuman community (CC0). Movement from the Carnegie Mellon motion capture database, mocap.cs.cmu.edu, made with funding from NSF EIA-0196217. Type: Archivo, Newsreader, Reenie Beanie and Saira, all under the open font licence.';
+  'Results, fixtures and match figures from open-matchday and pl-catalogue (github.com/oladeeayo). Squads from open-football-database (github.com/ZOXEXIVO) and football-datasets (github.com/salimt). Shirt numbers at the biggest clubs from Wikipedia. For personal use only, never for money. Figures by the MakeHuman community (CC0). Movement from the Carnegie Mellon motion capture database, mocap.cs.cmu.edu, made with funding from NSF EIA-0196217. Type: Archivo, Newsreader, Reenie Beanie and Saira, all under the open font licence.';
 let nm = '';
 act.pick = c => {
   c = +c;
@@ -312,16 +312,23 @@ act.sign1 = async c => {
   try {
     localStorage.setItem('hind.name', n);
   } catch {}
-  const [w, p, m] = await files();
-  await wait(20);
-  G_.start(w, p, m, { club: +c, name: n, t0: S.G.t0 });
-  busy = false;
+  try {
+    const [w, p, m] = await files();
+    await wait(20);
+    G_.start(w, p, m, { club: +c, name: n, t0: S.G.t0 });
+  } catch (e) {
+    console.error(e);
+    return toast('The pen ran out. Try signing it again.');
+  } finally {
+    busy = false;
+  }
   shut();
   enter();
   Save.save();
 };
 // ---------- in you come
 function enter() {
+  G_.mendOld();
   colours(S.G.me);
   $('#dock').hidden = false;
   V.tab = 'desk';

@@ -291,6 +291,7 @@ export function clone(M) {
     nst: [...M.nst],
     hc: [...M.hc],
     q: [...M.q],
+    ex: M.ex ? { ...M.ex, was: { ...M.ex.was } } : null,
     ev: [],
     xgl: [],
     fr: null
@@ -997,8 +998,18 @@ function hurt(M, p) {
   M.hurt = p;
 }
 
+/* ten minutes later nobody can hear the shout any more */
+export function hush(M) {
+  const x = M.ex;
+  if (!x) return;
+  M.ex = null;
+  if (x.b) M.boost[x.k] -= x.b;
+  for (const a in x.was) M.tac[x.k][a] = x.was[a];
+  tire(M);
+}
 export function step(M) {
   if (M.over || endCheck(M)) return;
+  if (M.ex && M.t > M.ex.t) hush(M);
   const k = M.k,
     o = 1 - k,
     h = M.h,

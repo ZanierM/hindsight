@@ -10,13 +10,13 @@ export let V = null;
 export const drop = () => {
   V = null;
 };
-const atOf = (i, sp) => {
+const atOf = (i, sp, ease = 0) => {
   if (i < 0) return new Float32Array(NA).fill(34);
   const P = S.G.P,
     q = quals(i),
     o = new Float32Array(NA),
     f = suits(i, sp) * (1 + (P.form[i] - 65) * 0.0006 + (P.mor[i] - 65) * 0.0004);
-  for (let a = 0; a < NA; a++) o[a] = q[a] * f;
+  for (let a = 0; a < NA; a++) o[a] = q[a] * f + ease;
   if (POS[sp] === 'GK' && P.p1[i]) {
     o[16] = 30;
     o[17] = 25;
@@ -47,10 +47,18 @@ const dflt = (s, t) => {
               ? [0.02, 0]
               : [0, 0];
 };
-export const sideOf = (xi, t) => {
+/* a class apart is a class apart, but nobody wins by four every week: past a point the better side eases off and the other one digs in */
+const eased = (X, T) => {
+  const [a, b] = X.map((x, k) => power(x, SHAPES[T[k].sh].s)),
+    s = (a.o + a.d - b.o - b.d) / 2,
+    e = Math.sign(s) * Math.max(0, Math.abs(s) - 4) * EASE;
+  return [-e / 2, e / 2];
+};
+const EASE = 0.5;
+export const sideOf = (xi, t, ease = 0) => {
   const sl = SHAPES[t.sh].s;
   return {
-    at: xi.map((i, k) => atOf(i, sl[k].p)),
+    at: xi.map((i, k) => atOf(i, sl[k].p, ease)),
     shape: shapeOf(t),
     tac: { sh: t.sh, ment: t.ment, press: t.press, line: t.line, direct: t.direct, width: t.width, tempo: t.tempo },
     fit: xi.map(i => (i < 0 ? 60 : S.G.P.fit[i]))
@@ -68,7 +76,8 @@ export function make(id, k, xi, tac, sub, seed) {
     ob = bench(op, ox, 9),
     X = me ? [ox, xi] : [xi, ox],
     T = me ? [os, tac] : [tac, os],
-    M = M_.newMatch(sideOf(X[0], T[0]), sideOf(X[1], T[1]), seed ?? (R() * 2 ** 31) | 0, { neutral: m[6] === 'n' });
+    ez = eased(X, T),
+    M = M_.newMatch(sideOf(X[0], T[0], ez[0]), sideOf(X[1], T[1], ez[1]), seed ?? (R() * 2 ** 31) | 0, { neutral: m[6] === 'n' });
   const ko = q.t === 'K' || (q.t === 'E' && m[5] > 50),
     tie = ko ? q.rd.at(-1).ties.find(t => t[2] === k || t[3] === k) : null;
   let agg = null;
@@ -117,7 +126,8 @@ export function make(id, k, xi, tac, sub, seed) {
     cards: {},
     pens: null,
     plan: G.plan || null,
-    calls: 0
+    calls: 0,
+    ease: ez
   };
   for (const s of [0, 1])
     V.xi[s].forEach((i, j) => {
@@ -153,13 +163,19 @@ export function swap(s, j, inn) {
   V.sub[s] = V.sub[s].filter(x => x !== inn);
   V.who[inn] = { on: Math.max(1, Math.round(V.M.t / 60)), off: 0, s, j, ps: null };
   V.used[s]++;
-  M_.putOn(V.M, p, atOf(inn, sl[j].p), Math.max(80, S.G.P.fit[inn]));
+  M_.putOn(V.M, p, atOf(inn, sl[j].p, V.ease[s]), Math.max(80, S.G.P.fit[inn]));
   V.M.fitk[p] = 1;
   V.say.push([V.M.t, V.M.half, s === V.me ? 'sub' : 'osub', `${last(inn)} on for ${last(out)}.`]);
 }
-export function retactic(s, t) {
+export function retactic(s, t, plan) {
   V.T[s] = { ...V.T[s], ...t };
-  M_.setSide(V.M, s, sideOf(V.xi[s], V.T[s]));
+  if (plan && s === V.me && V.shout) {
+    /* a new plan while they can still hear you: that's what they go back to */
+    for (const a in t)
+      if (a in V.shout.was) V.shout.was[a] = t[a];
+    if (V.M.ex) for (const a in V.M.ex.was) if (a in t) V.M.ex.was[a] = t[a];
+  }
+  M_.setSide(V.M, s, sideOf(V.xi[s], V.T[s], V.ease[s]));
   M_.tire(V.M);
 }
 export const mark = (what, before) => {
@@ -183,15 +199,20 @@ export function shout(k) {
   V.voice = Math.max(0, V.voice - 1);
   if (V.shout) endShout();
   const s = V.me;
-  V.shout = { k, until: V.M.t + 600, was: { ...V.T[s] }, b: x.b ? x.b * pow : 0 };
+  V.shout = { k, was: { ...V.T[s] }, b: x.b ? x.b * pow : 0 };
+  const was = {};
   if (x.b) {
     V.M.boost[s] += V.shout.b;
     M_.tire(V.M);
   } else {
     const t = {};
-    for (const a in x.t) t[a] = clamp((V.T[s][a] || 0) + x.t[a], -2, 2);
+    for (const a in x.t) {
+      was[a] = V.T[s][a] || 0;
+      t[a] = clamp(was[a] + x.t[a], -2, 2);
+    }
     retactic(s, t);
   }
+  V.M.ex = { t: V.M.t + 600, k: s, b: V.shout.b, was };
   mark(`“${x.l}”`, before);
   V.say.push([
     V.M.t,
@@ -206,10 +227,9 @@ function endShout() {
   const s = V.me,
     x = V.shout;
   if (!x) return;
-  if (x.b) {
-    V.M.boost[s] -= x.b;
-    M_.tire(V.M);
-  } else {
+  /* the match itself may have dropped it already */
+  if (V.M.ex) M_.hush(V.M);
+  if (!x.b) {
     const d = SHOUTS.find(z => z.k === x.k).t,
       t = {};
     for (const a in d) t[a] = x.was[a] || 0;
@@ -285,7 +305,7 @@ export function go(secs = 150, level = 1) {
       V.f0 = M.fr.length;
       V.h0 = M.half;
       M_.step(M);
-      if (V.shout && M.t > V.shout.until) endShout();
+      if (V.shout && !M.ex) endShout();
       if (M.t > (V.nextAI ||= 600)) {
         V.nextAI = M.t + 240;
         other();

@@ -997,6 +997,620 @@ export const STORY = [
       ],
       ['Five is a pentagon. Pentagons are fine', 'He looks at you with something like pity.', {}]
     ]
+  },
+  {
+    id: 'ladder',
+    from: 'sheila',
+    t: 'The ladder has gone',
+    b: "Somebody's borrowed the ladder and not brought it back. I can see it from here. It's on the roof, and so is the groundsman.",
+    ch: [
+      ['Get him down', 'He comes down at teatime with four footballs and a frisbee from 1998.', { mor: 2, cash: 0.01 }],
+      ["Leave him, he's happy", "He's got a chair up there now. He waved at the left-back during a corner.", { fan: 3 }],
+      ['Send Frank up', "Frank says it's the best view of a full-back he's ever had. There are now two men on the roof.", { mor: 3 }]
+    ]
+  },
+  {
+    id: 'parking',
+    from: 'chair',
+    t: 'My parking space',
+    b: "Somebody has parked in it. A small yellow car with a cushion in the back. I've been driving round for twenty minutes.",
+    ch: [
+      ["It's Nish's. I'll have a word", "Nish moves it. He moves it eleven inches. He'd measured.", { bd: 3 }],
+      ['Paint you a bigger one', "It's the size of a penalty area. He reverses into it with his arms out.", { bd: 5, cash: -0.01 }],
+      ['First come, first served', 'The players cheer. The chair parks on the centre circle.', { mor: 4, bd: -4 }]
+    ]
+  },
+  {
+    id: 'latvia',
+    from: 'frank',
+    t: 'I have been to Latvia',
+    b: "Four flights, gaffer. One boy. He's very good. He's also eleven. I'd like to claim for a hat.",
+    ch: [
+      ['Pay for the hat', "It's a good hat. He's wearing it indoors.", { cash: -0.01, mor: 1 }],
+      ["Write the boy's name down", "It's on a beer mat, and the beer mat is in the safe. See you in seven years.", { yo: 2 }],
+      ['No more Latvia', 'He looks at the globe on your desk and turns it to Lithuania.', {}]
+    ]
+  },
+  {
+    id: 'bucket',
+    from: 'pat',
+    t: 'The dugout leaks',
+    b: "It's dry everywhere else. I've put a bucket down where you stand.",
+    if: c => c.nx && c.nx.m[1] === c.G.me,
+    ch: [
+      ['Stand in the bucket', "The camera finds you at once. You're a painting now.", { fan: 5 }],
+      ['Fix the roof', "It's fixed. Pat misses the sound.", { cash: -0.03 }],
+      [
+        'Swap dugouts with them',
+        '',
+        {
+          roll: [
+            0.5,
+            ['They spend ninety minutes looking up.', { boost: 0.03 }],
+            ["They'd brought their own bucket. It was a better bucket.", { boost: -0.01 }]
+          ]
+        }
+      ]
+    ]
+  },
+  {
+    id: 'wifi',
+    from: 'nish',
+    t: 'Somebody is using the internet',
+    b: "All of it. It's coming from the boot room. It's either a film or a very long goal.",
+    ch: [
+      ['Go and look', "Nine of them round one phone, watching an old final. They've been crying since extra time.", { mor: 4 }],
+      ['Change the password', "It's thirty-one letters long now, and Pat has written it on the wall.", { coh: 2 }],
+      ['Buy more internet', 'It arrives on a lorry. Nish signs for it like a new father.', { cash: -0.03, tr: 1 }]
+    ]
+  },
+  {
+    id: 'manners',
+    from: 'bev',
+    t: 'A word about manners',
+    b: "I rang one of your players to wish him happy birthday, dear, and he said thank you. That's all. I thought you should know that one of them says thank you.",
+    ch: [
+      ['Which one?', "“Oh, I couldn't say, dear. But I'd keep him.”", { mor: 2 }],
+      ['Start a chart', 'Gold stars. The goalkeeper is winning, and he knows it.', { coh: 4 }]
+    ]
+  },
+  {
+    id: 'throwins',
+    from: 'nish',
+    t: 'We are very bad at throw-ins',
+    b: "We throw it, and then it's theirs. I've watched two hundred. In one of them it hit Anneke.",
+    ch: [
+      ['Practise them all morning', "By noon somebody can reach the car park. It was the chair's car.", { coh: 4, fit: -2, bd: -1 }],
+      ['Throw it to somebody good', 'He writes that down and underlines “somebody good”.', { coh: 2 }],
+      ['Kick it out further up', "It's a theory. Nish has gone to lie down with it.", {}]
+    ]
+  },
+  {
+    id: 'satsumas',
+    from: 'sheila',
+    t: 'Half-time oranges',
+    b: "The greengrocer's shut, so it's satsumas. I've peeled sixty. I can't feel my thumbs.",
+    ch: [
+      ['Satsumas it is', "They're sweet, and they come apart in your hand, like our midfield.", { fit: 2, mor: 1 }],
+      ['Anneke has a drink', "It's green. It has bits in. They run faster, mostly away from it.", { fit: 4, mor: -2 }],
+      ['Give Sheila the day off', 'She comes in anyway, to check. She leaves a note on the satsumas.', { mor: 3 }]
+    ]
+  },
+  {
+    id: 'cup1911',
+    from: 'chair',
+    t: "I've found a cup",
+    b: 'It was behind the boiler. It says 1911 on it, and “Runners-up”, though somebody has had a go at that part with a key.',
+    if: c => !c.G.my.hon.some(h => h.art !== 'star'),
+    ch: [
+      ['Put it in the cabinet', "You tell visitors it's a cup. You don't tell them which.", { fan: 3 }],
+      ['Polish the truth back on', "You'd be amazed how proud people can be of 1911.", { fan: 5, bd: -1 }],
+      ['Give it back to the boiler', 'The boiler goes out that night. Nobody says anything.', { mor: -1 }]
+    ]
+  },
+  {
+    id: 'coat',
+    from: 'pike',
+    t: 'About the coat',
+    b: "Readers want to know where it's from. We've had four hundred letters about your coat and three about the football.",
+    ch: [
+      ["“It's an old one.”", 'By teatime every shop in town has sold out of old ones.', { fan: 4 }],
+      ['“Ask me about the football.”', 'She asks about the football. You both regret it.', { fan: 1, bd: 1 }],
+      ["“Sheila's cousin made it.”", "Sheila's cousin has had to get a second phone.", { fan: 5 }]
+    ]
+  },
+  {
+    id: 'lilac',
+    from: 'chair',
+    t: "My wife's idea",
+    b: "She thinks the away kit should be lilac. She's brought some curtains in to show you.",
+    ch: [
+      ['Lilac it is', 'They look like a box of expensive chocolates. It outsells the last one four to one.', { cash: 0.3, fan: -2, mor: -1 }],
+      ['Keep the curtains, keep the kit', 'The curtains are up in the press room. Everybody says how calm it feels.', { bd: 3 }],
+      ['Let the fans vote', "Lilac loses by nine. The chair's wife has asked for a recount.", { fan: 6, bd: -2 }]
+    ]
+  },
+  {
+    id: 'gordon',
+    from: 'sheila',
+    t: "The school's tortoise",
+    b: "We're minding him for the holidays. He's called Gordon. He's in the centre circle and he won't be hurried.",
+    if: c => !c.cold,
+    ch: [
+      ['Let Gordon watch training', 'He tracks back more than the wingers do. Pat has pointed this out.', { coh: 3, mor: 2 }],
+      ['Put him in the boot room', "He's on the good towels. He has his own peg.", { mor: 3 }],
+      ['Race him', 'The left-back won, but they had to go to the film.', { mor: 4, fit: -1 }]
+    ]
+  },
+  {
+    id: 'icebath',
+    from: 'anneke',
+    t: 'A sandwich',
+    b: "There is a sandwich in the ice bath. It was there yesterday also. I'm not angry. I'm a professional.",
+    ch: [
+      ['Find out whose', "Everybody points at everybody. It's the best teamwork you've seen all month.", { coh: 4 }],
+      ['Ban sandwiches', "By Friday there's a man at the back gate with a coat full of baguettes.", { fit: 2, mor: -3 }],
+      ['Buy a fridge', 'It hums. She has labelled every shelf, and one of the players.', { cash: -0.02, fit: 1 }]
+    ]
+  },
+  {
+    id: 'catjoke',
+    from: 'pat',
+    t: "They've stopped laughing at my joke",
+    b: "The one about the goalkeeper's cat. Nothing. A lad at the back said “is he all right?”",
+    ch: [
+      ['Laugh at the next one', "You laugh too early. He hadn't started.", { mor: 2 }],
+      ["It's the delivery, Pat", "He's out in the car park, rehearsing. There's a pause in it now. It's a very long pause.", { mor: 3 }],
+      ["It's a sad joke, Pat", "“It's a sad cat,” says Pat.", {}]
+    ]
+  },
+  {
+    id: 'scoreboard',
+    from: 'sheila',
+    t: "The scoreboard's stuck",
+    b: "It says HOME 3. It's said it since Tuesday. There hasn't been a match.",
+    if: c => c.nx && c.nx.m[1] === c.G.me,
+    ch: [
+      [
+        'Leave it. It looks nice',
+        '',
+        {
+          roll: [
+            0.5,
+            ['The visitors come out, look up, and talk among themselves.', { boost: 0.03 }],
+            ['The referee makes you cover it with a tablecloth. The tablecloth gets a cheer.', { fan: 3 }]
+          ]
+        }
+      ],
+      ['Mend it', 'It says nil now. Everybody agrees it was better before.', { cash: -0.02 }],
+      [
+        'Bring back the old man with the numbers',
+        "He's eighty-one and he's quick. They sing his name every time he moves a nought.",
+        { fan: 7 }
+      ]
+    ]
+  },
+  {
+    id: 'spelling',
+    from: 'bev',
+    t: 'Spelling',
+    b: "Your letter to my client had two mistakes in it, dear. I've marked it. Seven out of ten. He'd still like to talk.",
+    if: c => c.win,
+    ch: [
+      ['Write it out again', "Nine and a half. She's put a smiley face on it.", { rep: 1 }],
+      ['Blame Pat', "“Pat's is worse, dear. Pat's is just a drawing.”", { mor: 2 }]
+    ]
+  },
+  {
+    id: 'intern',
+    from: 'nish',
+    t: 'I have an intern now',
+    b: "She asked why we do it like that. Nobody's ever asked. I've told everybody to stop what they're doing.",
+    ch: [
+      [
+        'Do it her way',
+        '',
+        {
+          roll: [
+            0.6,
+            ["It's better. It's obviously better. Nish has given her his second-best chair.", { coh: 6 }],
+            ['Her way turns out to be how they did it in 1987. Frank is delighted.', { coh: 1, mor: 2 }]
+          ]
+        }
+      ],
+      ["Because we've always done it like that", 'She writes it down. It sounds worse written down.', {}],
+      [
+        'Give her a laptop',
+        "She's closed forty-one of his forty-four windows. He's grieving, but he's quicker.",
+        { coh: 3, tr: 1, cash: -0.02 }
+      ]
+    ]
+  },
+  {
+    id: 'handshake',
+    from: 'pat',
+    t: 'The handshake',
+    b: "They've got a handshake. It's got nine parts. Kick-off's at three, so they'll have to start it at ten to.",
+    ch: [
+      ['Learn it', 'You get as far as part six and hit Anneke. They love you for it.', { mor: 5 }],
+      ['Cut it to three parts', "There's a meeting. There's a vote. Part seven survives.", { coh: 3 }],
+      ['Normal handshakes', "They shake hands like undertakers. It's quite chilling. Everybody else noticed.", { mor: -2, boost: 0.015 }]
+    ]
+  },
+  {
+    id: 'museum',
+    from: 'chair',
+    t: 'The club museum',
+    b: "I've had a room done out. There's a shirt, a boot and a pie. The pie is from 1974 and it hasn't changed. I've asked what's in it. Nobody knows.",
+    ch: [
+      ['Open it to the public', 'Forty people a day come to look at the pie.', { fan: 5, cash: 0.05 }],
+      ['Have the pie tested', "The laboratory has written back. They'd like to know if there's any more.", { bd: 1 }],
+      ['Add something from this season', 'You give it a whistle. It looks lonely, next to the pie.', { fan: 3, bd: 1 }]
+    ]
+  },
+  {
+    id: 'breakfast',
+    from: 'pat',
+    t: 'Half past twelve',
+    b: "They've moved the kick-off to half past twelve. That's breakfast. I can't be miserable on toast.",
+    if: c => c.nx,
+    ch: [
+      ['Pasta at eight in the morning', 'They eat it in silence, like men in a film about prison.', { fit: 2, mor: -1 }],
+      ['Let them sleep in', 'They arrive with pillow marks on their faces and look marvellous.', { fit: 4, coh: -1 }],
+      ['Pat, you cook', "Eggs. He's a genius with eggs. Nobody can understand why he'd kept it quiet.", { mor: 5 }]
+    ]
+  },
+  {
+    id: 'chipshop',
+    from: 'pike',
+    t: "We've got your team",
+    b: "Our man says he found your team sheet in a chip shop. It's got eleven names on it, and a sausage order. Do you deny it?",
+    if: c => c.nx,
+    ch: [
+      ['“I deny the sausage.”', "That's the headline. You'll be asked about it for years.", { fan: 6 }],
+      ['Change the team', 'You change it back an hour later. Their scout has had a terrible day.', { boost: 0.02, coh: -2 }],
+      ['“No comment, and two pickled eggs.”', 'She delivers them herself.', { fan: 3 }]
+    ]
+  },
+  {
+    id: 'frankstop',
+    from: 'frank',
+    t: 'My wife says I should stop',
+    b: "I said one more season. She said that's what I told her mother in 1996.",
+    ch: [
+      ['One more season, Frank', "He's out of the door before you've finished saying it. The Volvo clears its throat.", { mor: 3 }],
+      ['Go home, Frank', "He goes home and scouts next door's lad over the fence. He sends you a report. It's good.", { yo: 2 }],
+      ['What does she think of our left-back?', "She says he dives in. She's right. She's always been right.", { coh: 3 }]
+    ]
+  },
+  {
+    id: 'mirror',
+    from: 'sheila',
+    t: 'They want a bigger mirror',
+    b: "I said what for. They said to see themselves. I said that's what the telly's for, and it all went a bit quiet.",
+    ch: [
+      ['Buy the mirror', "They're ready by quarter past two. They're still looking at it at five to three.", { mor: 3, cash: -0.01 }],
+      [
+        "Take down the one they've got",
+        "The goalkeeper's parting hasn't been straight since, and he's looking at the ball instead.",
+        { mor: -2, coh: 3 }
+      ],
+      ['Hang the league table there', "They look at that instead. It's doing them good, in a cold sort of way.", { coh: 4, mor: -1 }]
+    ]
+  },
+  {
+    id: 'consultant',
+    from: 'chair',
+    t: 'I have hired a consultant',
+    b: 'He charged me nine thousand, and he says we should try to win more of our matches.',
+    ch: [
+      ['Frame it', "It's up in reception, next to the invoice. People assume it's a joke.", { fan: 3, bd: 1 }],
+      ['Ask him how', "“Score more goals,” he says. That's another nine thousand.", { bd: 2, cash: -0.09 }],
+      ['Pat says that for nothing', "The chair listens to Pat for ten minutes and decides he'd rather pay.", { bd: -1, mor: 3 }]
+    ]
+  },
+  {
+    id: 'cricket',
+    from: 'pat',
+    t: 'The coach has gone to the wrong ground',
+    b: "He's very sorry. He's at a ground, he says, and it's a lovely ground. It's got a pavilion. They're having tea.",
+    if: c => c.nx && c.nx.m[2] === c.G.me,
+    ch: [
+      ['Get taxis', 'Nine taxis in a line. People on the pavement take their hats off.', { cash: -0.03, fit: 1 }],
+      ['Walk the last bit', 'By the end there are three hundred people walking with them, and a dog.', { fan: 7, fit: -3 }],
+      ['Tell him to stay for the tea', "He's umpiring now. He won't be back till Monday.", { mor: 3 }]
+    ]
+  },
+  {
+    id: 'cones',
+    from: 'pat',
+    t: "We've lost a cone",
+    b: "We had forty. We've got thirty-nine. I've counted them twice, and the second time I counted them angrily.",
+    ch: [
+      ['Find the cone', "It's on the statue in the square. It suits him.", { fan: 4 }],
+      ['Buy a cone', "It's a slightly different orange. Pat can't look at it.", { cash: -0.01 }],
+      ['Train with thirty-nine', 'The shape goes a bit wrong on the left, where the cone would have been.', { coh: -2, mor: 2 }]
+    ]
+  },
+  {
+    id: 'poem',
+    from: 'pike',
+    t: "A reader's poem",
+    b: "It's about you. It's eleven verses, and the word he's rhymed with your name isn't one we can print.",
+    ch: [
+      ['Print it with stars', "It's read out on the radio, mostly as beeps.", { fan: 5 }],
+      ['Write one back', "Yours is four lines and it doesn't rhyme. He's framed it.", { fan: 6 }],
+      ['“Which word?”', "She tells you. You have to sit down. It's quite good.", { mor: 1 }]
+    ]
+  },
+  {
+    id: 'waltz',
+    from: 'anneke',
+    t: "The goalkeeper's knees",
+    b: "They click. I've counted. It's a waltz. I can make them stop, but I think he would miss them.",
+    ch: [
+      ['Make them stop', "Silence. He looks down at them now and then, like a man who's lost a dog.", { fit: 3 }],
+      ['Leave the waltz', 'The defenders say it helps to know where he is.', { coh: 3 }]
+    ]
+  },
+  {
+    id: 'tunnel',
+    from: 'sheila',
+    t: 'The tunnel wants painting',
+    b: "It's cream. It's been cream since the war. Shall I do it something frightening?",
+    ch: [
+      ['Do it black', 'Visitors come down it like a school party in a cave.', { boost: 0.02, cash: -0.01 }],
+      ['Do it in our colours', "The lads touch the wall on the way out. You've got wet hands and a tradition.", { mor: 4 }],
+      [
+        'Do it pale pink',
+        '',
+        {
+          roll: [
+            0.5,
+            ["You'd read that it makes people feel weak. The other lot come out yawning.", { boost: 0.035 }],
+            ['Your lot walk down it too. Nobody had thought of that.', { boost: -0.015 }]
+          ]
+        }
+      ]
+    ]
+  },
+  {
+    id: 'stars',
+    from: 'pat',
+    t: 'My horoscope',
+    b: "It says a tall stranger will bring good news. I've been in the car park since eight. There's been one tall stranger, and he was lost.",
+    ch: [
+      ['Go and stand with him', "You wait together. It's oddly nice. Nobody comes.", { mor: 2 }],
+      ['Read him a better one', "You make it up. “Things will be fine.” He asks which paper that's in.", { mor: 3 }],
+      [
+        'Send out the centre-half',
+        "“We've got a corner that works, Pat.” “There he is,” says Pat, very quietly.",
+        { coh: 2, mor: 2 }
+      ]
+    ]
+  },
+  {
+    id: 'radio',
+    from: 'chair',
+    t: "I've been on the radio",
+    b: "I said we'd finish in the top half, or the bottom half, or the middle. I covered it. They've asked me back.",
+    ch: [
+      ['Well done', "He's bought headphones.", { bd: 4 }],
+      ['Perhaps leave it to me', 'He leaves it to you for nearly a day.', { bd: -2, coh: 1 }],
+      ['Send Pat next time', "Pat gets his own hour. It's called “It'll End in Tears”. It's very popular.", { fan: 6, bd: 1 }]
+    ]
+  },
+  {
+    id: 'bells',
+    from: 'chair',
+    t: 'The church has complained',
+    b: "The vicar says we're far too loud when we score. I've told him it doesn't happen that often.",
+    ch: [
+      [
+        'Invite him to a match',
+        "He stands with the loud end. He knows all the words, and he's improved the third verse.",
+        { fan: 5 }
+      ],
+      ['Ring the bells before kick-off', 'Eleven grown men walk out to church bells. You can feel it in your teeth.', { boost: 0.02, fan: 2 }],
+      ['Apologise', "He forgives you. It's sort of his thing.", { bd: 1 }]
+    ]
+  },
+  {
+    id: 'everybody',
+    from: 'nish',
+    t: "I've left something running",
+    b: "I asked the laptops who'd win if every team in the world played every other team. That was Thursday. It's printing the answer now. It's four thousand pages.",
+    ch: [
+      ['What does it say?', '“It says it depends.”', { coh: 2 }],
+      ['Turn it off', "It's quieter. A light in the car park comes back on.", { cash: 0.01 }],
+      ["Print the page we're on", "We're on page sixty-one. It's pinned to the door. People touch it.", { mor: 4 }]
+    ]
+  },
+  {
+    id: 'bibs',
+    from: 'sheila',
+    t: "Somebody's shrunk the bibs",
+    b: "It was me. I'm telling you because I respect you. They're a very small bib now.",
+    ch: [
+      ['Wear them anyway', 'It looks like a stag night, but nobody can hide in one.', { mor: 4 }],
+      ['Buy new bibs', "They're so orange that a helicopter came down for a look.", { cash: -0.01, coh: 1 }],
+      ['Shirts against skins', 'Anneke has taken your name.', { fit: -3, mor: 3 }]
+    ]
+  },
+  {
+    id: 'armband',
+    from: 'pat',
+    t: 'The armband has gone',
+    b: "He says he can't lead without it. He says he can feel a draught.",
+    ch: [
+      ['Make one out of tape', 'It says CAPTIN. He wears it for a month.', { mor: 3 }],
+      ["He doesn't need one", "You're right. He points at things exactly as much as before.", { coh: 3 }],
+      ['Has anybody asked the seagull?', 'It was the seagull.', { mor: 4 }]
+    ]
+  },
+  {
+    id: 'biscuits',
+    from: 'sheila',
+    t: "They've found the good biscuits",
+    b: "I'd put them in a box marked “tax”.",
+    ch: [
+      ['Share them out', 'One each, and a round of applause.', { mor: 4, fit: -1 }],
+      ['Hide them better', "They're in a box marked “defending”. Nobody's been near it.", { coh: 2 }]
+    ]
+  },
+  {
+    id: 'chairbday',
+    from: 'chair',
+    t: "It's my birthday",
+    b: "I don't want a fuss. I've written down the sort of fuss I don't want.",
+    ch: [
+      ['Follow the list', "There's a band. There's a cake in the shape of a stand he'd like to build.", { bd: 6, cash: -0.04 }],
+      ['A card, signed by everybody', "He's read what Pat wrote. He'd like to talk about what Pat wrote.", { bd: 2 }],
+      ['Win him a match', "He's told all of row A that you promised.", { bd: 3, boost: 0.01 }]
+    ]
+  },
+  {
+    id: 'greenhouse',
+    from: 'pike',
+    t: 'The house behind the goal',
+    b: "A Mrs Attwell has forty-one of your footballs in her greenhouse. She says you can have them back when you learn to shoot.",
+    ch: [
+      ['Go round with flowers', 'You come back with thirty-nine balls, a marrow and some advice about your right-back.', { fan: 5, coh: 1 }],
+      ['Practise shooting', 'An hour, in the rain. Forty-three.', { fit: -2, coh: 3 }],
+      ['Buy her a stronger greenhouse', 'She calls the new roof the East Stand.', { cash: -0.03, fan: 3 }]
+    ]
+  },
+  {
+    id: 'frankphone',
+    from: 'frank',
+    t: 'The new phone',
+    b: "I rang a man in Belgium on it and got the speaking clock. Nice fella. He thinks it's ten past four.",
+    ch: [
+      ['Give him back the old one', "It's got a dial. He strokes it.", { mor: 2 }],
+      ['Teach him', "Two hours. He can now take a photograph of his ear. You've had sixty.", { coh: 1, mor: 2 }],
+      ['Let him write letters', "They're beautiful. A club president in Ghent has written back by hand.", { rep: 1 }]
+    ]
+  },
+  {
+    id: 'staffmatch',
+    from: 'pat',
+    t: 'Staff against the under-16s',
+    b: "Thursday. I'm in goal and Sheila's up front. We did try to tell her about offside. She said no.",
+    ch: [
+      ['Play', 'You lose nine–two. Sheila gets both. The video is everywhere.', { fan: 6, mor: 5 }],
+      ['Referee it', 'You give Sheila a penalty, so that everybody can go home.', { mor: 4 }],
+      ['Somebody should mind the phones', 'You hear the cheering through the wall. Sheila, again.', { bd: 1 }]
+    ]
+  },
+  {
+    id: 'oldowner',
+    from: 'chair',
+    t: 'A man at the gate',
+    b: "He says he used to own this club. He's got a key, and it works.",
+    ch: [
+      [
+        'Give him a cup of tea',
+        "He looks at the pitch for an hour and says “never buy a big one up front, they get bored”. You write it down.",
+        { fan: 2, bd: 1 }
+      ],
+      ['Change the lock', 'He helps the locksmith.', { cash: -0.01 }],
+      ['Give him a seat for life', 'Row A, seat one. He falls asleep in it at two–nil, smiling.', { fan: 5, bd: -1 }]
+    ]
+  },
+  {
+    id: 'warmup',
+    from: 'anneke',
+    t: 'The warm-up',
+    b: "They do nine minutes. The sheet says fifteen. I've been watching them from behind a skip.",
+    ch: [
+      ['Fifteen, from now on', 'They do fifteen. They tell her about every one of them.', { fit: 5, mor: -2 }],
+      ['Let Anneke lead it', "It's eighteen. Nobody speaks. The goalkeeper has found a new muscle.", { fit: 7, mor: -3, coh: 1 }],
+      ["Nine's fine", 'She looks at you, then at a chart, then at you.', { fit: -2, mor: 2 }]
+    ]
+  },
+  {
+    id: 'finalsuits',
+    from: 'chair',
+    t: 'I have ordered suits',
+    b: "It's a final. There have to be suits. They're the colour of a swimming pool.",
+    if: c => c.nx && c.nx.m[6] === 'n' && c.G.cp[c.nx.id].t !== 'F',
+    ch: [
+      ['Wear the suits', 'In forty years this photograph will still be funny.', { fan: 6, mor: 4 }],
+      ['Tracksuits', 'They look like they mean it.', { boost: 0.015, bd: -2 }],
+      ['Let them choose', 'Eleven men, eleven suits, one cape.', { mor: 6 }]
+    ]
+  },
+  {
+    id: 'sums',
+    from: 'pat',
+    t: "I've done the sums",
+    b: "We need four points, or three and some luck, or two and a miracle. I've rung about the miracle.",
+    if: c => [4, 5].includes(c.m) && c.pl > c.n - 5 && c.r.length > 4,
+    ch: [
+      ['Pin the sums on the wall', "They stand in front of it as if it's a painting. Then they go and train.", { coh: 3, mor: 2 }],
+      ['Burn the sums', "The alarm goes off. They're all outside anyway, so you train.", { mor: 5 }],
+      ['Any news on the miracle?', "You're on hold. The music's nice.", { mor: 3 }]
+    ]
+  },
+  {
+    id: 'balcony',
+    from: 'chair',
+    t: "I can't sleep",
+    b: "I've measured the balcony at the town hall. It'll hold thirty, if nobody jumps.",
+    if: c => [4, 5].includes(c.m) && c.pl <= 2 && c.r.length > 4,
+    ch: [
+      ['Please stop measuring things', "He's measured the bus.", { bd: 2, coh: 2 }],
+      ['Tell them no jumping', "The captain says he can't promise that.", { mor: 5 }],
+      ['Will it hold Pat?', "Pat won't be on it. Pat will be in the car, with the engine running.", { mor: 4, bd: 1 }]
+    ]
+  },
+  {
+    id: 'shouting',
+    from: 'nish',
+    t: 'About your shouting',
+    b: "I've looked at everything you've shouted this season. It's in a bar chart. Some of the bars go down.",
+    if: c => (c.G.hs?.n || 0) > 14,
+    ch: [
+      ['Show me', 'The best thing you did all season was a sneeze.', { coh: 3 }],
+      ['Shout less', 'You get to the ninth minute.', { mor: 2 }],
+      ['Shout better', 'You practise in the car. A man at the lights is now very motivated.', { mor: 3, fan: 1 }]
+    ]
+  },
+  {
+    id: 'ham',
+    from: 'sheila',
+    t: 'New Year resolutions',
+    b: 'I made them all write one down. Nine say “gym”, eleven say “less phone” and one says “more ham”.',
+    if: c => c.m === 1,
+    ch: [
+      ['Pin them up', 'By the tenth, only the ham is still going.', { mor: 3 }],
+      ["Write yours", "“Smile more.” You try it on the goalkeeper. He asks Anneke if you're ill.", { mor: 3, fan: 1 }],
+      ['Back the ham man', "He's never trained better. There's something in it. It's ham.", { mor: 4 }]
+    ]
+  },
+  {
+    id: 'party',
+    from: 'chair',
+    t: 'The Christmas party',
+    b: "I've booked the skittle alley. They remember us, so there's a deposit.",
+    if: c => c.m === 12,
+    ch: [
+      ['Go on, then', 'Nobody is hurt. Somebody has brought a skittle home.', { mor: 7, fit: -3 }],
+      ['When we stop playing', "There's always another game. That's rather the point of it.", { mor: -2, fit: 1 }],
+      ['Invite the fans', "Two thousand turn up. It's a small skittle alley.", { fan: 8, fit: -1 }]
+    ]
+  },
+  {
+    id: 'quiet',
+    from: 'frank',
+    t: "It's very quiet",
+    b: "The window's shut. Nobody's rung since Tuesday. I've put the beer mats in alphabetical order.",
+    if: c => !c.win && [2, 9].includes(c.m),
+    ch: [
+      ['Have a week off', "He's in Slovenia. “Just for the lakes.” There's a match on.", {}],
+      ['Look at our own kids', "He finds one. He'd been here three years. He'd been carrying the balls.", { yo: 2, mor: 1 }],
+      ['Sort them by how good they are', 'There are now two piles. One of them is a mat.', { mor: 1 }]
+    ]
   }
 ];
 /* a question on the way in or out */
@@ -1049,6 +1663,38 @@ export const PRESS = {
         ['“Whoever trains best.”', "You've never seen training like it. Somebody slid into the tea hut.", { mor: 3, fit: -2 }],
         ['“Me.”', 'By teatime a man in a pub has you down as a false nine.', { fan: 5 }]
       ]
+    ],
+    [
+      "There's a rumour you've got a lucky scarf.",
+      [
+        ["“It's a towel.”", "There's a shop in town selling the towel.", { fan: 5 }],
+        ["“I don't believe in luck.”", 'You said it while touching the table. Everybody saw the table.', { fan: 3 }],
+        ["“It's Pat's, and it isn't lucky.”", "Pat wore it in 1994. He doesn't talk about 1994. He does, in fact, a lot.", { mor: 3 }]
+      ]
+    ],
+    [
+      "What's the mood like in there?",
+      [
+        ['“Loud.”', "They can be heard, being loud, behind you. It's perfect.", { mor: 3 }],
+        ["“Pat's in it.”", "That's the whole quote. It's the headline, too.", { fan: 4 }],
+        ['“Like a library with a ball in it.”', 'The librarian has written in. She says that would be lovely.', { coh: 3 }]
+      ]
+    ],
+    [
+      'What keeps you awake at night?',
+      [
+        ['“Throw-ins.”', 'Nish hears it on the radio and has to pull over.', { coh: 2 }],
+        ['“The seagull.”', 'A spokesman for the seagull was not available.', { fan: 4 }],
+        ["“Nothing. I'm asleep by nine.”", 'A mattress company has been in touch.', { fan: 3, mor: 1 }]
+      ]
+    ],
+    [
+      'Are you a better manager than you were a year ago?',
+      [
+        ["“I've got a better coat.”", 'Everybody looks at the coat. It is a better coat.', { fan: 4 }],
+        ['“I make different mistakes now.”', 'The board nods. The board has a list.', { bd: 2, fan: 2 }],
+        ["“Ask me when it's over.”", "“It's never over,” she says, and writes that down as well.", { coh: 1 }]
+      ]
     ]
   ],
   bad: [
@@ -1091,6 +1737,22 @@ export const PRESS = {
         ['“They paid. They can sing what they like.”', 'They sing it, but with less feeling.', { fan: 4 }],
         ['“Boo me, not the lads.”', 'The lads heard. So did the boos, which now have your name in them.', { mor: 6, fan: -1 }]
       ]
+    ],
+    [
+      'Is it the players, or is it you?',
+      [
+        ['“Yes.”', "She waits. You don't add anything.", { fan: 5 }],
+        ["“It's me. That's what I'm for.”", 'You can hear twenty-five men liking you through a wall.', { mor: 6, bd: -1 }],
+        ["“It's the grass.”", "The groundsman has written to the paper. It's a long letter.", { fan: 2, mor: 1 }]
+      ]
+    ],
+    [
+      'What did you say to them afterwards?',
+      [
+        ["“I can't tell you. There was a vicar in the corridor.”", 'The vicar has confirmed it.', { fan: 5 }],
+        ['“Very little. I was looking for the door.”', "It's the best thing you've said in weeks, and it's about a door.", { fan: 3, mor: 1 }],
+        ["“That they're better than that.”", 'They read it, and they sit up a bit.', { mor: 4 }]
+      ]
     ]
   ],
   good: [
@@ -1128,6 +1790,22 @@ export const PRESS = {
           "It's not your parking space. The chair is prepared to discuss it.",
           { fan: 5, bd: 2 }
         ]
+      ]
+    ],
+    [
+      "Do you ever think it's going too well?",
+      [
+        ['“Pat does that for me.”', "Pat's been doing it since the second win.", { mor: 4 }],
+        ['“No.”', 'You knock on the desk afterwards. The desk is plastic.', { fan: 2, coh: -1 }],
+        ['“Every night, at about four.”', "The chair says he's up then too, and you can ring.", { bd: 2, fan: 3 }]
+      ]
+    ],
+    [
+      'Who deserves the credit?',
+      [
+        ['“The lads.”', "It's the oldest answer there is. It still works.", { mor: 5 }],
+        ['“Sheila.”', "Sheila's had it put on a mug. She's had it put on all the mugs.", { mor: 3, fan: 4 }],
+        ["“Nish, but don't tell him. He'll go pink.”", "He's gone pink.", { coh: 3 }]
       ]
     ]
   ]

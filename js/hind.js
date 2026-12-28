@@ -168,7 +168,7 @@ export async function whatIf(fx, alt, N = 220) {
     const [a, b] = alt.swap;
     xi = xi.map(i => (i === a ? b : i));
   }
-  const side = V.sideOf(alt.xi || xi, t);
+  const side = V.sideOf(alt.xi || xi, t, v.ease[me]);
   const r = await call({ job: 'alts', M, n: N, seed: 4242, alts: [[], [{ k: me, side }]] });
   const pt = x => {
     const wn = me ? x.l : x.w,
@@ -179,21 +179,33 @@ export async function whatIf(fx, alt, N = 220) {
 }
 /* afterwards: every decision, with and without */
 export async function look(marks, snaps, me, cup) {
-  const pt = (x, o) => {
-    const wn = me ? x.l : x.w;
-    return cup ? ((wn + x.d * 0.5) / x.n) * 3 : (3 * wn + x.d) / x.n;
-  };
+  const pt = x => {
+      const wn = me ? x.l : x.w;
+      return cup ? ((wn + x.d * 0.5) / x.n) * 3 : (3 * wn + x.d) / x.n;
+    },
+    /* how much a match's points jump about, so we know what's a difference and what's a wobble */
+    vr = x => {
+      const wn = (me ? x.l : x.w) / x.n,
+        d = x.d / x.n,
+        q = cup ? 1.5 : 1,
+        m = 3 * wn + q * d;
+      return 9 * wn + q * q * d - m * m;
+    };
   const pairs = marks.map(m => [slim(m.a), slim(m.b)]),
     out = [];
   if (pairs.length) {
     for (let k = 0; k < pairs.length; k++) {
       const left = clamp((5700 - marks[k].t) / 5700, 0.08, 1),
-        N = Math.round(Math.min(420, 150 / left) * Math.min(1, 8 / pairs.length));
+        N = Math.round(Math.min(700, 320 / left) * Math.min(1, 5 / pairs.length));
       const [[a, b]] = await call({ job: 'pairs', pairs: [pairs[k]], n: N, seed: 99 + k * 17 });
-      const d = pt(b) - pt(a),
+      const e = pt(b) - pt(a),
+        /* a small answer from a wobbly sum is mostly wobble, so it's marked down */
+        se = Math.sqrt((vr(a) + vr(b)) / a.n) || 0.001,
+        sure = Math.abs(e) > se * 1.25,
+        d = e * ((e * e) / (e * e + se * se)),
         wa = (me ? a.l : a.w) / a.n,
         wb = (me ? b.l : b.w) / b.n;
-      out.push({ k, d, wa, wb, what: marks[k].what, t: marks[k].t, half: marks[k].half, g: marks[k].g });
+      out.push({ k, d, sure, wa, wb, what: marks[k].what, t: marks[k].t, half: marks[k].half, g: marks[k].g });
     }
   }
   const line = [];
@@ -205,7 +217,7 @@ export async function look(marks, snaps, me, cup) {
   return { out, line };
 }
 /* the man he'd have started instead */
-export async function regret(M0, me, xi, sub, sh, bad) {
+export async function regret(M0, me, xi, sub, sh, bad, ease = 0) {
   const G = S.G,
     sl = SHAPES[sh].s,
     j = xi.indexOf(bad);
@@ -218,7 +230,8 @@ export async function regret(M0, me, xi, sub, sh, bad) {
   const at = V.sideOf([c[0]].concat(Array(10).fill(-1)), { ...STY, sh }).at[0];
   const x = V.sideOf(
     xi.map((i, k) => (k === j ? c[0] : i)),
-    { ...STY, sh }
+    { ...STY, sh },
+    ease
   ).at[j];
   const r = await call({
     job: 'alts',

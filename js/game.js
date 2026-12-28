@@ -56,6 +56,7 @@ import { SHAPES, STY, pickXI, walking, bench, power, styleOf, HURT, avgRat, eff,
 import * as Z from './season.js';
 import * as W from './life.js';
 import { STORY, pressQ } from './stories.js';
+import { compose } from './year.js';
 
 export const STAFF = {
   pat: ['Pat Dunmore', 'Assistant manager'],
@@ -340,10 +341,14 @@ export function aim() {
   w = clamp(w, 1, n - (X.d || 0));
   const eu = X.ucl || 0,
     eu2 = eu + (X.uel || 0) + (X.uecl || 0),
-    up = X.u || 0,
-    po = X.po?.[1] || 0,
+    /* somebody's reserves can't go anywhere */
+    stay = Z.reserves(G.me),
+    up = stay ? 0 : X.u || 0,
+    po = stay ? 0 : X.po?.[1] || 0,
     l = q.name;
-  let s, long;
+  let s,
+    long,
+    half = 0;
   if (w <= 1) {
     s = 'Win the league';
     long = `Win ${art(l)}. I've cleared a shelf.`;
@@ -355,6 +360,11 @@ export function aim() {
     w = eu2;
     s = 'Qualify for Europe';
     long = `Top ${WORD[eu2]} and a passport stamp. Europe, any of them, even the small one.`;
+  } else if (X.ko && w <= X.ko[0]) {
+    w = X.ko[0];
+    half = q.halves ? w / 2 : 0;
+    s = 'Make the play-offs';
+    long = `Top ${WORD[half || w] || half || w}${half ? ' in our half of the country' : ''}, and into the play-offs. After that it's a lottery. I once won a lottery.`;
   } else if (up && w <= up) {
     w = up;
     s = 'Go up';
@@ -378,8 +388,14 @@ export function aim() {
     s = `Finish ${ord(w)} or better`;
     long = `${ord(w)} or better. Mid-table, a dull April. I dream about a dull April.`;
   }
-  G.aim = { n: w, s, long, y: seasonOf(G.day), lg: k.lg };
+  G.aim = { n: w, s, long, y: seasonOf(G.day), lg: k.lg, half };
 }
+/* did we do what he asked? Half of America only counts its own half */
+export const met = t => {
+  const G = S.G,
+    H = G.aim.half && G.lg[G.aim.lg]?.halves?.find(h => h.includes(G.me));
+  return H ? t.filter(c => H.includes(c)).indexOf(G.me) < G.aim.half : t.indexOf(G.me) < G.aim.n;
+};
 export const art = l => (/^(La Liga|League|Ligue|LaLiga|Liga|Serie|MLS|Süper|Ekstra|Allsv|Elite|Super)/.test(l) ? l : 'the ' + l);
 /* where somebody stands, if anybody has stood anywhere yet */
 export const stands = c => {
@@ -488,7 +504,8 @@ export const coh = () => Math.round(S.G.coh[S.G.tac.sh] ?? 25);
 export function mail(x) {
   const G = S.G;
   x.t = Cap(x.t);
-  x.b = Cap(x.b);
+  /* D.C. brings its own full stop */
+  x.b = Cap(x.b).replace(/([^.])\.\.(?!\.)/g, '$1.');
   x.id = G.mid++;
   x.d = G.day;
   x.read = 0;
@@ -516,7 +533,7 @@ export function fx(f, m) {
     P = G.P,
     all = G.me >= 0 ? G.sq[G.me] : [];
   if (f.mor) for (const i of all) P.mor[i] = clamp(P.mor[i] + f.mor, 8, 98);
-  if (f.him && m?.i != null) P.mor[m.i] = clamp(P.mor[m.i] + f.him, 5, 99);
+  if (f.him && m?.i != null) P.mor[m.i] = clamp(P.mor[m.i] + Math.round(f.him * (f.mem === 'promise' && fibs() ? 0.35 : 1)), 5, 99);
   if (f.bd) W.board(f.bd);
   if (f.fan) G.fan = clamp(G.fan + f.fan, 2, 99);
   if (f.fit) for (const i of all) P.fit[i] = clamp(P.fit[i] + f.fit, 30, 100);
@@ -525,7 +542,10 @@ export function fx(f, m) {
   if (f.coh) G.coh[G.tac.sh] = clamp((G.coh[G.tac.sh] ?? 25) + f.coh, 0, 100);
   if (f.yo) C(G.me).yo = clamp(C(G.me).yo + f.yo, 5, 99);
   if (f.tr) C(G.me).tr = clamp(C(G.me).tr + f.tr, 5, 99);
-  if (f.mem && m?.i != null) remember(m.i, f.mem);
+  if (f.mem && m?.i != null) {
+    remember(m.i, f.mem);
+    if (f.mem === 'promise') vow(m.i);
+  }
   if (f.rep) G.my.rep = clamp(G.my.rep + f.rep, 20, 95);
   if (f.boost) G.lift = (G.lift || 0) + f.boost;
   if (f.roll) {
@@ -542,6 +562,68 @@ export const remember = (i, w, x) => {
   (G.mem[i] ||= []).push([w, G.day, G.me, x]);
   if (G.mem[i].length > 8) G.mem[i].shift();
 };
+/* you said he'd start. He has written the date down */
+const vow = i => {
+    const G = S.G;
+    (G.vow ||= {})[i] = { d: G.day, by: G.day + 28, st: G.P.st[i] };
+  },
+  /* the ones you didn't keep, in the last year */
+  fibs = () => (S.G.my.fibs || []).filter(d => S.G.day - d < 365).length;
+function vows() {
+  const G = S.G,
+    P = G.P;
+  for (const k in G.vow || {}) {
+    const i = +k,
+      v = G.vow[k];
+    if (P.club[i] !== G.me || P.flag[i] & F.GONE) {
+      delete G.vow[k];
+      continue;
+    }
+    if (P.st[i] > v.st || (P.st[i] && P.st[i] < v.st)) {
+      delete G.vow[k];
+      P.mor[i] = clamp(P.mor[i] + 9, 5, 99);
+      remember(i, 'kept');
+      mail({
+        from: 'pat',
+        t: `${last(i)} got his start`,
+        b: pick([
+          `You said ${last(i)} would start, and he started. He's told the lads, he's told his mum and he's told the man at the petrol station. They all believe you now.`,
+          `A promise, kept, at this club. ${last(i)} shook my hand by mistake. I've not washed it.`
+        ]),
+        i
+      });
+    } else if (P.inj[i] > G.day || P.ban[i] || !Z.nextFor(G.me) || summer()) v.by++;
+    else if (G.day > v.by) {
+      delete G.vow[k];
+      (G.my.fibs ||= []).push(G.day);
+      P.mor[i] = clamp(P.mor[i] - 24, 5, 99);
+      P.flag[i] |= F.WANTS;
+      remember(i, 'broke');
+      for (const j of G.sq[G.me]) if (j !== i) P.mor[j] = clamp(P.mor[j] - 2, 5, 99);
+      mail({
+        from: name(i),
+        t: `${last(i)} has brought the date with him`,
+        b: `Four weeks ago you gave ${last(i)} your word. He's got it here, on a piece of paper, with the date on it. He hasn't started since. He'd like to leave, and the rest of the dressing room has gone a bit quiet.`,
+        i,
+        big: 1,
+        ch: [
+          [
+            'Say sorry, and mean it',
+            '',
+            {
+              roll: [
+                0.5,
+                ["He listens to all of it. He folds the paper up and keeps it, but he listens.", { him: 12 }],
+                ["“You said that last time,” he says, and he's right, because it was the same chair.", { him: -3 }]
+              ]
+            }
+          ],
+          ['“Things change.”', "“They do,” he says. He's already changed his agent.", { him: -10 }]
+        ]
+      });
+    }
+  }
+}
 const DO = {};
 DO.laptop = () => {
   const G = S.G;
@@ -614,14 +696,39 @@ export function endDay() {
 }
 /* after your match, or a day without one */
 export function wrap() {
-  const G = S.G;
+  const G = S.G,
+    nd = G.day + 1;
+  /* the night before contracts run out and everybody goes home, Nish prints the season */
+  if (G.me >= 0) {
+    const s = L(C(G.me).lg)?.cal === 'S' && !Z.turns(C(G.me).lg);
+    if (s ? month(nd) === 12 && dom(nd) === 27 : month(nd) === 6 && dom(nd) === 30) printed();
+  }
   W.night();
+  const fresh = G.today.some(x => x.k === 'newseason');
   if (G.me >= 0) {
     things();
+    vows();
     daily();
   } else idle();
   G.lift = clamp((G.lift || 0) * 0.97, -0.12, 0.12);
-  if (month(G.day) === 7 && dom(G.day) === 1) turn();
+  if (fresh) turn();
+}
+function printed() {
+  const G = S.G,
+    r = compose(met);
+  if (!r) return;
+  r.id = G.mid++;
+  (G.my.yrs ||= []).push(r);
+  if (G.my.yrs.length > 40) G.my.yrs.shift();
+  const d = r.mpl - r.pl;
+  mail({
+    from: 'nish',
+    t: 'The season, with hindsight',
+    b: `I've played the whole season again. All of it, two thousand times. The printer has asked for some time off.\n\n${C(r.c).s} finished ${ord(r.pl)}. On average, the laptops had us ${ord(Math.round(r.mpl))}. ${d > 0.8 ? "So either you're good or they need a service." : d < -0.8 ? "I've turned the screens round so you don't have to look at them." : "So that's that, really. I could have stayed at home."}`,
+    big: 1,
+    go: 'year',
+    yr: r.id
+  });
 }
 /* you've just played */
 export function wrapMatch() {
@@ -651,7 +758,17 @@ export function wrapMatch() {
 function things() {
   const G = S.G,
     P = G.P;
+  const off = G.today.filter(x => x.k === 'left').map(x => x.i);
+  if (off.length > 1)
+    mail({
+      from: 'pat',
+      t: `${Cap(WORD[Math.min(12, off.length)])} of them have gone`,
+      b: `Contracts ran out at midnight, and so did ${off.slice(0, -1).map(name).join(', ')} and ${name(off.at(-1))}. No fees. They shook hands with everybody on the way out, including the vending machine. It's very quiet in here. You can hear the pegs.`,
+      ids: off.slice(0, 4),
+      big: 1
+    });
   for (const x of G.today) {
+    if (x.k === 'left' && off.length > 1) continue;
     if (x.k === 'back') {
       if (P.ab[x.i] / 10 > W.levelOf(G.me) - 3)
         mail({
@@ -734,7 +851,9 @@ function daily() {
     camp();
   }
   if (dom(d) === 1 && [3, 5].includes(month(d))) {
-    const o = G.sq[G.me].filter(i => yrsLeft(i) < 0.5 && P.par[i] < 0).sort((a, b) => P.ab[b] - P.ab[a]);
+    const o = own()
+      .filter(i => yrsLeft(i) < 0.5)
+      .sort((a, b) => P.ab[b] - P.ab[a]);
     if (o.length)
       mail({
         from: 'pat',
@@ -749,6 +868,27 @@ function daily() {
     find();
   }
   if (dom(d) === 1) review();
+  if (W.windowOpen() && chance(0.05)) {
+    const b = W.borrow();
+    if (b) {
+      (G.asked ||= {})[b.i] = d;
+      mail({
+        from: C(b.c).n,
+        t: `${C(b.c).s} want to borrow ${last(b.i)}`,
+        b: pick([
+          `They'd like ${name(b.i)} until the summer. They say he'd play every week, and that they have a very nice canteen. Pat says the canteen is a van.`,
+          `${name(b.i)}, until the summer. They've watched him twice, once by accident. He'd play, and somebody else would do his washing.`,
+          `They've asked for ${name(b.i)} until the summer. Frank knows the ground. He says it's a good place for a lad to learn about wind.`
+        ]),
+        i: b.i,
+        c: b.c,
+        ch: [
+          ['Let him go and play', '', { do: 'lendhim' }],
+          ['Keep him here', "He stays. He'd already looked up the buses.", { him: -4 }]
+        ]
+      });
+    }
+  }
   if (d === G.lastS) return;
   const wait = G.inbox.some(m => m.ch && !m.done),
     nx = Z.nextFor(G.me);
@@ -762,8 +902,8 @@ function daily() {
   )
     press();
   else if (!wait && !matchToday()) {
-    if (chance(0.12)) grumble() || story();
-    else if (chance(0.24)) story();
+    if (chance(0.075)) grumble() || story();
+    else if (chance(0.125)) story();
   }
   sack();
 }
@@ -782,15 +922,14 @@ function press() {
 export function story() {
   const G = S.G,
     P = G.P;
+  /* nobody tells you the same thing twice in a year, and the ones you've never heard come first */
+  G.told ||= Object.fromEntries((G.used || []).map((x, k, a) => [x, G.day - 330 + Math.round((k / a.length) * 300)]));
   const c = ctx(),
-    ok = STORY.filter(s => !G.used.includes(s.id) && (!s.if || s.if(c)));
-  if (!ok.length) {
-    G.used = G.used.slice(-12);
-    return false;
-  }
-  const s = pick(ok);
-  G.used.push(s.id);
-  if (G.used.length > STORY.length * 0.75) G.used.shift();
+    ok = STORY.filter(s => !(G.told[s.id] > G.day - 375) && (!s.if || s.if(c))),
+    nw = ok.filter(s => G.told[s.id] == null);
+  if (!ok.length) return false;
+  const s = pick(nw.length && chance(0.85) ? nw : ok);
+  G.told[s.id] = G.day;
   let i = null;
   if (s.who) {
     i = s.who(c);
@@ -917,6 +1056,17 @@ function grumble() {
   });
   return true;
 }
+DO.lendhim = m => {
+  const G = S.G,
+    P = G.P,
+    i = m.i;
+  if (P.club[i] !== G.me || P.par[i] >= 0) return 'Too late. He\'s not yours to lend.';
+  W.transfer(i, m.c, 0, P.wage[i], 1, ymd(seasonOf(G.day) + 1, 6, 30));
+  P.mor[i] = clamp(P.mor[i] + 8, 5, 99);
+  mend();
+  W.wipe();
+  return `${last(i)} has gone to ${C(m.c).s} until the summer, with a packed lunch. Pat waved. Pat never waves.`;
+};
 DO.wants = m => {
   S.G.P.flag[m.i] |= F.WANTS;
   remember(m.i, 'cold');
@@ -1068,7 +1218,9 @@ export function poach() {
 W.onMilestone(x => {
   const G = S.G;
   if (!G?.my || G.me < 0 || x.c !== G.me) return;
-  const q = G.cp[x.id];
+  const q = G.cp[x.id],
+    /* the play-offs, and not a cup that happens to end in P */
+    up = /P$/.test(x.id) && !!G.lg[x.id.slice(0, -1)];
   if (x.k === 'champ' || x.k === 'cupwon' || x.k === 'po') {
     const t = L(x.id)?.tier,
       art_ =
@@ -1080,12 +1232,12 @@ W.onMilestone(x => {
               : 'shield'
             : ['UCL', 'UEL', 'UECL'].includes(x.id)
               ? 'europe'
-              : /P$/.test(x.id)
+              : up
                 ? 'shield'
                 : 'cup';
     if (x.k === 'po') return;
     const h = {
-      n: x.k === 'champ' ? q.name + ' champions' : /P$/.test(x.id) ? 'Promoted through the play-offs' : q.name,
+      n: x.k === 'champ' ? Z.LGX[x.id]?.first || q.name + ' champions' : up ? 'Promoted through the play-offs' : q.name,
       y: seasonName(seasonOf(G.day)),
       art: art_
     };
@@ -1097,6 +1249,22 @@ W.onMilestone(x => {
     for (const i of G.sq[G.me]) G.P.mor[i] = clamp(G.P.mor[i] + 10, 0, 99);
   }
 });
+/* older careers: put the right names on a few cups */
+export function mendOld() {
+  const G = S.G,
+    N = { COP: 'Coppa Italia', SCP: 'Scottish Cup', TDP: 'Taça de Portugal' };
+  if (!G?.my) return;
+  const cs = new Set(G.my.clubs.map(c => c.c));
+  for (const id in N)
+    for (const [y, c] of G.hist?.[id] || []) {
+      if (!cs.has(c) || G.my.hon.some(h => h.y === y && h.n === N[id])) continue;
+      const h = G.my.hon.find(h => h.y === y && h.n === 'Promoted through the play-offs');
+      if (h) {
+        h.n = N[id];
+        h.art = 'cup';
+      }
+    }
+}
 const award = () => {
   const G = S.G,
     m = G.mon;
@@ -1150,15 +1318,14 @@ function turn() {
   const lg = G.aim.lg,
     f = (G.cp[lg]?.prev || []).indexOf(G.me) + 1;
   if (f) {
-    const ok = f <= G.aim.n,
-      c = G.cp[lg].prev.length;
+    const ok = met(G.cp[lg].prev);
     G.my.rep = clamp(G.my.rep + (ok ? 2.5 + Math.min(3, (G.aim.n - f) * 0.5) : -1.5), 20, 96);
     W.board(ok ? 14 : -10 - (f - G.aim.n));
     k.bud = roundM(k.bud * (ok ? 1.15 : 0.85));
     mail({
       from: 'chair',
       t: ok ? 'You did it' : 'Well.',
-      b: `We finished ${ord(f)}. I asked for: ${G.aim.s.toLowerCase()}. ${ok ? `I've framed the table. The next budget is ${money(k.bud)}, and I am prepared to talk about the parking space.` : `So that didn't happen. I've thought about it on a sun lounger and you may have another go. The budget is ${money(k.bud)}.`}`,
+      b: `We finished ${ord(f)}. I asked for this: ${G.aim.s.replace(/^./, c => c.toLowerCase())}. ${ok ? `I've framed the table. The next budget is ${money(k.bud)}, and I am prepared to talk about the parking space.` : `So that didn't happen. I've thought about it on a sun lounger and you may have another go. The budget is ${money(k.bud)}.`}`,
       big: 1,
       ch: [
         ['Spend it on the academy', "Better kids in a couple of years. Pat says he'll be dead by then.", { yo: 9 }],
@@ -1173,7 +1340,7 @@ function turn() {
   if (G.bd < 45) G.bd = 45;
   mail({ from: 'chair', t: 'This season', b: G.aim.long, big: 0 });
   G.fin = { gate: 0, tv: 0, wages: 0, sold: 0, bought: 0, from: G.day };
-  G.hs = { ...G.hs, was: G.hs.pts, n: 0, pts: 0, log: [] };
+  G.hs = { ...G.hs, was: G.hs.pts, n: 0, pts: 0, lp: 0, sb: null, sw: null, log: [] };
 }
 DO.pot = () => {
   const k = C(S.G.me);
@@ -1183,7 +1350,7 @@ DO.pot = () => {
 // ---------- how much you know about somebody. Scouts are people: each has a blind spot.
 export const know = i => {
   const G = S.G;
-  if (G.P.club[i] === G.me) return 3;
+  if (G.P.club[i] === G.me || (G.me >= 0 && G.P.par[i] === G.me)) return 3;
   return G.sc[i] ?? 0;
 };
 export const famous = i => clamp((S.G.P.ab[i] / 10 - 74) / 16, 0, 1);
@@ -1303,6 +1470,42 @@ export function find(want) {
   }
   return r;
 }
+/* how a name sounds to a man typing on a bus: no hats, no dots, no apostrophes */
+const PL = { ø: 'o', ı: 'i', ł: 'l', đ: 'd', ð: 'd', ß: 'ss', æ: 'ae', œ: 'oe', þ: 'th', ə: 'e' },
+  heard = new Map();
+export const plain = s => {
+  let r = heard.get(s);
+  if (r == null) {
+    r = s
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .toLowerCase()
+      .replace(/[øıłđðßæœþə]/g, c => PL[c])
+      .replace(/[’'‘`´.]/g, '')
+      .replace(/[-\s]+/g, ' ');
+    if (heard.size > 40000) heard.clear();
+    heard.set(s, r);
+  }
+  return r;
+};
+/* yours, wherever they're playing */
+export const lent = () => {
+    const G = S.G,
+      P = G.P,
+      r = [];
+    if (G.me < 0) return r;
+    for (let i = 0; i < G.np; i++) if (P.par[i] === G.me && P.club[i] !== G.me && !(P.flag[i] & F.GONE)) r.push(i);
+    return r.sort((a, b) => P.ab[b] - P.ab[a]);
+  },
+  own = () => S.G.sq[S.G.me].filter(i => S.G.P.par[i] < 0).concat(lent());
+export function recall(i) {
+  const P = S.G.P;
+  P.par[i] = -1;
+  P.back[i] = 0;
+  moveTo(i, S.G.me);
+  W.wipe();
+  mend();
+}
 export function search(o) {
   const G = S.G,
     P = G.P,
@@ -1310,13 +1513,15 @@ export function search(o) {
   const k = C(G.me),
     lv = W.levelOf(G.me);
   for (let i = 0; i < G.np; i++) {
-    if (P.flag[i] & F.GONE || P.club[i] === G.me || P.par[i] >= 0) continue;
+    if (P.flag[i] & F.GONE) continue;
+    /* by name you can find anybody, even your own and even the ones who are away */
+    if (!o.q && (P.club[i] === G.me || P.par[i] >= 0)) continue;
     if (o.pos != null && suits(i, o.pos) < 0.96) continue;
     const a = age(i);
     if (o.max && a > o.max) continue;
     if (o.free && P.club[i] >= 0) continue;
     if (o.lg && (P.club[i] < 0 || C(P.club[i]).lg !== o.lg)) continue;
-    if (o.q && !G.names[i].toLowerCase().includes(o.q)) continue;
+    if (o.q && !plain(G.names[i]).includes(o.q)) continue;
     if (o.can) {
       const f = P.club[i] < 0 ? 0 : W.ask(i);
       if (f > k.bud || W.keen(i, G.me) < 0.38) continue;
@@ -1433,11 +1638,11 @@ export function terms(i) {
     P = G.P,
     t = G.talk['t' + i];
   if (t && G.day - t.d < 25) return t;
-  const mine = P.club[i] === G.me,
+  const mine = P.par[i] >= 0 ? P.par[i] === G.me : P.club[i] === G.me,
     a = age(i),
     lg = C(G.me).lg,
     f = fairWage(P.ab[i] / 10, lg, a),
-    k = mine ? 0.55 + P.mor[i] / 200 : W.keen(i, G.me);
+    k = mine ? clamp(0.55 + P.mor[i] / 200 + W.feel(i), 0.1, 1.15) : W.keen(i, G.me);
   const want = roundW(
     Math.max(P.wage[i] * (mine ? 1.04 : 1.08), f) * (1.34 - k * 0.28) * (P.pot[i] > P.ab[i] + 50 && a < 23 ? 1.12 : 1)
   );
@@ -1447,10 +1652,30 @@ export function terms(i) {
     open: roundW(want * rf(1.1, 1.24)),
     min: roundW(want * rf(0.9, 0.97)),
     yrs: a > 32 ? 1 : a > 30 ? 2 : a < 22 ? 4 : ri(3, 4),
-    pat: 3,
+    pat: W.feel(i) < -0.14 ? 2 : 3,
     k
   });
 }
+/* what's on his mind when you ring */
+export const grudge = i => {
+  const f = W.feel(i),
+    has = k => (S.G.mem[i] || []).some(m => m[0] === k && S.G.day - m[1] < 900);
+  if (f > 0.06 && has('kept')) return "You kept your word to him once. It's knocked a bit off.";
+  if (f > -0.1) return '';
+  return has('broke')
+    ? "He hasn't forgotten what you promised him, and it's gone on the price."
+    : has('released')
+      ? "You let him go once. He's let you know."
+      : has('sold')
+        ? "You sold him once. He's mentioned it twice."
+        : has('blocked')
+          ? 'He still thinks about the move you stopped, and it shows in the numbers.'
+          : has('cold')
+            ? 'He remembers the door and the window. This is the window price.'
+            : has('lowball')
+              ? "He was at the lunch where they read out your first offer. He's brought it up."
+              : '';
+};
 export function haggle(i, wage, yrs) {
   const t = terms(i),
     v = wage * (1 + (yrs === t.yrs ? 0.02 : -0.03 * Math.abs(yrs - t.yrs)));

@@ -125,7 +125,7 @@ export function desk() {
         h = isMe(n.m[1]);
       fx = `<button class="fix paper" data-a="prep"><small>${esc(compName(n.id, n.m))}</small><div class="vs">${blank(o.kit, 170, 1)}<h2>${esc(o.s)}</h2></div><p>${when(n.m[0])}, ${h ? 'at home' : 'away'}<br><span class="soft">${esc(G_.stands(o.id))}</span></p>${n.id === 'FRI' && G_.opener() ? `<p class="soft">Season starts ${fmt(G_.opener().m[0])}</p>` : ''}${G.reh?.k === n.k && G.reh.id === n.id && G.reh.w != null ? `<div class="hand">Nish says ${Math.round(G.reh.w * 100)}% we win</div>` : ''}</button>`;
     } else
-      fx = `<div class="fix paper"><small>No fixtures</small><h2 class="cond">The season is over</h2><p>Keep blowing the whistle and the next one starts on 1 July.</p></div>`;
+      fx = `<div class="fix paper"><small>No fixtures</small><h2 class="cond">The season is over</h2><p>Keep blowing the whistle and the next one starts ${Z.turns(k.lg) ? 'on 1 July' : 'just after Christmas'}.</p></div>`;
   } else
     fx = `<button class="fix paper" data-a="jobs"><small>Situations vacant</small><div class="vs" style="grid-template-columns:1fr"><h2>${G.jobs.length ? plural(G.jobs.length, 'job') + ' going' : 'Nothing today'}</h2></div><p>Ring somebody before the biscuits run out.</p></button>`;
   const post = m
@@ -175,7 +175,7 @@ act.mail = id => {
   if (!m.ch) m.read = 1;
   const rep = m.rep && m.i != null ? report(m.i) : '';
   slip(
-    `<div class="from"><b>${esc(G_.who(m.from))}</b><span style="margin-right:42px">${fmt(m.d)}</span></div><h2 style="margin-top:8px">${esc(m.t)}</h2><div class="body">${esc(m.b)}</div>${rep}${m.said ? `<div class="said">${m.said[0] ? `<b>${esc(m.said[0])}</b>` : ''}${esc(m.said[1])}</div>` : m.ch ? `<div style="margin-top:12px">${m.ch.map((c, k) => `<button class="pick" data-a="ans:${m.id}:${k}">${esc(c[0])}</button>`).join('')}</div>` : ''}<div class="btns">${m.i != null && !m.rep ? `<button class="btn alt sm" data-a="man:${m.i}">Look at ${esc(last(m.i))}</button>` : ''}${m.rep ? `<button class="btn sm" data-a="man:${m.i}">See him, and make an offer</button>` : ''}${m.go === 'deal' ? `<button class="btn sm" data-a="deal:${m.i}">Carry on</button>` : ''}${m.go === 'contracts' ? '<button class="btn sm" data-a="contracts">Talk contracts</button>' : ''}${m.ids ? m.ids.map(i => `<button class="btn alt sm" data-a="man:${i}">${esc(name(i))}, ${PNAME[POS[G.P.p1[i]]].toLowerCase()}</button>`).join('') : ''}</div>`,
+    `<div class="from"><b>${esc(G_.who(m.from))}</b><span style="margin-right:42px">${fmt(m.d)}</span></div><h2 style="margin-top:8px">${esc(m.t)}</h2><div class="body">${esc(m.b)}</div>${rep}${m.said ? `<div class="said">${m.said[0] ? `<b>${esc(m.said[0])}</b>` : ''}${esc(m.said[1])}</div>` : m.ch ? `<div style="margin-top:12px">${m.ch.map((c, k) => `<button class="pick" data-a="ans:${m.id}:${k}">${esc(c[0])}</button>`).join('')}</div>` : ''}<div class="btns">${m.i != null && !m.rep ? `<button class="btn alt sm" data-a="man:${m.i}">Look at ${esc(last(m.i))}</button>` : ''}${m.rep ? `<button class="btn sm" data-a="man:${m.i}">See him, and make an offer</button>` : ''}${m.go === 'deal' ? `<button class="btn sm" data-a="deal:${m.i}">Carry on</button>` : ''}${m.go === 'contracts' ? '<button class="btn sm" data-a="contracts">Talk contracts</button>' : ''}${m.go === 'year' ? `<button class="btn sm" data-a="year:${m.yr}">See the season</button>` : ''}${m.ids ? m.ids.map(i => `<button class="btn alt sm" data-a="man:${i}">${esc(name(i))}, ${PNAME[POS[G.P.p1[i]]].toLowerCase()}</button>`).join('') : ''}</div>`,
     {
       cls: 'k-' + keyOf(m),
       done: () => {
@@ -254,7 +254,20 @@ export function headlines() {
       });
     else if (x.k === 'hire')
       o.push({ d: x.d, h: `${A(x.c)} turn to ${lastN(x.n)}`, p: `${x.n} says there is “a lot to work with”. There always is.` });
-    else if (x.k === 'champ') o.push({ d: x.d, h: `${A(x.c)} are champions`, p: `${G.cp[x.id]?.name || ''}: done and dusted.` });
+    else if (x.k === 'poach')
+      o.push({
+        d: x.d,
+        h: [`${A(x.to)} take ${lastN(x.n)}`, `${lastN(x.n)} leaves ${A(x.c)} for ${A(x.to)}`][(h * 2) | 0],
+        p: `${A(x.to)} liked what ${x.n} had done at ${A(x.c)}, so they've taken him, and his tracksuit. ${A(x.c)} are looking for a manager.`
+      });
+    else if (x.k === 'leave')
+      o.push({ d: x.d, h: `${lastN(x.n)} walks away`, p: `${x.n} has left ${A(x.c)} to spend more time with his family. His family have asked for details.` });
+    else if (x.k === 'champ')
+      o.push(
+        Z.LGX[x.id]?.first
+          ? { d: x.d, h: `${A(x.c)} finish top`, p: `${G.cp[x.id]?.name || ''}: first in the table. Now they have to do it all again in the play-offs.` }
+          : { d: x.d, h: `${A(x.c)} are champions`, p: `${G.cp[x.id]?.name || ''}: done and dusted.` }
+      );
     else if (x.k === 'cupwon' && x.c != null)
       o.push({ d: x.d, h: `${A(x.c)} win it`, p: `${G.cp[x.id]?.name || ''} winners. The ribbon is already in a puddle.` });
     else if (x.k === 'retire')
@@ -408,8 +421,61 @@ act.career = () => {
       )
       .join(
         ''
-      )}${m.hon.length ? `<h3 class="sub">Won</h3>${m.hon.map(h => `<div class="row" style="grid-template-columns:1fr auto"><b>${esc(h.n)}</b><span class="soft">${h.y}</span></div>`).join('')}` : ''}`
+      )}${m.yrs?.length ? `<h3 class="sub">Season by season</h3>${[...m.yrs].reverse().map(y => `<button class="row" style="grid-template-columns:28px 1fr auto" data-a="year:${y.id}">${mini(C(y.c).kit)}<span><b>${y.y}</b><small>${esc(C(y.c).s)}, ${esc(y.ln)}</small></span><span class="r"><b>${G_.ord(y.pl)}</b></span></button>`).join('')}` : ''}${m.hon.length ? `<h3 class="sub">Won</h3>${m.hon.map(h => `<div class="row" style="grid-template-columns:1fr auto"><b>${esc(h.n)}</b><span class="soft">${h.y}</span></div>`).join('')}` : ''}`
   );
+};
+/* one season, printed */
+const bars = (y, w = 100 / y.n) => {
+  const mx = Math.max(...y.dist, 0.01);
+  return `<div class="yb" role="img" aria-label="How often we finished in each place">${y.dist.map((v, k) => `<i class="${k + 1 === y.pl ? 'on' : ''}" style="height:${v ? Math.max(3, (v / mx) * 100) : 0}%"></i>`).join('')}</div><div class="yx"><span>1st</span><span>${G_.ord(y.n)}</span></div>`;
+};
+const path = y => {
+  const n = y.line.length,
+    X = k => 34 + (k / Math.max(1, n - 1)) * 278,
+    Y = p => 8 + ((p - 1) / (y.n - 1)) * 84;
+  return `<svg class="yl" viewBox="0 0 320 100" role="img" aria-label="Where we were after each match"><path class="g" d="M34 ${Y(1)}H312M34 ${Y(y.n)}H312"/><text x="0" y="${Y(1) + 4}">1st</text><text x="0" y="${Y(y.n) + 4}">${G_.ord(y.n)}</text><polyline points="${y.line.map((p, k) => `${X(k).toFixed(1)},${Y(p).toFixed(1)}`).join(' ')}"/><circle cx="${X(n - 1)}" cy="${Y(y.line.at(-1))}" r="5"/></svg>`;
+};
+const nish = y => {
+  const d = Math.round(y.pts - y.mp),
+    a = Math.abs(d),
+    w = `${a} ${a === 1 ? 'point' : 'points'}`;
+  return d > 7
+    ? `You got ${w} more than the laptops expected. They'd like to know how. So would I.`
+    : d > 2
+      ? `${w.replace(/^./, c => c.toUpperCase())} better than the laptops expected. Enjoy it quietly.`
+      : d > -3
+        ? 'Almost exactly what the laptops expected. All that shouting, and here we are.'
+        : d > -8
+          ? `${w} short of what the laptops expected. They're being very kind about it.`
+          : `${w} short of what the laptops expected. One of them has asked to work for somebody else.`;
+};
+act.year = id => {
+  const y = (S.G.my.yrs || []).find(y => y.id === +id);
+  if (!y) return toast('Somebody has used that one to light the stove.');
+  const [w, d, l, f, a] = y.rec,
+    kv = r => `<div class="kv yk">${r.filter(Boolean).map(([k, v, c]) => `<span>${k}</span><span class="${c || ''}">${v}</span>`).join('')}</div>`;
+  slip(
+    `<h2>${y.y}, with hindsight</h2><p class="soft">${esc(C(y.c).s)}, ${esc(y.ln)}</p>${y.pic ? `<div class="yp" data-pic="${y.pic}" role="img" aria-label="${esc(y.cap)}"></div><p class="soft" style="font-size:13.5px;margin-top:5px">${esc(y.cap)}</p>` : ''}<div class="three"><div><b>${G_.ord(y.pl)}</b><small>of ${y.n}</small></div><div><b>${y.pts}</b><small>Points</small></div><div><b class="${y.calls.pts < -0.05 ? 'bad' : y.calls.pts > 0.05 ? 'good' : ''}">${sgn(y.calls.pts)}</b><small>From your calls</small></div></div>${kv([
+      ['Won, drawn, lost', `${w}, ${d}, ${l}`],
+      ['Goals', `${f} for, ${a} against`],
+      ['The board wanted', `${esc(y.aim)}. ${y.ok ? 'Done' : 'Not done'}`, y.ok ? 'good' : 'bad'],
+      y.champ && y.pl > 1 && ['Top of the table', esc(y.champ)]
+    ])}<div class="cols"><div><h3 class="sub">Where we were</h3>${path(y)}<div class="yx" style="padding-left:11%"><span>First match</span><span>Last match</span></div></div><div><h3 class="sub">The same season, 2,000 times</h3>${bars(y)}<p style="margin-top:8px">On average: ${Math.round(y.mp)} points and ${G_.ord(Math.round(y.mpl))}. We finished ${G_.ord(y.pl)} or better in ${y.as > 0.995 ? 'nearly all' : y.as < 0.005 ? 'almost none' : `${Math.round(y.as * 100)}%`} of them. ${nish(y)}</p></div></div>${y.calls.n ? `<h3 class="sub">Your calls</h3><p>${plural(y.calls.n, 'decision')}. ${Math.abs(y.calls.lp) >= 0.5 ? `Without them, about ${Math.round(y.pts - y.calls.lp)} points in the league.` : "Without them we'd have finished with about the same."}</p>${kv([y.best && ['The best', esc(y.best)], y.worst && ['The worst', esc(y.worst)]])}` : ''}<div class="cols"><div><h3 class="sub">The men</h3>${kv([
+      y.top && ['Top scorer', `${esc(y.top[0])}, ${y.top[1]}`],
+      y.man && ['Best man', `${esc(y.man[0])}, ${y.man[1].toFixed(2)} from ${y.man[2]}`],
+      y.kid && ['Best of the kids', `${esc(y.kid[0])}, ${y.kid[1].toFixed(2)} from ${y.kid[2]}`],
+      y.big && ['The big one', esc(y.big)],
+      y.bad && ['The other one', esc(y.bad)]
+    ])}</div><div>${y.cups.length ? `<h3 class="sub">Cups</h3>${kv(y.cups.map(([n, t, w]) => [esc(n), esc(t), w ? 'good' : '']))}` : ''}<h3 class="sub">Money</h3>${kv([
+      ['Through the gate', money(y.fin.gate)],
+      ['Television', money(y.fin.tv)],
+      ['Wages', money(y.fin.wages)],
+      ['Spent on players', money(y.fin.bought)],
+      ['Players sold', money(y.fin.sold)]
+    ])}</div></div><div class="btns"><button class="btn alt sm" data-a="career">All your seasons</button></div>`,
+    { cls: 'k-nish' }
+  );
+  pics($('#over'));
 };
 act.cab = () => {
   const h = S.G.my.hon;
@@ -482,7 +548,7 @@ export function team(keep) {
   )}</div>`;
   const names = () => {
     const [a, b, c] = order();
-    return `<div>${list(a, 'Starting')}</div><div>${list(b, 'Bench')}${list(c, 'Also here')}</div>`;
+    return `<div>${list(a, 'Starting')}</div><div>${list(b, 'Bench')}${list(c, 'Also here')}${list(G_.lent(), 'Out on loan')}</div>`;
   };
   /* unfolded, the board stays up on the left while you go through the names on the right */
   if (V.team === 'board' || (V.team === 'list' && fit.two)) {
@@ -493,7 +559,8 @@ export function team(keep) {
       V.team === 'list' ? () => `<div class="cbs pane names"><div class="paper">${names()}</div></div>` : null
     );
   }
-  const [a, b, c] = order();
+  const [a, b, c] = order(),
+    out = G_.lent();
   if (V.team === 'list')
     return paint(top + `<div class="sheetpage ${wood()}"><div class="paper names">${names()}</div></div>`, keep);
   const bays = l => {
@@ -512,7 +579,7 @@ export function team(keep) {
   };
   paint(
     top +
-      `<div class="room"><h2 class="bench">Starting in a ${SHAPES[G.tac.sh].n}</h2>${bays(a)}<h2 class="bench">Bench</h2>${bays(b)}${c.length ? `<h2 class="bench">Also here</h2>${bays(c)}` : ''}</div>`,
+      `<div class="room"><h2 class="bench">Starting in a ${SHAPES[G.tac.sh].n}</h2>${bays(a)}<h2 class="bench">Bench</h2>${bays(b)}${c.length ? `<h2 class="bench">Also here</h2>${bays(c)}` : ''}${out.length ? `<h2 class="bench">Out on loan</h2>${bays(out)}` : ''}</div>`,
     keep
   );
 }
@@ -535,7 +602,7 @@ export const status = i => {
     P = G.P;
   if (P.inj[i] > G.day) return `<span class="bad">${HURT[P.why[i]]?.[0] || 'injured'}, ${back(P.inj[i] - G.day)}</span>`;
   if (P.ban[i]) return `<span class="bad">suspended for ${plural(P.ban[i], 'match', 'matches')}</span>`;
-  if (P.par[i] >= 0) return `on loan from ${esc(C(P.par[i]).s)}`;
+  if (P.par[i] >= 0) return P.club[i] === G.me ? `on loan from ${esc(C(P.par[i]).s)}` : `on loan at ${esc(C(P.club[i]).s)}`;
   if (P.lst[i]) return 'for sale';
   return moodWord(P.mor[i]).toLowerCase();
 };
@@ -551,6 +618,8 @@ act.tm = k => {
 // ---------- one man
 const MEM = {
   promise: "You promised him he'd play",
+  kept: 'You kept that promise',
+  broke: "You promised he'd play. He didn't",
   cold: 'You showed him the door and the window',
   signed: 'You signed him',
   sold: 'You sold him',
@@ -567,8 +636,11 @@ act.man = i => {
   const G = S.G,
     P = G.P,
     mine = P.club[i] === G.me,
+    /* yours, but away */
+    out = !mine && P.par[i] >= 0 && P.par[i] === G.me && G.me >= 0,
+    away = !mine && P.par[i] >= 0,
     c = P.club[i],
-    k = G_.know(i),
+    k = out ? 3 : G_.know(i),
     a = P.ab[i] / 10;
   const q = quals(i).slice(),
     gk = P.p1[i] === 0,
@@ -579,12 +651,12 @@ act.man = i => {
     of = G_.offerFor(i),
     more = S.nat[P.nat[i]];
   const others = [P.p2[i], P.p3[i]].filter(x => x < 99).map(x => PNAME[POS[x]].toLowerCase());
-  slip(`<div class="card-top">${cloth(i, 330, i % 3)}<div><h2>${esc(name(i))}</h2><p>${posN(i)}${others.length ? `, also ${others.join(' and ')}` : ''}<br>${esc(more)}, ${P.ht[i] ? (P.ht[i] / 100).toFixed(2) + '\u00a0m' : ''}${['left', '', 'both'][P.foot[i]] ? `, ${P.foot[i] === 2 ? 'both feet' : 'left-footed'}` : ''}<br>${c < 0 ? 'No club' : mine ? status(i) : club(c)}</p></div></div>
-  <div class="three"><div>${lev(i)}<small style="display:block">Level</small></div><div><b>${Math.floor(age(i))}</b><small>${p || 'Age'}</small></div><div><b>${money(mine || c < 0 ? value(i) : W.ask(i))}</b><small>${mine || c < 0 ? 'Worth' : "They'd want"}</small></div></div>
-  ${mine ? `<div class="q"><span>Fitness</span>${bar(P.fit[i], 65, 82)}<b>${P.fit[i]}</b></div><div class="q"><span>Mood: ${moodWord(P.mor[i]).toLowerCase()}</span>${bar(P.mor[i], 36, 60)}<b>${P.mor[i]}</b></div>` : ''}
+  slip(`<div class="card-top">${cloth(i, 330, i % 3)}<div><h2>${esc(name(i))}</h2><p>${posN(i)}${others.length ? `, also ${others.join(' and ')}` : ''}<br>${esc(more)}, ${P.ht[i] ? (P.ht[i] / 100).toFixed(2) + '\u00a0m' : ''}${['left', '', 'both'][P.foot[i]] ? `, ${P.foot[i] === 2 ? 'both feet' : 'left-footed'}` : ''}<br>${c < 0 ? 'No club' : mine ? status(i) : club(c)}${away ? `<br>On loan from ${esc(C(P.par[i]).s)} until the summer` : ''}</p></div></div>
+  <div class="three"><div>${lev(i)}<small style="display:block">Level</small></div><div><b>${Math.floor(age(i))}</b><small>${p || 'Age'}</small></div><div><b>${money(mine || away || c < 0 ? value(i) : W.ask(i))}</b><small>${mine || away || c < 0 ? 'Worth' : "They'd want"}</small></div></div>
+  ${mine && G.vow?.[i] ? `<p style="margin:10px 0 4px"><b>You promised him a start by ${fmtL(G.vow[i].by)}.</b></p>` : ''}${mine ? `<div class="q"><span>Fitness</span>${bar(P.fit[i], 65, 82)}<b>${P.fit[i]}</b></div><div class="q"><span>Mood: ${moodWord(P.mor[i]).toLowerCase()}</span>${bar(P.mor[i], 36, 60)}<b>${P.mor[i]}</b></div>` : ''}
   <h3 class="sub">This season</h3><p>${P.apps[i] ? `${plural(P.apps[i], 'match', 'matches')}, ${gk ? `${P.cs[i]} clean sheets` : `${plural(P.gls[i], 'goal')}, ${plural(P.ast[i], 'assist')}`}, average ${avgRat(i).toFixed(1)}` : "Hasn't played."}</p>
-  ${k > 0 ? `<h3 class="sub">What he\'s like</h3>${habit(i) >= 0 ? `<p style="margin-bottom:4px"><b>${HNAME[habit(i)]}</b></p>` : ''}${(k > 1 ? [...r.slice(0, 4), ...r.slice(-2)] : r.slice(0, 2)).map(([x, v]) => `<div class="q"><span>${ATN[x]}</span>${bar(v, 50, 66)}<b>${k > 1 ? Math.round(v) : '?'}</b></div>`).join('')}` : '<p class="soft" style="margin-top:12px">Nobody has watched him properly yet. Send Frank.</p>'}
-  ${mine || c < 0 ? '' : ''}<h3 class="sub">Contract</h3><p>${c < 0 ? "None. He's free, and he's warm." : `${mine || k > 1 ? money(P.wage[i]) + ' a week, until' : 'Until'} June ${2000 + P.end[i]}${mine && yrsLeft(i) < 0.6 ? '. <b class="bad">Nearly up</b>' : ''}`}</p>
+  ${k > 0 ? `<h3 class="sub">What he\'s like</h3>${habit(i) >= 0 ? `<p style="margin-bottom:4px"><b>${HNAME[habit(i)]}</b></p>` : ''}${(k > 1 ? (r.length > 6 ? [...r.slice(0, 4), ...r.slice(-2)] : r) : r.slice(0, 2)).map(([x, v]) => `<div class="q"><span>${ATN[x]}</span>${bar(v, 50, 66)}<b>${k > 1 ? Math.round(v) : '?'}</b></div>`).join('')}` : '<p class="soft" style="margin-top:12px">Nobody has watched him properly yet. Send Frank.</p>'}
+  ${mine || c < 0 ? '' : ''}<h3 class="sub">Contract</h3><p>${c < 0 ? "None. He's free, and he's warm." : `${mine || k > 1 ? money(P.wage[i]) + ' a week, until' : 'Until'} June ${2000 + P.end[i]}${(mine || out) && yrsLeft(i) < 0.6 ? '. <b class="bad">Nearly up</b>' : ''}`}</p>
   ${
     G.mem[i]?.length
       ? `<h3 class="sub">What he remembers</h3>${G.mem[i]
@@ -597,7 +669,7 @@ act.man = i => {
           .join('')}`
       : ''
   }
-  <div class="btns">${G.me < 0 ? '' : mine ? (P.par[i] >= 0 ? '' : `<button class="btn sm" data-a="talk:${i}">Offer him a new contract</button><div class="btns two" style="margin:0"><button class="btn alt sm" data-a="lst:${i}">${P.lst[i] ? 'Take him off the market' : 'Put him up for sale'}</button><button class="btn alt sm" data-a="lout:${i}">Send him on loan</button></div><button class="btn alt sm" data-a="rel:${i}">Let him go</button>`) : `${of ? `<button class="btn sm" data-a="deal:${i}">Your offer: ${['waiting', 'they want more', 'accepted', '', '', '', '', '', 'turned down'][of.st] || ''}</button>` : `<button class="btn sm" data-a="deal:${i}">${c < 0 ? 'Talk to him' : 'Make an offer'}</button>`}<div class="btns two" style="margin:0"><button class="btn alt sm" data-a="scout:${i}" ${sc || k > 1 ? 'disabled' : ''}>${sc ? 'Frank is on his way' : k > 1 ? 'Frank has seen him' : 'Send Frank to look'}</button><button class="btn alt sm" data-a="star:${i}">${G.short.includes(i) ? 'Off your list' : 'Add to your list'}</button></div>`}</div>`);
+  <div class="btns">${G.me < 0 ? '' : out ? `<button class="btn sm" data-a="talk:${i}">Offer him a new contract</button>${W.windowOpen() ? `<button class="btn alt sm" data-a="recall:${i}">Call him back</button>` : `<p class="soft" style="text-align:center">You can call him back when the window opens${month(G.day) > 8 ? ' in January' : ' on 1 July'}.</p>`}` : away ? `<button class="btn alt sm" data-a="star:${i}">${G.short.includes(i) ? 'Off your list' : 'Add to your list'}</button><p class="soft" style="text-align:center">He's out on loan, so nobody can buy him until the summer.</p>` : mine ? (P.par[i] >= 0 ? '' : `<button class="btn sm" data-a="talk:${i}">Offer him a new contract</button><div class="btns two" style="margin:0"><button class="btn alt sm" data-a="lst:${i}">${P.lst[i] ? 'Take him off the market' : 'Put him up for sale'}</button><button class="btn alt sm" data-a="lout:${i}">Send him on loan</button></div><button class="btn alt sm" data-a="rel:${i}">Let him go</button>`) : `${of ? `<button class="btn sm" data-a="deal:${i}">Your offer: ${['waiting', 'they want more', 'accepted', '', '', '', '', '', 'turned down'][of.st] || ''}</button>` : `<button class="btn sm" data-a="deal:${i}">${c < 0 ? 'Talk to him' : 'Make an offer'}</button>`}<div class="btns two" style="margin:0"><button class="btn alt sm" data-a="scout:${i}" ${sc || k > 1 ? 'disabled' : ''}>${sc ? 'Frank is on his way' : k > 1 ? 'Frank has seen him' : 'Send Frank to look'}</button><button class="btn alt sm" data-a="star:${i}">${G.short.includes(i) ? 'Off your list' : 'Add to your list'}</button></div>`}</div>`);
 };
 act.star = i => {
   const s = S.G.short,
@@ -624,6 +696,15 @@ act.lout = i => {
     G_.mend();
     refresh();
   } else toast('Nobody at the right level has room for him.');
+};
+act.recall = i => {
+  i = +i;
+  const c = S.G.P.club[i];
+  G_.recall(i);
+  shut();
+  toast(`${last(i)} is back from ${C(c).s}. He's brought them a mug.`);
+  refresh();
+  Save.save();
 };
 act.rel = i => {
   i = +i;
@@ -665,7 +746,9 @@ function deal_(i, renew) {
       return slip(
         `<h2>Waiting</h2><p class="body">${esc(C(c).s)} have your offer${o.loan ? '' : ` of ${money(o.fee)}`}. They'll ring ${G_.deadlineDay() ? 'within the hour' : 'tomorrow'}. Blow the whistle.</p>`
       );
-    D = { i, fee: D.i === i && D.fee ? D.fee : op[2] };
+    /* a figure you've nudged stays nudged; a new conversation starts at the price they're asking */
+    const up = D.up;
+    D = { i, fee: up && D.i === i && D.fee ? D.fee : op[2], up };
     return slip(
       `<h2>An offer for ${esc(last(i))}</h2><p class="body">${o?.st === 1 ? `${esc(C(c).s)} would do it at ${money(o.ask)}.` : `Frank thinks ${esc(C(c).s)} want about ${money(ask)}.`} You have ${money(k.bud)}. ${keenWord(i)}</p><div class="chips">${op.map(v => `<button class="chip num" data-a="fee:${v}" aria-pressed="${v === D.fee}">${money(v)}</button>`).join('')}</div><div class="btns two"><button class="btn alt sm" data-a="step:-1">A bit less</button><button class="btn alt sm" data-a="step:1">A bit more</button></div><div class="btns"><button class="btn" data-a="bid" ${D.fee > k.bud ? 'disabled' : ''}>${D.fee > k.bud ? `You haven't got ${money(D.fee)}` : `Offer ${money(D.fee)}`}</button>${age(i) < 25 ? '<button class="btn alt" data-a="loan">Ask to borrow him instead</button>' : ''}</div>`,
       { keep: $('.slip') && D.up }
@@ -684,11 +767,11 @@ function deal_(i, renew) {
     return slip(
       `<h2>They've walked out</h2><p class="body">${esc(last(i))}'s agent has stopped answering. Try again in a few weeks, with flowers.</p>`
     );
-  if (D.i !== i || !D.wage || D.renew !== renew) D = { i, wage: t.open, yrs: t.yrs, renew };
+  if (D.i !== i || !D.wage || D.renew !== renew || D.t !== t.d) D = { i, wage: t.open, yrs: t.yrs, renew, t: t.d, up: D.up };
   const room = G_.wageRoom() + (renew ? P.wage[i] : 0),
     bad = D.wage > room;
   slip(
-    `<h2>${renew ? `A new contract for ${esc(last(i))}` : `${esc(Cap(last(i)))}'s agent`}</h2><p class="body">He wants ${money(t.open)} a week for ${plural(t.yrs, 'year')}. ${renew ? `He's on ${money(P.wage[i])}. ` : ''}You have room for ${money(room)}.${t.said ? ` ${t.said}` : ''}</p><div class="kv"><span>Wage</span><span>${money(D.wage)} a week</span></div><div class="btns two"><button class="btn alt sm" data-a="wg:-1">Less</button><button class="btn alt sm" data-a="wg:1">More</button></div><div class="kv" style="margin-top:8px"><span>Length</span><span>${plural(D.yrs, 'year')}</span></div><div class="btns two"><button class="btn alt sm" data-a="yr:-1">Shorter</button><button class="btn alt sm" data-a="yr:1">Longer</button></div><div class="btns"><button class="btn" data-a="sign" ${bad ? 'disabled' : ''}>${bad ? 'Too much for the wage bill' : 'Put it to them'}</button><p class="soft" style="text-align:center">${t.pat === 1 ? 'One more no and they leave.' : `They'll listen to ${plural(t.pat, 'more offer')}.`}</p></div>`,
+    `<h2>${renew ? `A new contract for ${esc(last(i))}` : `${esc(Cap(last(i)))}'s agent`}</h2><p class="body">He wants ${money(t.open)} a week for ${plural(t.yrs, 'year')}. ${renew ? `He's on ${money(P.wage[i])}. ` : ''}You have room for ${money(room)}.${t.said ? ` ${t.said}` : G_.grudge(i) ? ` ${G_.grudge(i)}` : ''}</p><div class="kv"><span>Wage</span><span>${money(D.wage)} a week</span></div><div class="btns two"><button class="btn alt sm" data-a="wg:-1">Less</button><button class="btn alt sm" data-a="wg:1">More</button></div><div class="kv" style="margin-top:8px"><span>Length</span><span>${plural(D.yrs, 'year')}</span></div><div class="btns two"><button class="btn alt sm" data-a="yr:-1">Shorter</button><button class="btn alt sm" data-a="yr:1">Longer</button></div><div class="btns"><button class="btn" data-a="sign" ${bad ? 'disabled' : ''}>${bad ? 'Too much for the wage bill' : 'Put it to them'}</button><p class="soft" style="text-align:center">${t.pat === 1 ? 'One more no and they leave.' : `They'll listen to ${plural(t.pat, 'more offer')}.`}</p></div>`,
     { keep: D.up }
   );
 }
@@ -773,16 +856,18 @@ act.sign = () => {
 act.contracts = () => {
   const G = S.G,
     P = G.P,
-    l = G.sq[G.me].filter(i => yrsLeft(i) < 1.6 && P.par[i] < 0).sort((a, b) => P.end[a] - P.end[b] || P.ab[b] - P.ab[a]);
+    l = G_.own()
+      .filter(i => yrsLeft(i) < 1.6)
+      .sort((a, b) => P.end[a] - P.end[b] || P.ab[b] - P.ab[a]);
   slip(
-    `<h2>Contracts</h2>${l.map(i => `<button class="row pl" data-a="talk:${i}"><span class="pos">${posS(i)}</span><span><b>${esc(name(i))}</b><small>${Math.floor(age(i))}, ${money(P.wage[i])} a week</small></span><span class="r ${yrsLeft(i) < 0.6 ? 'bad' : ''}">June ${2000 + P.end[i]}</span></button>`).join('') || '<p class="empty">Everybody is signed up for ages.</p>'}`
+    `<h2>Contracts</h2>${l.map(i => `<button class="row pl" data-a="talk:${i}"><span class="pos">${posS(i)}</span><span><b>${esc(name(i))}</b><small>${Math.floor(age(i))}, ${money(P.wage[i])} a week${P.club[i] === G.me ? '' : `, at ${esc(C(P.club[i]).s)}`}</small></span><span class="r ${yrsLeft(i) < 0.6 ? 'bad' : ''}">June ${2000 + P.end[i]}</span></button>`).join('') || '<p class="empty">Everybody is signed up for ages.</p>'}`
   );
 };
 // ---------- the market
 const mrow = (i, x = '') => {
   const P = S.G.P,
     c = P.club[i];
-  return `<button class="row pl" style="grid-template-columns:30px 1fr auto" data-a="man:${i}">${c >= 0 ? mini(C(c).kit) : '<span class="pos">Free</span>'}<span><b>${esc(name(i))}</b><small>${posN(i)}, ${Math.floor(age(i))}. ${c < 0 ? 'No club' : esc(C(c).s)}${x ? `<br>${x}` : ''}</small></span><span class="r">${lev(i)}<small>${c < 0 ? 'Free' : money(W.ask(i))}</small></span></button>`;
+  return `<button class="row pl" style="grid-template-columns:30px 1fr auto" data-a="man:${i}">${c >= 0 ? mini(C(c).kit) : '<span class="pos">Free</span>'}<span><b>${esc(name(i))}</b><small>${posN(i)}, ${Math.floor(age(i))}. ${c < 0 ? 'No club' : esc(C(c).s)}${P.par[i] >= 0 ? `, on loan from ${esc(C(P.par[i]).s)}` : ''}${x ? `<br>${x}` : ''}</small></span><span class="r">${lev(i)}<small>${c < 0 ? 'Free' : isMe(c) ? 'Yours' : P.par[i] >= 0 ? 'On loan' : money(W.ask(i))}</small></span></button>`;
 };
 const rows = a => (a.length ? `<div class="rows">${a.join('')}</div>` : '');
 const shopping = () => {
@@ -878,7 +963,7 @@ export function market(keep) {
 }
 function results() {
   const f = V.f,
-    r = G_.search({ pos: f.pos, max: f.max, can: f.can && !f.q, free: f.free, end: f.end, q: f.q.trim().toLowerCase(), n: 40 });
+    r = G_.search({ pos: f.pos, max: f.max, can: f.can && !f.q, free: f.free, end: f.end, q: G_.plain(f.q.trim()), n: 40 });
   return rows(r.map(i => mrow(i))) || '<p class="empty">Nobody fits that.</p>';
 }
 act.mk = k => {
@@ -907,9 +992,14 @@ act.bidm = id => {
 };
 // ---------- the league, and everybody else's
 /* a wide page has room for the rest of the columns, and the last five */
-const standings = id => {
-  const t = Z.tab(id),
-    X = Z.LGX[id] || {},
+const standings = (id, t = Z.tab(id), q = S.G.cp[id], old) => {
+  /* America splits down the middle */
+  if (q?.halves && !old && t.length === q.teams.length)
+    return ['Eastern Conference', 'Western Conference']
+      .map((n, k) => `<h3 class="sub"${k ? '' : ' style="margin-top:0"'}>${n}</h3>${standings(id, t.filter(x => q.halves[k].includes(x.c)), q)}`)
+      .join('');
+  const half = q?.halves && !old,
+    X = half ? { h: 8 } : Z.LGX[id] || {},
     n = t.length,
     big = fit.wide,
     mid = big || fit.two,
@@ -918,12 +1008,41 @@ const standings = id => {
         X.ucl,
         (X.ucl || 0) + (X.uel || 0),
         (X.ucl || 0) + (X.uel || 0) + (X.uecl || 0),
+        X.h,
         X.u,
         X.po?.[1],
         X.d ? n - X.d : 0
       ].filter(Boolean)
     );
-  return `<table class="${big ? 'big' : mid ? 'mid' : ''}"><thead><tr><th></th><th></th><th>P</th>${mid ? '<th>W</th><th>D</th><th>L</th>' : ''}${big ? '<th>F</th><th>A</th>' : ''}<th>GD</th><th>Pts</th>${big ? '<th>Last five</th>' : ''}</tr></thead><tbody>${t.map((x, k) => `<tr class="${isMe(x.c) ? 'me' : ''} ${cut.has(k) ? 'cut' : ''}"><td>${k + 1}</td><td><button data-a="cl:${x.c}">${club(x.c)}</button></td><td>${x.p}</td>${mid ? `<td>${x.w}</td><td>${x.d}</td><td>${x.l}</td>` : ''}${big ? `<td>${x.f}</td><td>${x.a}</td>` : ''}<td>${gd(x.f - x.a)}</td><td><b>${x.pts}</b></td>${big ? `<td>${x.p ? five(x.c, id) : ''}</td>` : ''}</tr>`).join('')}</tbody></table><p class="soft" style="margin-top:10px;font-size:13.5px">${legend(X, n)}</p>`;
+  return `<table class="${big ? 'big' : mid ? 'mid' : ''}"><thead><tr><th></th><th></th><th>P</th>${mid ? '<th>W</th><th>D</th><th>L</th>' : ''}${big ? '<th>F</th><th>A</th>' : ''}<th>GD</th><th>Pts</th>${big ? '<th>Last five</th>' : ''}</tr></thead><tbody>${t.map((x, k) => `<tr class="${isMe(x.c) ? 'me' : ''} ${cut.has(k) ? 'cut' : ''}"><td>${k + 1}</td><td><button data-a="cl:${x.c}">${club(x.c)}</button></td><td>${x.p}</td>${mid ? `<td>${x.w}</td><td>${x.d}</td><td>${x.l}</td>` : ''}${big ? `<td>${x.f}</td><td>${x.a}</td>` : ''}<td>${gd(x.f - x.a)}</td><td><b>${x.pts}</b></td>${big ? `<td>${x.p && !old ? five(x.c, id) : ''}</td>` : ''}</tr>`).join('')}</tbody></table><p class="soft" style="margin-top:10px;font-size:13.5px">${legend(X, n)}${Object.entries(q?.ded || {}).filter(([c]) => t.some(x => x.c === +c)).map(([c, v]) => ` ${esc(C(+c).s)}: ${plural(v, 'point')} taken off.`).join('')}</p>`;
+};
+/* last season's table, if anybody kept it */
+const drawer = id => {
+  const q = S.G.cp[id],
+    o = q?.old;
+  if (o)
+    return (
+      `<h3 class="sub" style="margin-top:0">${o.s ? o.y : seasonName(o.y)}</h3>` +
+      standings(id, o.t.map(([c, p, w, d, l, f, a, pts]) => ({ c, p, w, d, l, f, a, pts })), { ded: o.ded, teams: [] }, 1)
+    );
+  if (q?.prev) return `<h3 class="sub" style="margin-top:0">How it finished</h3>${q.prev.map((c, k) => `<button class="row" style="grid-template-columns:28px 1fr" data-a="cl:${c}"><span class="soft">${k + 1}</span><b>${club(c)}</b></button>`).join('')}`;
+  return '<p class="empty">Nobody kept last season\'s. Come back when this one\'s finished.</p>';
+};
+const roll = id => {
+  const h = (S.G.hist[id] || []).filter(x => x[1] != null && C(x[1]));
+  return [...h].reverse().map(([y, c, r]) => `<div class="row" style="grid-template-columns:78px 1fr;min-height:46px"><span class="soft num">${y}</span><span><b>${club(c)}</b>${r != null && r >= 0 && C(r) ? `<small>beat ${esc(C(r).s)}</small>` : ''}</span></div>`).join('');
+};
+const winners = id => {
+  const X = Z.LGX[id] || {},
+    a = roll(id),
+    b = X.ko ? roll(id + 'K') : '',
+    c = X.po ? roll(id + 'P') : '',
+    o = [
+      b && [X.ko[1], b],
+      a && [X.first || 'Champions', a],
+      c && ['Up through the play-offs', c]
+    ].filter(Boolean);
+  return o.length ? o.map(([t, r], k) => `<h3 class="sub"${k ? '' : ' style="margin-top:0"'}>${esc(t)}</h3>${r}`).join('') : '<p class="empty">Nobody has won it yet. Not since you started looking.</p>';
 };
 const five = (c, id) =>
   `<span class="fmd sm">${Z.runOf(c, 5, id)
@@ -994,7 +1113,7 @@ export function world(keep) {
     sub = t => `<h2 class="sub" style="margin-top:0">${esc(t)}</h2>`;
   let b = '',
     r = '';
-  if (s === 'table') b = standings(id);
+  if (s === 'table') b = V.sea === 1 ? drawer(id) : V.sea === 2 ? winners(id) : standings(id);
   else if (s === 'fix') b = diary();
   else if (s === 'cups')
     b = cupIds()
@@ -1032,7 +1151,7 @@ export function world(keep) {
             l =>
               `<option value="${l.id}" ${l.id === id ? 'selected' : ''}>${esc(l.name)}${['gb', 'us'].includes(l.cc) ? '' : `, ${W.country(l.cc)}`}</option>`
           )
-          .join('')}</select>`
+          .join('')}</select>${s === 'table' ? `<div class="chips" style="margin:-2px 0 12px">${['Now', 'Last season', 'Winners'].map((t, k) => `<button class="chip" data-a="sea:${k}" aria-pressed="${(V.sea || 0) === k}">${t}</button>`).join('')}</div>` : ''}`
       : '';
   paint(
     `<div class="sheetpage duo ${wood()}"><div class="paper pane">${seg(
@@ -1075,12 +1194,19 @@ const legend = (X, n) => {
   if (X.uel) o.push(`next ${X.uel}: Europa League`);
   if (X.uecl) o.push(`next ${X.uecl}: Conference League`);
   if (X.u) o.push(`Top ${X.u} go up`);
+  if (X.h) o.push(`Top ${X.h} in each half: play-offs`);
+  if (X.ko && !X.h) o.push(`Top ${X.ko[0]}: ${X.ko[1]}`);
   if (X.po) o.push(`${X.po[0]} to ${X.po[1]}: play-offs`);
   if (X.d) o.push(`Bottom ${X.d} go down`);
   return o.join('. ') + (o.length ? '.' : '');
 };
+act.sea = k => {
+  V.sea = +k;
+  world();
+};
 act.wl = k => {
   V.wld = k;
+  V.sea = 0;
   put_();
   world();
 };
@@ -1118,7 +1244,19 @@ const cupPage = id => {
           .join('')}`
     )
     .join('');
-  return `<h2>${esc(q.name)}</h2>${q.win != null ? `<p class="body">Won by ${esc(C(q.win).n)}.</p>` : ''}${q.late ? `<p class="body">${q.late.includes(S.G.me) ? 'You come in at' : 'The big clubs come in at'} the third round, when it gets cold.</p>` : ''}${rd}${b}`;
+  return `<h2>${esc(q.name)}</h2>${q.win != null ? `<p class="body">Won by ${esc(C(q.win).n)}.</p>` : ''}${q.late ? `<p class="body">${q.late.includes(S.G.me) ? 'You come in at' : 'The big clubs come in at'} the third round, when it gets cold.</p>` : ''}${rd}${b}${S.G.hist[id]?.length ? `<h3 class="sub">Winners before</h3>${roll(id)}` : ''}`;
+};
+/* how they've been getting on, and who's next */
+const lately = c => {
+  const rw = ([m, id]) => {
+    const h = m[1] === c,
+      o = h ? m[2] : m[1],
+      r = m[3] >= 0 ? Z.resOf(m, c) : '';
+    return `<button class="row" style="grid-template-columns:58px 1fr auto${r ? ' auto' : ''};min-height:46px" data-a="cl:${o}"><span class="soft num" style="font-size:13.5px">${fmt(m[0]).slice(4)}</span><span>${club(o)}<small>${esc(S.G.cp[id].name)}, ${m[6] === 'n' ? 'neutral' : h ? 'home' : 'away'}</small></span>${r ? `<span class="fmd"><i class="${r}">${r}</i></span><b class="num">${m[3]}–${m[4]}</b>` : '<span></span>'}</button>`;
+  };
+  const a = Z.runOf(c, 5).reverse(),
+    b = Z.ahead(c, 3);
+  return `${a.length ? `<h3 class="sub">Last five</h3>${a.map(rw).join('')}` : ''}${b.length ? `<h3 class="sub">Next</h3>${b.map(rw).join('')}` : ''}`;
 };
 act.cl = c => {
   c = +c;
@@ -1129,7 +1267,7 @@ act.cl = c => {
     t = G.cp[k.lg] ? Z.tab(k.lg).find(x => x.c === c) : null,
     sq = [...G.sq[c]].sort((a, b) => P.ab[b] - P.ab[a]);
   slip(
-    `<div class="card-top">${blank(k.kit, 330, c % 3)}<div><h2>${esc(k.n)}</h2><p>${esc(k.gr || '')}${k.gr ? '<br>' : ''}${k.cap.toLocaleString('en-GB')} seats</p></div></div><div class="three"><div><b>${t?.p ? G_.ord(Z.place(c)) : '–'}</b><small>${esc(L(k.lg)?.name || '')}</small></div><div><b>${t ? t.pts : '–'}</b><small>Points</small></div><div><b>${isMe(c) ? W.odds(G.bd) : W.odds(k.sec ?? 60)}</b><small>Next to go</small></div></div><p>${isMe(c) ? 'Managed by you.' : k.mgr ? `Managed by ${esc(k.mgr.n)}, ${esc(k.mgr.tag)}. Likes a ${SHAPES[k.mgr.f].n}.` : ''}</p><p style="margin-top:8px">${dots(c)}</p><h3 class="sub">Squad</h3>${sq
+    `<div class="card-top">${blank(k.kit, 330, c % 3)}<div><h2>${esc(k.n)}</h2><p>${esc(k.gr || '')}${k.gr ? '<br>' : ''}${k.cap.toLocaleString('en-GB')} seats</p></div></div><div class="three"><div><b>${t?.p ? G_.ord(Z.place(c)) : '–'}</b><small>${esc(L(k.lg)?.name || '')}</small></div><div><b>${t ? t.pts : '–'}</b><small>Points</small></div><div><b>${isMe(c) ? W.odds(G.bd + 8) : W.odds(k.sec ?? 60)}</b><small>Next to go</small></div></div><p>${isMe(c) ? 'Managed by you.' : k.mgr ? `Managed by ${esc(k.mgr.n)}, ${esc(k.mgr.tag)}. Likes a ${SHAPES[k.mgr.f].n}.` : ''}</p><p style="margin-top:8px">${dots(c)}</p>${lately(c)}<h3 class="sub">Squad</h3>${sq
       .slice(0, 26)
       .map(
         i =>

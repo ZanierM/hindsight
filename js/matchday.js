@@ -109,7 +109,7 @@ function lap() {
   const side = Math.max(r.la, r.ma, r.ra),
     sd = side === r.la ? 'their left' : side === r.ra ? 'their right' : 'the middle',
     av = SHAPES[S.G.tac.sh].s;
-  return `<h3>${r.n} matches later</h3><div class="wdl" style="grid-template-columns:${r.w}fr ${r.d}fr ${r.l}fr"><i>${pct(r.w)}</i><i>${pct(r.d)}</i><i>${pct(r.l)}</i></div><p style="display:flex;justify-content:space-between;font-size:13px"><span>We win</span><span>Draw</span><span>They win</span></p><p style="margin-top:8px;color:#dce8f1">${line}</p><p style="margin-top:6px">Most common score, us first: ${r.top.replace('-', '–')}. ${r.danger.i >= 0 ? `${esc(last(r.danger.i))} scores in about ${Math.round((1 - Math.exp(-r.danger.sc)) * 100)}% of them. ` : ''}They come down ${sd}${side > 0.4 ? ` a lot (${pct(side)})` : ''}. ${r.weak.i >= 0 ? `${esc(last(r.weak.i))} has the hardest night.` : ''}</p>
+  return `<h3>${r.n} matches later</h3><div class="wdl" style="grid-template-columns:${[r.w, r.d, r.l].map(x => `minmax(38px,${Math.max(x, 0.01)}fr)`).join(' ')}"><i>${pct(r.w)}</i><i>${pct(r.d)}</i><i>${pct(r.l)}</i></div><p style="display:flex;justify-content:space-between;font-size:13px"><span>We win</span><span>Draw</span><span>They win</span></p><p style="margin-top:8px;color:#dce8f1">${line}</p><p style="margin-top:6px">Most common score, us first: ${r.top.replace('-', '–')}. ${r.danger.i >= 0 ? `${esc(last(r.danger.i))} scores in about ${Math.round((1 - Math.exp(-r.danger.sc)) * 100)}% of them. ` : ''}They come down ${sd}${side > 0.4 ? ` a lot (${pct(side)})` : ''}. ${r.weak.i >= 0 ? `${esc(last(r.weak.i))} has the hardest night.` : ''}</p>
   <div class="ans"><p style="margin-bottom:8px">${r.asks.length < maxQ() ? `Ask him “what if”. ${plural(maxQ() - r.asks.length, 'question')} left.` : `That\'s all ${['three', 'four', 'five', 'six'][S.G.nish || 0]} laptops asleep.`}</p>${r.asks.map((a, k) => `<div style="margin-bottom:10px"><b style="color:#fff">${esc(a.l)}</b><p>${pct(a.a)} to win becomes <b style="color:${a.b > a.a + 0.008 ? '#7fe0a6' : a.b < a.a - 0.008 ? '#ff9f94' : '#fff'}">${pct(a.b)}</b>. ${esc(a.t)}</p>${a.done ? '<p>Done.</p>' : `<button class="chip" data-a="doit:${k}" style="margin-top:6px">Do it</button>`}</div>`).join('')}${
     ask
       ? '<div class="spin"></div>'
@@ -270,6 +270,9 @@ export async function matchday(fx, done) {
   const ov = $('#over');
   ov.classList.remove('on');
   ov.innerHTML = '';
+  /* you like what you like: last time's choice stands */
+  st.speed = G.sp || 1;
+  st.fast = st.speed === 3;
   let d = el();
   if (!d) {
     d = document.createElement('div');
@@ -323,6 +326,7 @@ function close() {
   $('#dock').hidden = false;
   st = null;
 }
+const SHOW = ['', 'chances', 'goals only', 'nothing, skip'];
 act.kick = async () => {
   const G = S.G,
     { fx, me } = st;
@@ -342,7 +346,7 @@ act.kick = async () => {
     const q = kitOf(k);
     return hex(q.a);
   };
-  el().innerHTML = `<div class="view" data-a="skiphl"><canvas id="v3"></canvas><div class="sb"><span class="n" style="--c:${kc(st.kits[0])}">${esc(st.h.k)}</span><span class="s" id="sc" style="grid-column:span 2">0–0</span><span class="n aw" style="--c:${kc(st.kits[1])}">${esc(st.a.k)}</span><span class="ck" id="ck1">0'</span></div><div class="say" id="say"></div></div><div class="pan"><canvas class="mom" id="mom" width="720" height="76"></canvas><div class="ctl"><button data-a="shouts">Shout<small id="vo">3 left</small></button><button data-a="subs">Change a man<small id="su">${v.max} left</small></button><button data-a="tacs">Change the plan<small id="tn">${SHAPES[tac.sh].n}</small></button><button data-a="speed" id="sp">Showing<small>chances</small></button></div></div>`;
+  el().innerHTML = `<div class="view" data-a="skiphl"><canvas id="v3"></canvas><div class="sb"><span class="n" style="--c:${kc(st.kits[0])}">${esc(st.h.k)}</span><span class="s" id="sc" style="grid-column:span 2">0–0</span><span class="n aw" style="--c:${kc(st.kits[1])}">${esc(st.a.k)}</span><span class="ck" id="ck1">0'</span></div><div class="say" id="say"></div></div><div class="pan"><canvas class="mom" id="mom" width="720" height="76"></canvas><div class="ctl"><button data-a="shouts">Shout<small id="vo">3 left</small></button><button data-a="subs">Change a man<small id="su">${v.max} left</small></button><button data-a="tacs">Change the plan<small id="tn">${SHAPES[tac.sh].n}</small></button><button data-a="speed" id="sp">Showing<small>${SHOW[st.speed]}</small></button></div></div>`;
   crowdOn(clamp(st.h.cap / 50000, 0.25, 1));
   const cv = $('#v3');
   const evening = dow(fx.m[0]) !== 6 || month(fx.m[0]) > 9 || month(fx.m[0]) < 3;
@@ -590,9 +594,9 @@ act.skiphl = () => {
   if (st?.view && !st.fast) st.view.skip();
 };
 act.speed = () => {
-  st.speed = (st.speed % 3) + 1;
+  S.G.sp = st.speed = (st.speed % 3) + 1;
   st.fast = st.speed === 3;
-  $('#sp').innerHTML = `Showing<small>${['', 'chances', 'goals only', 'nothing, skip'][st.speed]}</small>`;
+  $('#sp').innerHTML = `Showing<small>${SHOW[st.speed]}</small>`;
   if (st.speed > 1) st.view.skip();
 };
 // ---------- things you can do about it
@@ -652,7 +656,7 @@ act.tacs = () => {
   );
 };
 act.ldial = (k, v) => {
-  LV.retactic(st.me, { [k]: +v });
+  LV.retactic(st.me, { [k]: +v }, true);
   act.tacs();
 };
 act.lsh = f => {
@@ -698,7 +702,7 @@ act.lsh = f => {
     xi[to[j]] = old[j];
     if (v.who[old[j]]) v.who[old[j]].j = to[j];
   }
-  LV.retactic(me, { sh: f, move: {}, arrow: {} });
+  LV.retactic(me, { sh: f, move: {}, arrow: {} }, true);
   act.tacs();
 };
 let outJ = null;
@@ -975,7 +979,11 @@ function ft() {
     st.pic = URL.createObjectURL(pic.b);
     st.pi = pic;
     G.album.unshift({ id, d: day, cap: `${st.h.k} ${M.g[0]}–${M.g[1]} ${st.a.k}` });
-    while (G.album.length > 40) Save.delPic(G.album.pop().id);
+    while (G.album.length > 40) {
+      const x = G.album.pop();
+      /* the ones stuck in a season review stay */
+      if (!G.my.yrs?.some(y => y.pic === x.id)) Save.delPic(x.id);
+    }
   }
   const story = report(st, res, g, pw);
   G.front = { d: day, h: story.h, p: story.p[0] };
@@ -989,10 +997,14 @@ function ft() {
     console.warn(e);
     return null;
   });
+  if (!fr) {
+    const s0 = st;
+    st.hind.then(r => r && S.G === G && tally(r, s0));
+  }
   const worst = mine.filter(x => x.m > 60 && G.P.p1[x.i]).sort((a, b) => a.r - b.r)[0];
   st.reg =
     worst && worst.r < 6.5 && v.start[me].includes(worst.i)
-      ? H.regret(st.M0, me, v.start[me], G.sub, G.tac.sh, worst.i).catch(() => null)
+      ? H.regret(st.M0, me, v.start[me], G.sub, G.tac.sh, worst.i, v.ease[me]).catch(() => null)
       : null;
   const comp = v.m;
   st.comp = compName(v.id, comp);
@@ -1031,25 +1043,33 @@ act.hindp = async () => {
     return;
   }
   const fr = st.v.q.t === 'F';
-  if (!st.tal && !fr) {
-    st.tal = 1;
-    for (const x of r.out) {
-      G.hs.n++;
-      G.hs.pts += x.d;
-      const gl = `${LV.minute(x.t, x.half)}', against ${st.op.s}`;
-      G.hs.log.unshift({ w: x.what, d: x.d, g: gl });
-      if (!G.hs.best || x.d > G.hs.best.d) G.hs.best = { d: x.d, t: `${x.what} (${gl}): ${sgn2(x.d)} points` };
-      if (!G.hs.worst || x.d < G.hs.worst.d) G.hs.worst = { d: x.d, t: `${x.what} (${gl}): ${sgn2(x.d)} points` };
-    }
-    G.hs.log.length = Math.min(40, G.hs.log.length);
-    Save.save();
-  }
   const tot = r.out.reduce((a, x) => a + x.d, 0);
-  p.innerHTML = `<div class="h-l"><h3 style="font-size:26px">Hindsight</h3><p style="margin-top:6px">Our chance of winning, minute by minute.</p><canvas id="wl" width="700" height="${fit.two ? 430 : 300}" style="width:100%;margin:8px 0 2px;display:block"></canvas>${r.out.length ? `<p style="margin:8px 0 2px;color:#fff;font-size:17px">${tot > 0.15 ? `Your decisions were worth ${sgn2(tot)} points today. You were a genius.` : tot > 0.03 ? `Your decisions helped: ${sgn2(tot)} points.` : tot > -0.03 ? 'Your decisions made no difference. It was a lovely coat, though.' : tot > -0.15 ? `Your decisions cost ${Math.abs(tot).toFixed(2)} points. Sorry.` : `Your decisions cost ${Math.abs(tot).toFixed(2)} points. Pat would like to say he said so.`}</p>` : '<p style="margin:8px 0;color:#fff">You made no changes. Nish respects that. He also has nothing to do now.</p>'}</div><div class="h-r">${r.out.map(x => `<div style="border-top:1px solid #2a3c4c;padding:11px 0"><div style="display:flex;justify-content:space-between;gap:10px;align-items:baseline"><b style="color:#fff;font-size:16px">${LV.minute(x.t, x.half)}' ${esc(x.what)}</b><b style="font-size:19px;color:${x.d > 0.02 ? '#7fe0a6' : x.d < -0.02 ? '#ff9f94' : '#dce8f1'}">${sgn2(x.d)}</b></div><p>${x.wa === x.wb && Math.abs(x.d) < 0.02 ? 'No difference either way.' : `Without it: ${pct(x.wa)} to win from there. With it: ${pct(x.wb)}.`} ${verdict(x.d)}</p></div>`).join('')}${fr && r.out.length ? `<p style="border-top:1px solid #2a3c4c;padding:11px 0">It was a friendly, so none of this goes on your record. He's written it down somewhere else.</p>` : ''}${rg ? `<div style="border-top:1px solid #2a3c4c;padding:11px 0"><b style="color:#fff;font-size:16px">What if you'd started ${esc(last(rg.inn))}?</b><p>Instead of ${esc(last(rg.bad))}, from kick-off: ${pct(rg.a)} to win becomes ${pct(rg.b)}. ${rg.b > rg.a + 0.03 ? 'You knew that. Now.' : rg.b < rg.a - 0.02 ? 'Worse. You were right all along.' : 'Same thing. Sleep well.'}</p></div>` : ''}<div class="btns"><button class="btn" data-a="mddone">Back to the desk</button></div></div>`;
+  p.innerHTML = `<div class="h-l"><h3 style="font-size:26px">Hindsight</h3><p style="margin-top:6px">Our chance of winning, minute by minute.</p><canvas id="wl" width="700" height="${fit.two ? 430 : 300}" style="width:100%;margin:8px 0 2px;display:block"></canvas>${r.out.length ? `<p style="margin:8px 0 2px;color:#fff;font-size:17px">${!r.out.some(x => x.sure) ? `Nothing you did today can be told apart from luck. ${r.out.length > 1 ? 'He tried each of them.' : 'He did try.'}` : tot > 0.15 ? `Your decisions were worth ${sgn2(tot)} points today. You were a genius.` : tot > 0.03 ? `Your decisions helped: ${sgn2(tot)} points.` : tot > -0.03 ? 'Your decisions made no difference. It was a lovely coat, though.' : tot > -0.15 ? `Your decisions cost ${Math.abs(tot).toFixed(2)} points. Sorry.` : `Your decisions cost ${Math.abs(tot).toFixed(2)} points. Pat would like to say he said so.`}</p>` : '<p style="margin:8px 0;color:#fff">You made no changes. Nish respects that. He also has nothing to do now.</p>'}</div><div class="h-r">${r.out.map(x => `<div style="border-top:1px solid #2a3c4c;padding:11px 0"><div style="display:flex;justify-content:space-between;gap:10px;align-items:baseline"><b style="color:#fff;font-size:16px">${LV.minute(x.t, x.half)}' ${esc(x.what)}</b><b style="font-size:19px;color:${!x.sure ? '#dce8f1' : x.d > 0.02 ? '#7fe0a6' : x.d < -0.02 ? '#ff9f94' : '#dce8f1'}">${sgn2(x.d)}</b></div><p>${x.sure ? `Without it: ${pct(x.wa)} to win from there. With it: ${pct(x.wb)}.` : 'Too close to call.'} ${verdict(x.d, x.sure)}</p></div>`).join('')}${fr && r.out.length ? `<p style="border-top:1px solid #2a3c4c;padding:11px 0">It was a friendly, so none of this goes on your record. He's written it down somewhere else.</p>` : ''}${rg ? `<div style="border-top:1px solid #2a3c4c;padding:11px 0"><b style="color:#fff;font-size:16px">What if you'd started ${esc(last(rg.inn))}?</b><p>Instead of ${esc(last(rg.bad))}, from kick-off: ${pct(rg.a)} to win becomes ${pct(rg.b)}. ${rg.b > rg.a + 0.03 ? 'You knew that. Now.' : rg.b < rg.a - 0.02 ? 'Worse. You were right all along.' : 'Same thing. Sleep well.'}</p></div>` : ''}<div class="btns"><button class="btn" data-a="mddone">Back to the desk</button></div></div>`;
   graph($('#wl'), r);
 };
-const verdict = d =>
-  d > 0.2
+/* what your calls were worth goes in the book */
+function tally(r, s) {
+  const h = S.G.hs;
+  for (const x of r.out) {
+    h.n++;
+    h.pts += x.d;
+    if (s.v.q.t === 'L') h.lp = (h.lp ?? h.pts - x.d) + x.d;
+    const gl = `${LV.minute(x.t, x.half)}', against ${s.op.s}`,
+      e = { d: x.d, t: `${x.what} (${gl}): ${sgn2(x.d)} points` };
+    h.log.unshift({ w: x.what, d: x.d, g: gl });
+    if (!x.sure) continue;
+    if (!h.best || x.d > h.best.d) h.best = e;
+    if (!h.worst || x.d < h.worst.d) h.worst = e;
+    if (x.d > 0 && !(h.sb?.d >= x.d)) h.sb = e;
+    if (x.d < 0 && !(h.sw?.d <= x.d)) h.sw = e;
+  }
+  h.log.length = Math.min(40, h.log.length);
+  Save.save();
+}
+const verdict = (d, sure) =>
+  !sure
+    ? pick(["He can't tell. Some weeks nobody can.", "It's inside the wobble.", 'He ran it again and got the same shrug.'])
+    : d > 0.2
     ? pick(['Frame that one.', "He's printed it out."])
     : d > 0.06
       ? pick(['Good call.', "He's nodding."])
@@ -1166,7 +1186,10 @@ function report(st, res, g, pw) {
       `Job done`,
       `Too good`,
       `${n(best.i)} runs the show`,
-      away ? `Smash and drive home` : `Lights, camera, ${me}`
+      away ? `Smash and drive home` : `Lights, camera, ${me}`,
+      `Never in doubt`,
+      `${op} sent packing`,
+      `Feet up by the hour`
     ]);
   else if (d === 1)
     h = pick([
@@ -1174,7 +1197,10 @@ function report(st, res, g, pw) {
       `Just enough`,
       `${me} edge it`,
       `One will do`,
-      `Winning ugly, still winning`
+      `Winning ugly, still winning`,
+      `Three points, one fingernail`,
+      `By the skin of their shins`,
+      `Phew`
     ]);
   else if (d === 0)
     h =
@@ -1182,9 +1208,9 @@ function report(st, res, g, pw) {
         ? pick([`Nil, nil, nothing`, `Ninety minutes, no goals`, `Bring a book`, `Goalless and breathless`])
         : a > 2
           ? pick([`Did you see that?`, `${a}–${b} and breathe`, `Bonkers`])
-          : pick([`All square`, `Honours even`, `A point each, and home for tea`, `Shared`]);
-  else if (d === -1) h = pick([`Not quite`, `${me} fall short`, `${os[0] ? n(os[0].i) : op} the difference`, `Close, no prize`]);
-  else h = pick([`Second best`, `${op} too strong`, `A long way back`, `${os[0] ? n(os[0].i) : op} hurts ${me}`]);
+          : pick([`All square`, `Honours even`, `A point each, and home for tea`, `Shared`, `Nothing between them`, `Half a loaf`, `Level best`]);
+  else if (d === -1) h = pick([`Not quite`, `${me} fall short`, `${os[0] ? n(os[0].i) : op} the difference`, `Close, no prize`, `So near, so what`, `One short`, `Beaten, just`]);
+  else h = pick([`Second best`, `${op} too strong`, `A long way back`, `${os[0] ? n(os[0].i) : op} hurts ${me}`, `One to forget`, `${me} left standing`, `Long coach, short highlights`]);
   const mn = e => LV.minute(e[0], e[0] > 5400 && v.M.half > 2 ? 4 : e[0] > 2700 ? 2 : 1),
     nm = e => st.gn?.[e[0]] || n(LV.pid(e[2]));
   const list = G1.map(e => `${n(whoScored(e))} (${mn(e)})`);
@@ -1224,16 +1250,31 @@ function report(st, res, g, pw) {
             ? pick([
                 `${G.my.n} spent the last ten minutes pointing at things. It seemed to work.`,
                 `“I never doubted it,” said nobody in the dugout.`,
-                `The away end sang. The home end remembered it had left the oven on.`
+                away
+                  ? `The away end sang. The home end remembered it had left the oven on.`
+                  : `The whole ground sang on the way out, in at least three keys.`,
+                away
+                  ? `They clapped ${me} back onto the bus, and one man clapped the bus.`
+                  : `${op} asked for the ball back at the end, as a souvenir. It was the only time they'd had it.`,
+                `${G.my.n} said the lads were “magnificent”, then “fine”, then asked who had moved the car.`,
+                `The assistant, Pat Dunmore, was seen smiling. A steward has been told.`,
+                `It wasn't always pretty. Nobody has asked for it to be done again more nicely.`
               ])
             : d < 0
               ? pick([
                   `${G.my.n} shook every hand there was to shake and then stood for a while, facing the wrong way.`,
-                  `The board watched from row A. Nobody touched the sandwiches.`
+                  `The board watched from row A. Nobody touched the sandwiches.`,
+                  `${G.my.n} was asked for three positives. He is still thinking about the second.`,
+                  away ? `It's a long way home from ${st.h.s}, and tonight it's longer.` : `They left in ones and twos. The man with the drum left it on his seat.`,
+                  `“We go again,” said ${G.my.n}. Nobody asked where.`,
+                  `Pat Dunmore said he'd seen it coming. He says that every week, and he's usually right.`
                 ])
               : pick([
                   `Neither side did enough to win and both did enough to lose.`,
-                  `A draw was fair, in the way that rain is fair.`
+                  `A draw was fair, in the way that rain is fair.`,
+                  `Both managers called it a good point. They can't both be right.`,
+                  `${G.my.n} said it was one point gained. The table says it was two dropped, but the table is like that.`,
+                  `Everybody went home with something, and nobody could say what it was.`
                 ])
   );
   if (v.calls) {

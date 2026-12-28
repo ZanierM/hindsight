@@ -5,16 +5,16 @@ import { quick } from './squad.js';
 export const LGX = {
   // ups, play-off places, downs, European places, split
   ENG1: { d: 3, ucl: 5, uel: 2, uecl: 1 },
-  ENG2: { u: 2, po: [3, 6], d: 3 },
+  ENG2: { u: 2, po: [3, 8], d: 3 },
   ENG3: { u: 2, po: [3, 6], d: 4 },
   ENG4: { u: 3, po: [4, 7], d: 2 },
-  ENG5: { u: 1, po: [2, 5], d: 0 },
+  ENG5: { u: 1, po: [2, 7], d: 0, one: 1 },
   SCO1: { d: 1, ucl: 1, uel: 1, uecl: 1, split: 5 },
   SCO2: { u: 1 },
   ESP1: { d: 3, ucl: 5, uel: 2, uecl: 1 },
   ESP2: { u: 2, po: [3, 6], d: 0 },
   ITA1: { d: 3, ucl: 4, uel: 2, uecl: 1 },
-  ITA2: { u: 2, po: [3, 6] },
+  ITA2: { u: 2, po: [3, 8] },
   GER1: { d: 3, ucl: 4, uel: 2, uecl: 1 },
   GER2: { u: 3 },
   FRA1: { d: 3, ucl: 4, uel: 2, uecl: 1 },
@@ -33,13 +33,13 @@ export const LGX = {
   SWE1: { uel: 1, uecl: 1 },
   BRA1: { d: 4 },
   BRA2: { u: 4 },
-  USA1: { ko: [16, 'MLS Cup'] },
+  USA1: { ko: [16, 'MLS Cup'], first: "Supporters' Shield" },
   MEX1: {},
-  ARG1: { ko: [8, 'Title play-offs'] },
-  COL1: { ko: [8, 'Title play-offs'] },
+  ARG1: { ko: [8, 'Title play-offs'], first: 'First in the league table' },
+  COL1: { ko: [8, 'Title play-offs'], first: 'First in the league table' },
   CHI1: {},
   SAU1: {},
-  AUS1: { ko: [6, 'Grand Final'] },
+  AUS1: { ko: [6, 'Grand Final'], first: 'First in the league table' },
   JPN1: {}
 };
 export const LADDER = {
@@ -63,6 +63,17 @@ const SUMMER = {
   CHI1: [1, 29, 11, 28]
 };
 export const legs = n => (n <= 10 ? 4 : n <= 12 ? 3 : 2);
+/* other clubs' reserves: they can win the league they're in, but they can't go up, and they don't get a cup */
+export const reserves = c => /^Jong |^Real Sociedad B$|^Celta Fortuna$/.test(C(c)?.n || '');
+/* America plays a short season in the spring of 2027, then starts in July like everybody else */
+export const flips = () => {
+  const G = S.G,
+    l = G.lg.USA1,
+    q = G.cp.USA1;
+  return !!(l?.halves && l.cal === 'S' && q.y === 2027 && q.done === 2 && G.cp.USA1K?.win != null && year(G.day) === 2027);
+};
+/* does this league start again on the first of July? */
+export const turns = id => L(id)?.cal !== 'S' || (id === 'USA1' && flips());
 // ---------- the diary
 export function index() {
   const G = S.G;
@@ -114,6 +125,12 @@ export function add(id, m) {
   put(m[0], id, c.m.length - 1);
   return c.m.length - 1;
 }
+/* what a club has coming up, soonest first */
+export const ahead = (c, n = 3) => {
+  const o = [];
+  for (const id in S.G.cp) for (const m of S.G.cp[id].m) if (m[3] < 0 && (m[1] === c || m[2] === c)) o.push([m, id]);
+  return o.sort((a, b) => a[0][0] - b[0][0]).slice(0, n);
+};
 /* cup ties push league games out of the way */
 function clear(a, d, me) {
   const G = S.G;
@@ -201,7 +218,7 @@ export const tab = id => {
 };
 export const place = c => {
   const id = C(c).lg;
-  return id === 'EUR' ? 0 : tab(id).findIndex(x => x.c === c) + 1;
+  return id === 'EUR' || !S.G.cp[id] ? 0 : tab(id).findIndex(x => x.c === c) + 1;
 };
 // ---------- making a season
 function rounds(t, lg) {
@@ -289,12 +306,29 @@ function slots(a, b, n, top, y) {
   while (we.length + z.length < n) z.push((e -= 4));
   return we.concat(z).sort((p, q) => p - q);
 }
+/* everybody in your half once, seven at home and seven away */
+function sprints(H) {
+  const [e, w] = H.map(t => rounds(t, 1)),
+    n = {};
+  const all = [...e, ...w].flat();
+  for (const [x] of all) n[x] = (n[x] || 0) + 1;
+  for (let g = 0; g < 400; g++) {
+    const m = all.find(([x, z]) => (n[x] || 0) > 7 && (n[z] || 0) < 7) || all.find(([x, z]) => (n[x] || 0) > (n[z] || 0) + 1);
+    if (!m) break;
+    n[m[0]]--;
+    n[m[1]] = (n[m[1]] || 0) + 1;
+    m.reverse();
+  }
+  return e.map((r, k) => r.concat(w[k] || []));
+}
 export function makeLeague(id, y) {
   // y: the year it starts
   const G = S.G,
     l = L(id),
     q = G.cp[id],
     sm = SUMMER[id];
+  /* last season's table goes in the drawer */
+  if (q.m.some(m => m[3] >= 0)) q.old = { y: q.y, s: l.cal === 'S', t: tab(id).map(x => [x.c, x.p, x.w, x.d, x.l, x.f, x.a, x.pts]), ded: q.ded };
   q.teams = [...l.teams];
   q.m = [];
   q.v = (q.v || 0) + 1;
@@ -302,10 +336,20 @@ export function makeLeague(id, y) {
   q.done = 0;
   q.top = null;
   q.po = null;
+  q.ded = null;
+  q.halves = l.halves || null;
   const n = q.teams.length,
     lg = id === 'USA1' || id === 'ARG1' ? 1 : id === 'NOR1' || id === 'SWE1' ? 2 : legs(n),
-    rs = rounds(q.teams, lg),
+    sprint = id === 'USA1' && l.halves && l.cal === 'S' && y === 2027,
+    rs = sprint ? sprints(l.halves) : rounds(q.teams, lg),
     top = l.tier === 1;
+  if (id === 'USA1' && l.halves && (sprint || l.cal === 'A')) {
+    const ds = sprint
+      ? slots(ymd(y, 2, 20), ymd(y, 5, 8), rs.length, false, y)
+      : slots(ymd(y, 7, 17), ymd(y, 12, 12), 17, false, y).concat(slots(ymd(y + 1, 2, 6), ymd(y + 1, 4, 29), rs.length - 17, false, y));
+    rs.forEach((r, k) => r.forEach(([x, z], j) => q.m.push([ds[k] + (j < r.length * 0.7 ? 0 : 1), x, z, -1, -1, k + 1])));
+    return;
+  }
   const [a, b] = sm
     ? [ymd(y, sm[0], sm[1]), ymd(y, sm[2], sm[3])]
     : [
@@ -587,7 +631,7 @@ function strangers(n) {
 export function makeCup(cc, y) {
   for (const [id, nm, ls, ds, o = {}] of CUPS[cc] || []) {
     const G = S.G,
-      of = x => x.flatMap(k => (L(k) ? L(k).teams : [])),
+      of = x => x.flatMap(k => (L(k) ? L(k).teams : [])).filter(c => !reserves(c)),
       all = of(ls).sort((a, b) => C(b).rep - C(a).rep),
       late = o.late ? of(o.late) : null,
       N = late ? (2 ** (ds.length - 2) - late.length) * 4 : 2 ** ds.length,
@@ -693,8 +737,32 @@ export function nextRound(q) {
     return 'won';
   }
   if (q.t === 'E') return euroNext(q, r, w);
-  draw(q, w);
+  q.seed ? seeded(q, w) : draw(q, w);
   return 'drawn';
+}
+/* the end-of-season kind: best against worst, and the better side gets the good dressing room */
+function seeded(q, w) {
+  const G = S.G,
+    at = c => q.seed.indexOf(c),
+    by = l => [...l].sort((a, b) => at(a) - at(b)),
+    H = q.halves,
+    gr = H ? H.map(h => by(w.filter(c => h.includes(c)))).filter(l => l.length) : [by(w)],
+    n = w.length,
+    r = { n: n > 8 ? RN(n) : q.nm?.[n] || RN(n), ties: [], thru: [] },
+    d = q.rd.length ? Math.max(G.day + (n === 2 ? 6 : 4), G.day + 3) : Math.max(near(G.day + 4, 6), G.day + 4),
+    two = q.two && n > 2 && n <= 4;
+  q.rd.push(r);
+  if (gr.length === 2 && gr.every(l => l.length === 1)) gr.splice(0, 2, by([gr[0][0], gr[1][0]]));
+  for (const l of gr) {
+    const by_ = 2 ** Math.ceil(Math.log2(l.length)) - l.length,
+      s = l.slice(by_);
+    r.thru.push(...l.slice(0, by_));
+    for (let i = 0; i < s.length / 2; i++) {
+      const hi = s[i],
+        lo = s[s.length - 1 - i];
+      tie(q, r, two ? lo : hi, two ? hi : lo, n === 2 ? near(d, 6) : d, two, q.rd.length);
+    }
+  }
 }
 // ---------- Europe
 export const EUN = { UCL: 'Champions League', UEL: 'Europa League', UECL: 'Conference League' };
@@ -815,30 +883,21 @@ export function leagueCheck(id) {
   q.champ = t[0];
   q.done = 2;
   out.push({ k: 'champ', id, c: t[0] });
-  q.up = q.up0 = t.slice(0, X.u || 0);
+  const ok = t.filter(c => !reserves(c));
+  q.up = q.up0 = ok.slice(0, X.u || 0);
   const nx = LADDER[l.cc];
   q.dn = X.d && nx && nx[l.tier] ? t.slice(-X.d) : [];
   const ko = (pid, nm, a, two) => {
-    const c = (G.cp[pid] = { id: pid, name: nm, t: 'K', cc: l.cc, m: [], teams: a, rd: [], y: q.y, v: 1, two, gap: 4 });
-    const r = {
-      n: a.length === 2 ? 'Final' : a.length === 4 ? 'Semi-finals' : RN(2 ** Math.ceil(Math.log2(a.length))),
-      ties: [],
-      thru: []
-    };
-    c.rd.push(r);
-    const n = 2 ** Math.ceil(Math.log2(a.length)),
-      b = n - a.length;
-    r.thru = a.slice(0, b);
-    const s = a.slice(b);
-    const d = Math.max(near(G.day + 4, 6), G.day + 4);
-    for (let i = 0; i < s.length / 2; i++)
-      tie(c, r, two ? s[s.length - 1 - i] : s[i], two ? s[i] : s[s.length - 1 - i], d, two, 1);
+    const c = (G.cp[pid] = { id: pid, name: nm, t: 'K', cc: l.cc, m: [], teams: a, rd: [], y: q.y, v: 1, two, gap: 4, seed: t });
+    if (a.length === 6) c.nm = { 6: 'Eliminators' };
+    if (q.halves) c.halves = q.halves;
+    seeded(c, a);
     return pid;
   };
   if (X.po) {
-    q.po = ko(id + 'P', l.name + ' play-offs', t.slice(X.po[0] - 1, X.po[1]), true);
+    q.po = ko(id + 'P', l.name + ' play-offs', ok.slice(X.po[0] - 1, X.po[1]), !X.one);
     q.done = 1;
   }
-  if (X.ko) ko(id + 'K', X.ko[1], t.slice(0, X.ko[0]), false);
+  if (X.ko) ko(id + 'K', X.ko[1], q.halves ? q.halves.flatMap(h => t.filter(c => h.includes(c)).slice(0, X.ko[0] / 2)) : t.slice(0, X.ko[0]), false);
   return out;
 }

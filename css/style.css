@@ -2728,3 +2728,67 @@ table.big th:last-child {
     display: none;
   }
 }
+
+/* ---- one season, printed */
+.yp {
+  aspect-ratio: 16 / 9;
+  margin-top: 12px;
+  border-radius: 2px;
+  box-shadow: var(--shade);
+}
+.yl {
+  display: block;
+  width: 100%;
+  overflow: visible;
+}
+.yl polyline {
+  fill: none;
+  stroke: var(--club);
+  stroke-width: 2.6;
+  stroke-linejoin: round;
+  vector-effect: non-scaling-stroke;
+}
+.yl .g {
+  stroke: var(--line);
+  stroke-width: 1;
+  vector-effect: non-scaling-stroke;
+}
+.yl circle {
+  fill: var(--club);
+}
+.yb {
+  display: flex;
+  align-items: flex-end;
+  gap: 2px;
+  height: 96px;
+  border-bottom: 1px solid var(--line);
+}
+.yb i {
+  flex: 1;
+  min-width: 0;
+  background: #b9b4a6;
+}
+.yb i.on {
+  background: var(--club);
+}
+.yx {
+  display: flex;
+  justify-content: space-between;
+  font-size: 12.5px;
+  color: var(--soft);
+  margin-top: 3px;
+}
+.yl text {
+  font-size: 11.5px;
+  fill: var(--soft);
+}
+.yk {
+  grid-template-columns: auto minmax(0, 1fr);
+}
+.yk > :nth-child(odd) {
+  white-space: nowrap;
+  padding-right: 14px;
+}
+#app[data-fit~='wide'] .slip .cols {
+  margin-top: 20px;
+}
