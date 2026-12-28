@@ -1,0 +1,272 @@
+// Your careers. Kept on this device after every whistle and, where the page is allowed, copied privately to your Claude account,
+// so a cleared browser or a different screen doesn't end one.
+import { S, C, resetPool } from './core.js';
+import * as Z from './season.js';
+let db = null,
+  mem = {};
+const NAME = 'hindsight';
+const open = () =>
+  db ||
+  (db = new Promise((y, n) => {
+    let r;
+    try {
+      r = indexedDB.open(NAME, 1);
+    } catch (e) {
+      return n(e);
+    }
+    r.onupgradeneeded = () => {
+      r.result.createObjectStore('k');
+    };
+    r.onsuccess = () => y(r.result);
+    r.onerror = () => n(r.error);
+    setTimeout(() => n(new Error('slow')), 4000);
+  }));
+const tx = async (mode, f) => {
+  const d = await open();
+  return new Promise((y, n) => {
+    const t = d.transaction('k', mode),
+      q = f(t.objectStore('k'));
+    t.oncomplete = () => y(q?.result);
+    t.onerror = t.onabort = () => n(t.error);
+  });
+};
+export async function put(k, v) {
+  mem[k] = v;
+  try {
+    await tx('readwrite', s => s.put(v, k));
+    return true;
+  } catch {
+    return false;
+  }
+}
+export async function get(k) {
+  try {
+    const v = await tx('readonly', s => s.get(k));
+    if (v !== undefined) return v;
+  } catch {}
+  return mem[k];
+}
+export async function del(k) {
+  delete mem[k];
+  try {
+    await tx('readwrite', s => s.delete(k));
+  } catch {}
+}
+/* photographs stay on the device that took them */
+const pk = id => `pic:${S.G.cid}:${id}`;
+export const putPic = (id, b) => put(pk(id), b),
+  getPic = id => get(pk(id)),
+  delPic = id => del(pk(id));
+/* only the people who exist are written: the arrays are cut to length on the way in and stretched on the way out */
+export function pack() {
+  const G = S.G,
+    P = {};
+  for (const k in G.P) P[k] = G.P[k].slice(0, G.np);
+  const { byDay, P: _, ...r } = G;
+  return { ...r, P, nat: S.nat };
+}
+export function unpack(o) {
+  const P = {};
+  for (const k in o.P) {
+    const a = o.P[k],
+      b = new a.constructor(34000);
+    b.set(a);
+    P[k] = b;
+  }
+  const G = { ...o, P };
+  S.nat = o.nat;
+  delete G.nat;
+  S.G = G;
+  resetPool();
+  Z.index();
+  return G;
+}
+const card = () => {
+  const G = S.G,
+    k = G.me >= 0 ? C(G.me) : null,
+    l = G.my.clubs.at(-1);
+  return {
+    cid: G.cid,
+    at: G.at,
+    day: G.day,
+    n: G.my.n,
+    s: k ? k.s : 'Between jobs',
+    kit: k ? k.kit : l ? C(l.c).kit : 'p e k k k',
+    w: G.my.hon.length
+  };
+};
+let busy = null,
+  again = false;
+export async function save() {
+  if (!S.G?.my) return;
+  if (busy) {
+    again = true;
+    return busy;
+  }
+  busy = (async () => {
+    do {
+      again = false;
+      S.G.cid ||= 'c' + Date.now().toString(36) + Math.floor(Math.random() * 1e4).toString(36);
+      S.G.at = Date.now();
+      const c = card(),
+        ok = await put(c.cid, pack());
+      S.kept = ok;
+      const l = ((await get('list')) || []).filter(x => x.cid !== c.cid);
+      l.unshift(c);
+      await put('list', l);
+    } while (again);
+    busy = null;
+  })();
+  cloudSoon();
+  return busy;
+}
+export const careers = async () => ((await get('list')) || []).slice().sort((a, b) => b.at - a.at);
+export async function load(c) {
+  if (c.far) return cloudRead(c);
+  const g = await get(c.cid);
+  if (!g) throw new Error('gone');
+  return unpack(g);
+}
+export async function bin(c) {
+  await del(c.cid);
+  await put(
+    'list',
+    ((await get('list')) || []).filter(x => x.cid !== c.cid)
+  );
+  if (await cloud)
+    try {
+      for (const s of ['a', 'b']) for (let i = 0; i < 12; i++) await part(c.cid, s + i).delete();
+      await meta(c.cid).delete();
+    } catch {}
+}
+// ---------- one squeezed file: the bookkeeping as text, the people as raw numbers
+const squeeze = b =>
+    'CompressionStream' in window ? new Response(b.stream().pipeThrough(new CompressionStream('gzip'))).blob() : b,
+  MAGIC = 0x32475348,
+  KINDS = { Int32Array, Uint8Array, Uint16Array, Int16Array, Uint32Array, Int8Array, Float32Array };
+export async function bytes(o = pack()) {
+  const { P, ...r } = o,
+    L = [],
+    A = [];
+  for (const k in P) {
+    const a = P[k];
+    L.push([k, a.constructor.name, a.length]);
+    A.push(new Uint8Array(a.buffer, a.byteOffset, a.byteLength));
+  }
+  const js = new TextEncoder().encode(
+    JSON.stringify({ L, r }, (k, v) => (ArrayBuffer.isView(v) ? { $: v.constructor.name, d: Array.from(v) } : v))
+  );
+  return squeeze(new Blob([new Uint32Array([MAGIC, js.length]), js, ...A]));
+}
+async function unbytes(blob) {
+  const h = new Uint8Array(await blob.slice(0, 2).arrayBuffer());
+  if (h[0] === 31 && h[1] === 139) blob = await new Response(blob.stream().pipeThrough(new DecompressionStream('gzip'))).blob();
+  const b = await blob.arrayBuffer(),
+    d = new DataView(b);
+  if (d.getUint32(0, true) !== MAGIC) throw new Error('not ours');
+  const n = d.getUint32(4, true),
+    { L, r } = JSON.parse(new TextDecoder().decode(new Uint8Array(b, 8, n)), (k, v) =>
+      v && v.$ && KINDS[v.$] ? KINDS[v.$].from(v.d) : v
+    );
+  let at = 8 + n;
+  const P = {};
+  for (const [k, t, l] of L) {
+    const T = KINDS[t],
+      z = l * T.BYTES_PER_ELEMENT;
+    P[k] = new T(b.slice(at, at + z));
+    at += z;
+  }
+  return { ...r, P };
+}
+const b64 = async blob => {
+    const u = new Uint8Array(await blob.arrayBuffer());
+    let s = '';
+    for (let i = 0; i < u.length; i += 24573) s += btoa(String.fromCharCode.apply(null, u.subarray(i, i + 24573)));
+    return s;
+  },
+  un64 = s => {
+    const t = atob(s),
+      u = new Uint8Array(t.length);
+    for (let i = 0; i < u.length; i++) u[i] = t.charCodeAt(i);
+    return new Blob([u]);
+  };
+/* a copy to keep in your own files */
+export const text = async () =>
+  JSON.stringify({ game: 'Hindsight', club: card().s, manager: S.G.my.n, data: await b64(await bytes()) });
+export async function read(file) {
+  const o = JSON.parse(await file.text());
+  if (o.game !== 'Hindsight') throw new Error('not ours');
+  return unpack(await unbytes(un64(o.data)));
+}
+// ---------- the copy in your account. Two slots, so a half-finished copy never replaces a good one
+let cl = null,
+  lastAt = 0,
+  lastT = 0,
+  timer = 0,
+  pushing = false;
+const PART = 23e4;
+export const cloud = (async () => {
+  try {
+    if (!window.claude?.use) return false;
+    const [d, u] = await Promise.all([window.claude.use('db'), window.claude.use('user')]),
+      id = u && (await u.id());
+    if (!d || !id) return false;
+    cl = { d, id };
+    S.far = true;
+    return true;
+  } catch {
+    return false;
+  }
+})();
+const meta = c => cl.d.doc(`data/users/${cl.id}/${c}`),
+  part = (c, k) => meta(c).collection('parts').doc(k);
+export async function farCareers() {
+  if (!(await cloud)) return [];
+  try {
+    const s = await cl.d.collection(`data/users/${cl.id}`).get();
+    return s.docs.filter(d => d.exists && d.data()?.v === 1).map(d => ({ ...d.data(), cid: d.id, far: 1 }));
+  } catch {
+    return [];
+  }
+}
+async function cloudRead(c) {
+  const t = await Promise.all(Array.from({ length: c.parts }, (_, i) => part(c.cid, c.slot + i).get())),
+    s = t.map(x => (x.exists ? x.data().t : '')).join('');
+  if (s.length !== c.len) throw new Error('short');
+  return unpack(await unbytes(un64(s)));
+}
+export function cloudSoon(now) {
+  if (!cl || (timer && !now)) return;
+  clearTimeout(timer);
+  timer = setTimeout(
+    () => {
+      timer = 0;
+      push();
+    },
+    now ? 0 : Math.max(2500, 9e4 - (Date.now() - lastT))
+  );
+}
+async function push() {
+  const G = S.G;
+  if (!cl || !G?.my || pushing || G.at === lastAt) return;
+  pushing = true;
+  try {
+    const at = G.at,
+      c = card(),
+      s = await b64(await bytes()),
+      n = Math.ceil(s.length / PART);
+    if (n > 12) return;
+    const was = await meta(c.cid).get(),
+      slot = was.exists && was.data().slot === 'a' ? 'b' : 'a';
+    for (let i = 0; i < n; i++) await part(c.cid, slot + i).set({ t: s.slice(i * PART, (i + 1) * PART) });
+    const { cid, ...m } = c;
+    await meta(cid).set({ v: 1, ...m, at, slot, parts: n, len: s.length });
+    lastAt = at;
+    S.farAt = Date.now();
+  } catch (e) {
+    S.farErr = e?.code || String(e);
+  } finally {
+    lastT = Date.now();
+    pushing = false;
+  }
+}
