@@ -1348,6 +1348,17 @@ tr.cut td {
 .title .sky:empty {
   display: none;
 }
+.title .lnk {
+  display: block;
+  margin: 2px auto -8px;
+  padding: 0 14px;
+  min-height: 44px;
+  color: #fff;
+  font-size: 15.5px;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+  text-shadow: 0 1px 6px #000;
+}
 .title form {
   display: grid;
   gap: 10px;

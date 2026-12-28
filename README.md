@@ -19,7 +19,7 @@ Do this once, while you're online.
 
 When the front page says "Works in airplane mode", it's ready.
 
-To move a career from one place to another, open the club folder on your desk, tap "Save, sound and starting again", then "Save a copy to your files". Use "Open a saved copy" in the same place on the other side.
+To move a career from one place to another, open the club folder on your desk, tap "Save, sound and starting again", then "Save a copy to your files". On the other side, tap "Open a saved copy" on the front page.
 
 ## Changing it
 

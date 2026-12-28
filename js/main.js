@@ -90,7 +90,7 @@ function front() {
     s = $('#sky');
   if (s) s.textContent = gate ? '' : sky;
   if (gate) return knock(b, a);
-  b.innerHTML = `${a ? `<button class="btn" data-a="resume:${a.cid}">${at(a)}<small>${fmtL(a.day)}${a.far ? ', from your other screen' : ''}</small></button>` : ''}${list.length > 1 ? '<button class="btn alt" data-a="others">Another career</button>' : ''}<button class="btn ${a ? 'alt' : ''}" data-a="new">${a ? 'Start again somewhere else' : 'Find a job'}</button>`;
+  b.innerHTML = `${a ? `<button class="btn" data-a="resume:${a.cid}">${at(a)}<small>${fmtL(a.day)}${a.far ? ', from your other screen' : ''}</small></button>` : ''}${list.length > 1 ? '<button class="btn alt" data-a="others">Another career</button>' : ''}<button class="btn ${a ? 'alt' : ''}" data-a="new">${a ? 'Start again somewhere else' : 'Find a job'}</button><button class="lnk" data-a="openf">Open a saved copy</button>`;
 }
 Home.sign(t => {
   sky = t;
@@ -424,7 +424,7 @@ let dl = null;
 })();
 act.opts = () => {
   slip(
-    `<h2>Odds and ends</h2><p class="body">${S.kept === false && !S.far ? "This browser won't let the game save itself. Keep the page open, or save a copy." : S.far ? 'The game saves itself every time you blow the whistle. A private copy goes to your Claude account after every match, so you can carry on from another screen.' : 'The game saves itself on this device every time you blow the whistle.'}</p><div class="btns"><button class="btn alt sm" data-a="mute">${S.mute ? 'Turn the sound on' : 'Turn the sound off'}</button>${dl || Home.give ? '<button class="btn alt sm" data-a="copy">Save a copy to your files</button>' : ''}<button class="btn alt sm" data-a="openf">Open a saved copy</button><button class="btn alt sm" data-a="credits">Who made what</button><button class="btn alt sm" data-a="quit">Back to the front page</button></div><input type="file" id="ff" hidden accept=".json,application/json">`
+    `<h2>Odds and ends</h2><p class="body">${S.kept === false && !S.far ? "This browser won't let the game save itself. Keep the page open, or save a copy." : S.far ? 'The game saves itself every time you blow the whistle. A private copy goes to your Claude account after every match, so you can carry on from another screen.' : 'The game saves itself on this device every time you blow the whistle.'}</p><div class="btns"><button class="btn alt sm" data-a="mute">${S.mute ? 'Turn the sound on' : 'Turn the sound off'}</button>${dl || Home.give ? '<button class="btn alt sm" data-a="copy">Save a copy to your files</button>' : ''}<button class="btn alt sm" data-a="openf">Open a saved copy</button><button class="btn alt sm" data-a="credits">Who made what</button><button class="btn alt sm" data-a="quit">Back to the front page</button></div>`
   );
 };
 act.credits = () =>
@@ -456,7 +456,12 @@ act.copy = async () => {
   }
 };
 act.openf = () => {
-  const f = $('#ff');
+  const f = document.createElement('input');
+  f.type = 'file';
+  f.accept = '.json,application/json';
+  f.hidden = true;
+  document.body.append(f);
+  setTimeout(() => f.remove(), 6e5);
   f.onchange = async () => {
     try {
       await Save.read(f.files[0]);
