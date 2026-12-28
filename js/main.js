@@ -45,8 +45,10 @@ import {
   whistle,
   still,
   wait,
-  plural
+  plural,
+  toTop
 } from './ui.js';
+import { fit, onFit } from './fit.js';
 import * as Sc from './screens.js';
 import { load } from './shirt.js';
 import { matchday, prep, now } from './matchday.js';
@@ -250,9 +252,9 @@ function vacancies() {
   }
   $('#dock').hidden = true;
   paint(
-    `<div class="newspage"><div class="mast">The Gazette</div><div class="rule"><span>${fmtL(G.day)} ${year(G.day)}</span><span>Situations vacant</span></div><h2>Managers wanted</h2><p class="txt" style="margin-bottom:12px">${fresh ? 'For the new season. Apply within. Bring your own cones.' : 'Apply within. No timewasters. The last one was a timewaster.'}</p>${out.map(([c, t]) => `<button class="ad" data-a="pick:${c.id}">${blank(c.kit, 180, c.id % 3)}<span><h3>${esc(c.s)}</h3><p>${esc(t(c))}</p></span></button>`).join('')}<div class="btns"><button class="btn dark" data-a="any">Any other club in the world</button><button class="btn alt" data-a="from:${fresh ? START : 0}">${fresh ? 'Start mid-season instead' : 'Start from the first day of the season instead'}</button></div></div>`
+    `<div class="newspage"><div class="mast">The Gazette</div><div class="rule"><span>${fmtL(G.day)} ${year(G.day)}</span><span>Situations vacant</span></div><h2>Managers wanted</h2><p class="txt" style="margin-bottom:12px">${fresh ? 'For the new season. Apply within. Bring your own cones.' : 'Apply within. No timewasters. The last one was a timewaster.'}</p><div class="ads">${out.map(([c, t]) => `<button class="ad" data-a="pick:${c.id}">${blank(c.kit, 180, c.id % 3)}<span><h3>${esc(c.s)}</h3><p>${esc(t(c))}</p></span></button>`).join('')}</div><div class="btns"><button class="btn dark" data-a="any">Any other club in the world</button><button class="btn alt" data-a="from:${fresh ? START : 0}">${fresh ? 'Start mid-season instead' : 'Start from the first day of the season instead'}</button></div></div>`
   );
-  page().scrollTop = 0;
+  toTop();
 }
 act.any = () => {
   const G = S.G;
@@ -346,14 +348,18 @@ function dock() {
     `${t('desk', 'Desk', n)}${t('team', 'Team')}<button class="go ${md || dd ? 'hot' : ''}" data-a="go"><i><img src="img/blow.webp" alt=""></i><b>${md ? 'To the match' : dd ? `Deadline, ${h > 12 ? h - 12 + 'pm' : h === 12 ? 'noon' : h + 'am'}` : 'Next'}</b></button>${t('mkt', 'Transfers', G.offers?.filter(o => o.st === 1 || o.st === 2).length)}${t('wld', 'League')}`;
 }
 Sc.onNav(dock);
+/* unfolded, nothing's in the way of the menu, so put away whatever's open before going anywhere */
+const away = () => fit.two && $('.on > .slip') && shut();
 act.tab = k => {
+  away();
   V.tab = k;
   if (k === 'wld' && S.G.me >= 0) V.lg ||= C(S.G.me).lg;
   Sc.refresh();
-  page().scrollTop = 0;
+  toTop();
 };
 act.go = async () => {
   if (busy) return;
+  away();
   busy = true;
   whistle();
   const G = S.G;
@@ -372,7 +378,7 @@ act.go = async () => {
   if (r.k === 'over') return sackedPage();
   V.tab = 'desk';
   Sc.refresh();
-  page().scrollTop = 0;
+  toTop();
   if (r.k === 'hour')
     toast(
       {
@@ -393,7 +399,7 @@ function after() {
   $('#dock').hidden = false;
   V.tab = 'desk';
   Sc.refresh();
-  page().scrollTop = 0;
+  toTop();
   const h = G.fresh;
   if (h) {
     G.fresh = null;
@@ -413,6 +419,12 @@ function sackedPage() {
   Save.save();
 }
 act.home = () => enter();
+/* folded, unfolded or turned round in the middle of something: lay the same page out again */
+page().addEventListener('scroll', () => page().classList.toggle('atop', page().scrollTop < 8), { passive: true });
+page().classList.add('atop');
+onFit(() => {
+  if (S.G?.my && !$('#dock').hidden && !$('#md')) Sc.refresh();
+});
 act.prep = () => prep();
 act.rem = () => {};
 // ---------- odds and ends

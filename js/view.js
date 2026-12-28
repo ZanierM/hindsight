@@ -207,7 +207,7 @@ export class View {
   }
   size() {
     const r = this.cv.getBoundingClientRect(),
-      d = Math.min(2.25, devicePixelRatio || 1) * this.scale;
+      d = Math.min(2.25, devicePixelRatio || 1, Math.sqrt(2.6e6 / Math.max(1, r.width * r.height))) * this.scale;
     const w = Math.max(16, Math.round(r.width * d)),
       h = Math.max(16, Math.round(r.height * d));
     if (w !== this.cv.width || h !== this.cv.height) {
@@ -1279,8 +1279,26 @@ export class View {
       c,
       f = 0.74,
       q = 2.6;
-    const up = b.z < 0 ? 1 : -1;
-    if (this.camKind === 'crane') {
+    const up = b.z < 0 ? 1 : -1,
+      /* held sideways, it's on the telly: a gantry over the halfway line, with us always going left to right */
+      tv = a > 1.12;
+    /* turned the phone round: that's a cut, not a swoop through the main stand */
+    if (tv !== this.tv) {
+      this.tv = tv;
+      snap = 1;
+    }
+    if (tv && this.camKind === 'crane') {
+      const s = this.P?.seg.at(-1),
+        g = s?.k === 'shot' ? s.end : -up,
+        near = ss(clamp(1 - Math.abs(g * 52.5 - b.z) / 46, 0, 1)),
+        w = clamp(1.4 / a, 0.8, 1.12),
+        /* out by the near touchline: lean over and look down */
+        rim = clamp((b.x - 14) / 20, 0, 1);
+      e = [lerp(56, 46, near), lerp(20, 12.5, near), clamp(lerp(b.z * 0.62, g * 40, near * 0.6), -42, 42)];
+      c = [lerp(b.x * 0.42 + 2, b.x * 0.42, near) + rim * 6, lerp(0.3, 1, near), lerp(b.z + g * 4, g * 46, near * 0.6)];
+      f = lerp(0.54, 0.41, near) * w + rim * 0.09;
+      q = 2.4;
+    } else if (this.camKind === 'crane') {
       const s = this.P?.seg.at(-1),
         g = s?.k === 'shot' ? s.end : up > 0 ? -1 : 1,
         near = clamp(1 - Math.abs(g * 52.5 - b.z) / 46, 0, 1);
@@ -1318,6 +1336,11 @@ export class View {
         f = 0.66;
         q = 1.6;
       }
+    } else if (tv) {
+      e = [62, 25, clamp(b.z * 0.36, -17, 17) + Math.sin(this.t * 0.1) * 2];
+      c = [4 + b.x * 0.16, 0, clamp(b.z * 0.62, -31, 31)];
+      f = 0.6 * clamp(1.4 / a, 0.8, 1.12);
+      q = 1.5;
     } else {
       const z = clamp(b.z * 0.42, -20, 22);
       e = [Math.sin(this.t * 0.1) * 6, 33 * k, z + 60 * k];
@@ -1802,19 +1825,21 @@ export class View {
       an = Math.acos(clamp(u1[0] * u2[0] + u1[1] * u2[1] + u1[2] * u2[2], -1, 1)),
       fp = clamp(Math.max(2 * Math.atan(1.45 / u2[3]), an * 1.15), 0.17, 0.85),
       mid = [0, 1, 2].map(i => u1[i] * 0.42 + u2[i] * 0.58),
-      cam = { e, c: mid.map((v, i) => e[i] + v * 10), f: 2 * Math.atan(Math.tan(fp / 2) / (0.75 * this.asp)) };
+      cam = { e, c: mid.map((v, i) => e[i] + v * 10), f: 2 * Math.atan(Math.tan(fp / 2) / Math.min(1, 0.75 * this.asp)) };
     const W = this.cv.width,
       H = this.cv.height,
       off = [22, ...gone].filter(j => this.men[j].on),
-      w = Math.min(960, W),
-      h = Math.round(w * 0.75),
+      /* four by three, cut from the middle of whatever shape the screen is */
+      sw = Math.min(W, Math.round(H / 0.75)),
       sh = Math.min(H, Math.round(W * 0.75)),
+      w = Math.min(960, sw),
+      h = Math.round(w * 0.75),
       snap = () => {
         const c = document.createElement('canvas');
         c.width = w;
         c.height = h;
         const x = c.getContext('2d', { willReadFrequently: true });
-        x.drawImage(this.cv, 0, Math.max(0, (H - sh) * 0.5), W, sh, 0, 0, w, h);
+        x.drawImage(this.cv, (W - sw) * 0.5, (H - sh) * 0.5, sw, sh, 0, 0, w, h);
         return [c, x];
       };
     for (const j of off) this.men[j].on = 0;

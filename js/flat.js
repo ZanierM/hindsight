@@ -6,8 +6,13 @@ export class Flat {
     this.o = o;
     this.x = cv.getContext('2d');
     this.k = [kitOf(o.kits[0]), kitOf(o.kits[1])];
-    this.sz();
     this.f = null;
+    this.sz();
+    this.ro = new ResizeObserver(() => {
+      this.sz();
+      if (this.f) this.draw(this.f.px, this.f.py, this.f.on, this.f.bx, this.f.by);
+    });
+    this.ro.observe(cv);
   }
   sz() {
     const r = this.c.getBoundingClientRect(),
@@ -19,6 +24,11 @@ export class Flat {
     if (this.o.me) {
       x = 105 - x;
       y = 68 - y;
+    }
+    /* on its side, left to right like the telly */
+    if (this.W > this.H * 1.1) {
+      const s = Math.min(this.W / 113, this.H / 74);
+      return [this.W / 2 + (x - 52.5) * s, this.H / 2 + (y - 34) * s, s];
     }
     const s = Math.min(this.W / 74, this.H / 113);
     return [this.W / 2 + (y - 34) * s, this.H / 2 - (x - 52.5) * s, s];
@@ -99,7 +109,7 @@ export class Flat {
         requestAnimationFrame(st);
       });
     }
-    const z = F[b];
+    const z = (this.f = F[b]);
     this.draw(z.px, z.py, z.on, z.bx, z.by);
   }
   skip() {
@@ -110,6 +120,8 @@ export class Flat {
     return new Promise(r => this.c.toBlob(r, 'image/jpeg', 0.82));
   }
   async celebrate() {}
-  dispose() {}
+  dispose() {
+    this.ro.disconnect();
+  }
   weather() {}
 }

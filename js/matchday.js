@@ -59,6 +59,7 @@ import { compName, V as SV, sgn2, refresh } from './screens.js';
 import { dials } from './chalk.js';
 import { Flat } from './flat.js';
 import { crowdOn, crowdOff, swell, thump } from './sound.js';
+import { fit } from './fit.js';
 const { EV } = E,
   pct = v => Math.round(v * 100) + '%',
   el = () => $('#md');
@@ -81,7 +82,7 @@ export function prep() {
     h = isMe(m[1]);
   if (!G.reh || G.reh.id !== n.id || G.reh.k !== n.k) G.reh = { id: n.id, k: n.k, asks: [] };
   slip(
-    `<div class="from"><b>${esc(compName(n.id, m))}</b><span style="margin-right:42px">${fmt(m[0])}</span></div><div class="card-top" style="margin-top:4px">${blank(o.kit, 330, 0)}<div><h2>${h ? '' : 'at '}${esc(o.s)}</h2><p>${o.mgr ? `${esc(o.mgr.n)}, ${esc(o.mgr.tag)}<br>` : ''}Usually a ${SHAPES[styleOf(o.id).sh].n}</p><p style="margin-top:7px">${dots(o.id)}</p></div></div><p><b>Watch:</b> ${k3.map(i => `<button data-a="man:${i}" style="text-decoration:underline;text-underline-offset:3px">${esc(last(i))}</button>`).join(', ')}</p><div class="lap" style="margin-top:16px" id="lap">${lap()}</div><div class="btns"><button class="btn alt sm" data-a="toboard">Go to the chalkboard</button></div>`
+    `<div class="from"><b>${esc(compName(n.id, m))}</b><span style="margin-right:42px">${fmt(m[0])}</span></div><div class="card-top" style="margin-top:4px">${blank(o.kit, 330, 0)}<div><h2>${h ? '' : 'at '}${esc(o.s)}</h2><p>${o.mgr ? `${esc(o.mgr.n)}, ${esc(o.mgr.tag)}<br>` : ''}Usually a ${SHAPES[styleOf(o.id).sh].n}</p><p style="margin-top:7px">${dots(o.id)}</p></div></div><p><b>Watch:</b> ${k3.map(i => `<button data-a="man:${i}" style="text-decoration:underline;text-underline-offset:3px;padding:7px 0">${esc(last(i))}</button>`).join(', ')}</p><div class="lap" style="margin-top:16px" id="lap">${lap()}</div><div class="btns"><button class="btn alt sm" data-a="toboard">Go to the chalkboard</button></div>`
   );
 }
 act.toboard = () => {
@@ -281,7 +282,7 @@ export async function matchday(fx, done) {
       i >= 0
         ? `<button data-a="man:${i}" style="display:flex;gap:7px;align-items:center;min-height:30px;font-size:15.5px"><b class="num" style="width:22px;text-align:right">${P.no[i]}</b><span>${esc(last(i))}</span>${P.fit[i] < 72 ? '<span style="color:#ffc46b;font-size:13px">tired</span>' : ''}</button>`
         : '<span>Nobody</span>';
-  d.innerHTML = `<div class="tun"><div class="tint"></div><div class="z" style="padding:calc(18px + var(--st)) 18px 0;flex:1"><p style="font-size:15px;text-shadow:0 1px 5px #000">${esc(compName(fx.id, m))}${m[6] === 'n' ? '' : `, ${esc(h.gr || h.s)}`}</p><h1 style="margin-top:6px">${esc(h.s)}<br><span style="font-size:.6em;font-weight:600">against</span> ${esc(a.s)}</h1></div><div class="z" style="background:linear-gradient(transparent,rgba(8,10,11,.86) 14%);padding:46px 18px calc(18px + var(--sb))"><p style="font-weight:700;margin-bottom:5px">${SHAPES[G.tac.sh].n}${
+  d.innerHTML = `<div class="tun"><div class="tint"></div><div class="z hi"><p style="font-size:15px;text-shadow:0 1px 5px #000">${esc(compName(fx.id, m))}${m[6] === 'n' ? '' : `, ${esc(h.gr || h.s)}`}</p><h1 style="margin-top:6px">${esc(h.s)} <br><span style="font-size:.6em;font-weight:600">against</span> ${esc(a.s)}</h1></div><div class="z lo"><div><p style="font-weight:700;margin-bottom:5px">${SHAPES[G.tac.sh].n}${
     ch.filter(c => c[0] >= 0).length
       ? `. ${esc(
           ch
@@ -290,7 +291,7 @@ export async function matchday(fx, done) {
             .join(', ')
         )}`
       : ''
-  }</p><div style="columns:2;column-gap:14px">${xi.map(row).join('')}</div><p style="margin:10px 0 12px;font-size:15px;color:#e2ddd2">${esc(patSays(tired, G.cp[fx.id].t === 'F'))}</p><div class="btns" style="margin:0"><button class="btn" data-a="kick">Send them out</button><div class="btns two" style="margin:0"><button class="btn dark sm" data-a="mdback">Change the team</button><button class="btn dark sm" data-a="mdprep">Dress rehearsal</button></div></div></div></div>`;
+  }</p><div style="columns:2;column-gap:14px">${xi.map(row).join('')}</div></div><div><p style="margin:10px 0 12px;font-size:15px;color:#e2ddd2">${esc(patSays(tired, G.cp[fx.id].t === 'F'))}</p><div class="btns" style="margin:0"><button class="btn" data-a="kick">Send them out</button><div class="btns two" style="margin:0"><button class="btn dark sm" data-a="mdback">Change the team</button><button class="btn dark sm" data-a="mdprep">Dress rehearsal</button></div></div></div></div></div>`;
 }
 const patSays = (t, fr) =>
   fr
@@ -997,7 +998,7 @@ function ft() {
   st.comp = compName(v.id, comp);
   /* the world moves on a day before you've found your coat */ G_.wrapMatch();
   Save.save();
-  el().innerHTML = `<div class="newspage" style="position:absolute;inset:0;overflow-y:auto"><div class="mast">The Gazette</div><div class="rule"><span>${fmtL(day)}</span><span>Back page</span></div><h2>${esc(story.h)}</h2>${st.pic ? `<img class="ph" src="${st.pic}" alt="${esc(story.cap)}"><p class="cap">${esc(story.cap)}</p>` : ''}<p style="font-weight:800;font-stretch:76%;font-size:24px;line-height:1.05;margin:4px 0 8px">${esc(st.h.s)} ${M.g[0]}, ${esc(st.a.s)} ${M.g[1]}${v.pens ? ` <small>(${v.pens.a}–${v.pens.b} on penalties)</small>` : ''}</p><div class="txt">${story.p.map(p => `<p>${esc(p)}</p>`).join('')}</div><h3 class="sub">Marks out of ten</h3>${mine
+  el().innerHTML = `<div class="newspage back"><div class="mast">The Gazette</div><div class="rule"><span>${fmtL(day)}</span><span>Back page</span></div><h2>${esc(story.h)}</h2><div class="spread ${st.pic ? '' : 'nopic'}">${st.pic ? `<div class="g-pic"><img class="ph" src="${st.pic}" alt="${esc(story.cap)}"><p class="cap">${esc(story.cap)}</p></div>` : ''}<div class="g-tale"><p class="res" style="font-weight:800;font-stretch:76%;font-size:24px;line-height:1.05;margin:4px 0 8px">${esc(st.h.s)} ${M.g[0]}, ${esc(st.a.s)} ${M.g[1]}${v.pens ? ` <small>(${v.pens.a}–${v.pens.b} on penalties)</small>` : ''}</p><div class="txt">${story.p.map(p => `<p>${esc(p)}</p>`).join('')}</div></div><div class="g-marks"><h3 class="sub">Marks out of ten</h3>${mine
     .sort((a, b) => b.r - a.r)
     .map(
       x =>
@@ -1005,7 +1006,7 @@ function ft() {
     )
     .join(
       ''
-    )}<h3 class="sub">The numbers</h3>${statRows()}<div class="btns"><button class="btn" data-a="hindp">See it with hindsight</button><button class="btn alt" data-a="mddone">Back to the desk</button></div></div>`;
+    )}</div><div class="g-nums"><h3 class="sub">The numbers</h3>${statRows()}</div></div><div class="btns"><button class="btn" data-a="hindp">See it with hindsight</button><button class="btn alt" data-a="mddone">Back to the desk</button></div></div>`;
 }
 act.mddone = () => {
   const d = st.done;
@@ -1018,7 +1019,7 @@ act.mddone = () => {
 act.hindp = async () => {
   const G = S.G,
     e = el();
-  e.innerHTML = `<div class="sheetpage walnut" style="position:absolute;inset:0;overflow-y:auto;padding:calc(20px + var(--st)) 12px calc(24px + var(--sb))"><div class="lap" id="hp"><h3 style="font-size:26px">Hindsight</h3><p style="margin:8px 0 16px">Nish is playing the match again without you in it. It takes a moment. He's sorry.</p><div class="spin"></div></div></div>`;
+  e.innerHTML = `<div class="sheetpage walnut hindpage"><div class="lap" id="hp"><h3 style="font-size:26px">Hindsight</h3><p style="margin:8px 0 16px">Nish is playing the match again without you in it. It takes a moment. He's sorry.</p><div class="spin"></div></div></div>`;
   const r = await st.hind,
     rg = await st.reg;
   if (!st) return;
@@ -1044,7 +1045,7 @@ act.hindp = async () => {
     Save.save();
   }
   const tot = r.out.reduce((a, x) => a + x.d, 0);
-  p.innerHTML = `<h3 style="font-size:26px">Hindsight</h3><p style="margin-top:6px">Our chance of winning, minute by minute.</p><canvas id="wl" width="700" height="300" style="width:100%;margin:8px 0 2px;display:block"></canvas>${r.out.length ? `<p style="margin:8px 0 2px;color:#fff;font-size:17px">${tot > 0.15 ? `Your decisions were worth ${sgn2(tot)} points today. You were a genius.` : tot > 0.03 ? `Your decisions helped: ${sgn2(tot)} points.` : tot > -0.03 ? 'Your decisions made no difference. It was a lovely coat, though.' : tot > -0.15 ? `Your decisions cost ${Math.abs(tot).toFixed(2)} points. Sorry.` : `Your decisions cost ${Math.abs(tot).toFixed(2)} points. Pat would like to say he said so.`}</p>` : '<p style="margin:8px 0;color:#fff">You made no changes. Nish respects that. He also has nothing to do now.</p>'}${r.out.map(x => `<div style="border-top:1px solid #2a3c4c;padding:11px 0"><div style="display:flex;justify-content:space-between;gap:10px;align-items:baseline"><b style="color:#fff;font-size:16px">${LV.minute(x.t, x.half)}' ${esc(x.what)}</b><b style="font-size:19px;color:${x.d > 0.02 ? '#7fe0a6' : x.d < -0.02 ? '#ff9f94' : '#dce8f1'}">${sgn2(x.d)}</b></div><p>${x.wa === x.wb && Math.abs(x.d) < 0.02 ? 'No difference either way.' : `Without it: ${pct(x.wa)} to win from there. With it: ${pct(x.wb)}.`} ${verdict(x.d)}</p></div>`).join('')}${fr && r.out.length ? `<p style="border-top:1px solid #2a3c4c;padding:11px 0">It was a friendly, so none of this goes on your record. He's written it down somewhere else.</p>` : ''}${rg ? `<div style="border-top:1px solid #2a3c4c;padding:11px 0"><b style="color:#fff;font-size:16px">What if you'd started ${esc(last(rg.inn))}?</b><p>Instead of ${esc(last(rg.bad))}, from kick-off: ${pct(rg.a)} to win becomes ${pct(rg.b)}. ${rg.b > rg.a + 0.03 ? 'You knew that. Now.' : rg.b < rg.a - 0.02 ? 'Worse. You were right all along.' : 'Same thing. Sleep well.'}</p></div>` : ''}<div class="btns"><button class="btn" data-a="mddone">Back to the desk</button></div>`;
+  p.innerHTML = `<div class="h-l"><h3 style="font-size:26px">Hindsight</h3><p style="margin-top:6px">Our chance of winning, minute by minute.</p><canvas id="wl" width="700" height="${fit.two ? 430 : 300}" style="width:100%;margin:8px 0 2px;display:block"></canvas>${r.out.length ? `<p style="margin:8px 0 2px;color:#fff;font-size:17px">${tot > 0.15 ? `Your decisions were worth ${sgn2(tot)} points today. You were a genius.` : tot > 0.03 ? `Your decisions helped: ${sgn2(tot)} points.` : tot > -0.03 ? 'Your decisions made no difference. It was a lovely coat, though.' : tot > -0.15 ? `Your decisions cost ${Math.abs(tot).toFixed(2)} points. Sorry.` : `Your decisions cost ${Math.abs(tot).toFixed(2)} points. Pat would like to say he said so.`}</p>` : '<p style="margin:8px 0;color:#fff">You made no changes. Nish respects that. He also has nothing to do now.</p>'}</div><div class="h-r">${r.out.map(x => `<div style="border-top:1px solid #2a3c4c;padding:11px 0"><div style="display:flex;justify-content:space-between;gap:10px;align-items:baseline"><b style="color:#fff;font-size:16px">${LV.minute(x.t, x.half)}' ${esc(x.what)}</b><b style="font-size:19px;color:${x.d > 0.02 ? '#7fe0a6' : x.d < -0.02 ? '#ff9f94' : '#dce8f1'}">${sgn2(x.d)}</b></div><p>${x.wa === x.wb && Math.abs(x.d) < 0.02 ? 'No difference either way.' : `Without it: ${pct(x.wa)} to win from there. With it: ${pct(x.wb)}.`} ${verdict(x.d)}</p></div>`).join('')}${fr && r.out.length ? `<p style="border-top:1px solid #2a3c4c;padding:11px 0">It was a friendly, so none of this goes on your record. He's written it down somewhere else.</p>` : ''}${rg ? `<div style="border-top:1px solid #2a3c4c;padding:11px 0"><b style="color:#fff;font-size:16px">What if you'd started ${esc(last(rg.inn))}?</b><p>Instead of ${esc(last(rg.bad))}, from kick-off: ${pct(rg.a)} to win becomes ${pct(rg.b)}. ${rg.b > rg.a + 0.03 ? 'You knew that. Now.' : rg.b < rg.a - 0.02 ? 'Worse. You were right all along.' : 'Same thing. Sleep well.'}</p></div>` : ''}<div class="btns"><button class="btn" data-a="mddone">Back to the desk</button></div></div>`;
   graph($('#wl'), r);
 };
 const verdict = d =>
@@ -1085,15 +1086,16 @@ function graph(c, r) {
   pts.forEach((p, k) => (k ? x.lineTo(X(p[0]), Y(p[1])) : x.moveTo(X(p[0]), Y(p[1]))));
   x.stroke();
   const at = t => {
-    let a = pts[0];
-    for (const p of pts) if (p[0] <= t) a = p;
-    return a[1];
+    const k = pts.findIndex(p => p[0] >= t);
+    if (k < 1) return pts.at(k ? -1 : 0)[1];
+    const [a, b] = [pts[k - 1], pts[k]];
+    return b[0] > a[0] ? a[1] + ((b[1] - a[1]) * (t - a[0])) / (b[0] - a[0]) : b[1];
   };
   for (const g of st.goals) {
     const mine = g.s === st.me;
     x.fillStyle = mine ? '#fff' : '#ff8a7d';
     x.beginPath();
-    x.arc(X(g.e[0]), Y(at(g.e[0] + 40)), 9, 0, 7);
+    x.arc(X(g.e[0]), Y(at(g.e[0])), 9, 0, 7);
     x.fill();
   }
   for (const o of r.out) {

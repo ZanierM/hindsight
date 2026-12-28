@@ -49,6 +49,10 @@
   --dark: #14171a;
   --sb: env(safe-area-inset-bottom, 0px);
   --st: env(safe-area-inset-top, 0px);
+  --sl: env(safe-area-inset-left, 0px);
+  --sr: env(safe-area-inset-right, 0px);
+  --rail: 0px;
+  --half: 50%;
   --grain: none;
   --shade: 3px 5px 10px -2px rgba(20, 12, 6, 0.42), 1px 1px 2px rgba(20, 12, 6, 0.35);
 }
@@ -98,18 +102,40 @@ h3,
 p {
   margin: 0;
 }
+/* the whole screen, measured by fit.js */
+.box {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 100vh;
+  height: 100dvh;
+  padding: var(--st) var(--sr) var(--sb) var(--sl);
+  visibility: hidden;
+  pointer-events: none;
+  z-index: -1;
+}
 #app {
   position: fixed;
-  inset: 0;
-  max-width: 520px;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 100vh;
+  height: 100dvh;
   margin: 0 auto;
   overflow: hidden;
   background: #22262a;
   display: flex;
   flex-direction: column;
+  /* how far to keep in from the sides: a page, and anything laid over the top of everything */
+  --pl: var(--sl);
+  --pr: var(--sr);
+  --el: var(--sl);
+  --er: var(--sr);
 }
 #page {
   flex: 1;
+  min-width: 0;
   min-height: 0;
   overflow-y: auto;
   overflow-x: hidden;
@@ -250,7 +276,7 @@ p {
 }
 .desk {
   min-height: 100%;
-  padding: calc(18px + var(--st)) 16px 34px;
+  padding: calc(18px + var(--st)) calc(16px + var(--pr)) 34px calc(16px + var(--pl));
   background: #8d6b4c url(../img/desk_oak.webp) center/100% 100% no-repeat;
   display: grid;
   gap: 22px;
@@ -607,7 +633,7 @@ h2 + .when {
 .sheetpage {
   min-height: 100%;
   background: #8d6b4c url(../img/desk_oak.webp) center/100% 100% no-repeat;
-  padding: calc(10px + var(--st)) 8px 26px;
+  padding: calc(10px + var(--st)) calc(8px + var(--pr)) 26px calc(8px + var(--pl));
 }
 .formica .sheetpage,
 .sheetpage.formica {
@@ -617,6 +643,9 @@ h2 + .when {
 .sheetpage.walnut {
   background-color: #4b2f20;
   background-image: url(../img/desk_walnut.webp);
+}
+.bartop ~ .sheetpage {
+  padding-top: 10px;
 }
 .sheetpage > .paper {
   padding: 16px 14px 20px;
@@ -809,6 +838,11 @@ tr.cut td {
   min-height: 44px;
   font-size: 15px;
 }
+/* a plain button on newsprint needs an edge or it's just a sentence */
+.newspage .btn.alt {
+  background: none;
+  box-shadow: inset 0 0 0 1.5px #17181a;
+}
 .btns {
   display: grid;
   gap: 8px;
@@ -931,10 +965,10 @@ tr.cut td {
 }
 .slip {
   position: absolute;
-  left: 0;
-  right: 0;
+  left: var(--el);
+  right: var(--er);
   bottom: 0;
-  max-height: 92%;
+  max-height: min(92%, calc(100% - var(--st) - 6px));
   display: flex;
   flex-direction: column;
   transform: translateY(102%);
@@ -1021,13 +1055,22 @@ tr.cut td {
 }
 /* ---- the dressing room */
 .room {
-  background: #5d4330 url(../img/bay.webp) top/100% auto;
+  background: #33221a;
   position: relative;
+  overflow: hidden;
+  padding: 0 var(--pr) 0 var(--pl);
 }
 .bay {
   position: relative;
   width: 100%;
   aspect-ratio: 1170/730;
+  background: url(../img/bay.webp) 0 0/100% 100%;
+}
+.bay.mt {
+  background-image: url(../img/bay0.webp);
+}
+.peg.none {
+  background: url(../img/bay0.webp) 0 0/300% 100%;
 }
 .peg {
   position: absolute;
@@ -1113,7 +1156,7 @@ tr.cut td {
   z-index: 4;
   background: rgba(20, 23, 26, 0.93);
   color: #fff;
-  padding: calc(6px + var(--st)) 8px 0;
+  padding: calc(6px + var(--st)) calc(8px + var(--pr)) 0 calc(8px + var(--pl));
 }
 .bartop .seg {
   margin: 0;
@@ -1131,10 +1174,14 @@ tr.cut td {
 .wall {
   background: #d6d3ca;
   min-height: 100%;
-  padding: 10px 0 24px;
+  padding: 10px var(--pr) 24px var(--pl);
+}
+.cbs {
+  padding: 10px 14px 0;
 }
 .cb {
   position: relative;
+  container-type: inline-size;
   width: 100%;
   aspect-ratio: 1170/1612;
   background: url(../img/board.webp) center/100% 100%;
@@ -1165,6 +1212,7 @@ tr.cut td {
   margin: -7px -12px 0;
   font-family: Hand, cursive;
   font-size: 21px;
+  font-size: clamp(14px, 5.4cqw, 25px);
   line-height: 0.9;
   color: #f3f3ea;
   text-shadow: 0 0 3px rgba(0, 0, 0, 0.6);
@@ -1319,7 +1367,7 @@ tr.cut td {
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  padding: calc(max(30px, 11.5vh) + var(--st)) 20px calc(24px + var(--sb));
+  padding: calc(max(30px, 11.5vh) + var(--st)) calc(20px + var(--pr)) calc(24px + var(--sb)) calc(20px + var(--pl));
 }
 .title h1 {
   font-size: clamp(66px, 20vw, 104px);
@@ -1411,7 +1459,19 @@ tr.cut td {
   min-height: 100%;
   background: #e9e7e1 var(--grain);
   padding: calc(16px + var(--st)) 18px calc(30px + var(--sb));
+  margin: 0 var(--pr) 0 var(--pl);
   color: #17181a;
+}
+.md > .newspage {
+  position: absolute;
+  inset: 0;
+  overflow-y: auto;
+}
+.md > .hindpage {
+  position: absolute;
+  inset: 0;
+  overflow-y: auto;
+  padding: calc(20px + var(--st)) calc(12px + var(--pr)) calc(24px + var(--sb)) calc(12px + var(--pl));
 }
 .newspage .mast {
   font-family: News, serif;
@@ -1554,7 +1614,7 @@ tr.cut td {
 .pan {
   flex: none;
   background: #15181b;
-  padding: 10px 12px calc(12px + var(--sb));
+  padding: 10px calc(12px + var(--sr)) calc(12px + var(--sb)) calc(12px + var(--sl));
   position: relative;
 }
 .mom {
@@ -1608,6 +1668,14 @@ tr.cut td {
 .tun .z {
   position: relative;
   z-index: 1;
+}
+.tun .hi {
+  flex: 1;
+  padding: calc(18px + var(--st)) calc(18px + var(--sr)) 0 calc(18px + var(--sl));
+}
+.tun .lo {
+  background: linear-gradient(transparent, rgba(8, 10, 11, 0.86) 14%);
+  padding: 46px calc(18px + var(--sr)) calc(18px + var(--sb)) calc(18px + var(--sl));
 }
 .tun h1 {
   font-size: 44px;
@@ -1675,8 +1743,8 @@ tr.cut td {
 }
 #toast {
   position: absolute;
-  left: 16px;
-  right: 16px;
+  left: calc(16px + var(--el));
+  right: calc(16px + var(--er));
   top: calc(12px + var(--st));
   z-index: 40;
   pointer-events: none;
@@ -1747,10 +1815,17 @@ tr.cut td {
     transition-duration: 0.01ms !important;
   }
 }
-@media (min-width: 560px) {
-  #app {
-    box-shadow: 0 0 60px #000;
-  }
+#app {
+  box-shadow: 0 0 60px #000;
+}
+.lap.hs {
+  padding: 10px 12px;
+}
+.row.mine {
+  background: color-mix(in srgb, var(--club) 11%, transparent);
+}
+.sub.gone {
+  display: none;
 }
 
 .btn small {
@@ -1771,4 +1846,885 @@ tr.cut td {
 .sheetpage {
   scrollbar-width: thin;
   scrollbar-color: rgba(120, 120, 115, 0.6) transparent;
+}
+
+/* ====================================================================== bigger and stranger shapes
+   fit.js measures the screen and leaves these words on #app:
+     side   the menu goes down one side           col    because the clock lives in that strip too (iPhone Duo)
+     left   and it's the left side                two    room for two pages facing each other
+     wide   one page, but a wide one              short  hardly any height */
+#app[data-fit~='side'] {
+  flex-direction: row;
+  --pr: 0px;
+  --er: var(--rail);
+}
+#app[data-fit~='left'] {
+  flex-direction: row-reverse;
+  --pl: 0px;
+  --pr: var(--sr);
+  --el: var(--rail);
+  --er: var(--sr);
+}
+#app[data-fit~='side']:has(> #dock[hidden]) {
+  --pl: var(--sl);
+  --pr: var(--sr);
+  --el: var(--sl);
+  --er: var(--sr);
+}
+#app[data-fit~='side']:has(.pan) {
+  --er: var(--rail);
+}
+#app[data-fit~='left']:has(.pan) {
+  --el: var(--rail);
+  --er: var(--sr);
+}
+/* the strip behind the clock along the top: solid when there's paper under it, a shadow when there's a picture */
+#app::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: var(--st);
+  background: rgba(16, 19, 22, 0.94);
+  z-index: 30;
+  pointer-events: none;
+}
+#app:has(.title, .tun, .view, .hindpage)::before,
+#app:not(:has(.md)):has(.atop > .desk, .atop > .sheetpage)::before {
+  background: linear-gradient(rgba(8, 10, 12, 0.66), rgba(8, 10, 12, 0));
+}
+/* ---- the menu, hung on the wall */
+#app[data-fit~='side'] #dock:not([hidden]) {
+  width: var(--rail);
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: flex-end;
+  gap: 2px;
+  padding: calc(6px + var(--st)) calc(var(--rail) - 84px) calc(8px + var(--sb)) 11px;
+}
+#app[data-fit~='left'] #dock:not([hidden]) {
+  padding-left: 0;
+  padding-right: 11px;
+}
+#app[data-fit~='side'] #dock::before {
+  left: -3px;
+  right: auto;
+  top: 0;
+  bottom: 0;
+  width: 14px;
+  height: auto;
+  background: var(--scarfv, var(--club)) 0 0 / 14px auto repeat-y;
+  box-shadow: 3px 0 6px rgba(0, 0, 0, 0.5);
+}
+#app[data-fit~='left'] #dock::before {
+  left: auto;
+  right: -3px;
+  box-shadow: -3px 0 6px rgba(0, 0, 0, 0.5);
+}
+#app[data-fit~='side'] #dock .t {
+  min-height: 64px;
+  padding: 11px 0 6px;
+}
+#app[data-fit~='side'] #dock .go {
+  order: 9;
+  height: 92px;
+  margin-top: 8px;
+}
+#app[data-fit~='side'] #dock .go b {
+  white-space: normal;
+  text-align: center;
+  line-height: 1.05;
+}
+#app[data-fit~='short'] #dock .t {
+  min-height: 52px;
+  padding: 5px 0 3px;
+}
+#app[data-fit~='short'] #dock .go {
+  height: 84px;
+  margin-top: 4px;
+}
+#app[data-fit~='wide'] #dock:not([hidden]) {
+  padding-left: calc(24px + var(--sl));
+  padding-right: calc(24px + var(--sr));
+}
+#app[data-fit~='wide'][data-fit~='side'] #dock:not([hidden]) {
+  padding-left: 11px;
+  padding-right: calc(var(--rail) - 84px);
+}
+/* ---- anything that slides up */
+#app[data-fit~='wide'] .slip {
+  max-width: 600px;
+  margin: 0 auto;
+}
+#app[data-fit~='wide'] .slip .in {
+  padding-left: 26px;
+  padding-right: 26px;
+}
+/* two pages: the second one is laid over the right-hand page, and the left stays yours to use */
+#app[data-fit~='two'] .slip {
+  left: 50%;
+  top: 0;
+  max-height: none;
+  border-radius: 0;
+  transform: translateX(calc(104% + var(--er)));
+  box-shadow: -10px 0 26px rgba(0, 0, 0, 0.42);
+}
+#app[data-fit~='two'] .on > .slip {
+  transform: none;
+}
+#app[data-fit~='two'] .slip .in {
+  flex: 1;
+  padding: calc(20px + var(--st)) 22px calc(22px + var(--sb));
+}
+#app[data-fit~='two']:has(> #dock:not([hidden])) .veil {
+  display: none;
+}
+/* and it comes out from behind the menu */
+#app[data-fit~='two'] #dock {
+  z-index: 25;
+}
+#app[data-fit~='two'] .veil {
+  background: rgba(10, 12, 14, 0.32);
+}
+#app[data-fit~='two'] .row.at {
+  background: color-mix(in srgb, var(--club) 13%, transparent);
+  box-shadow:
+    -8px 0 0 color-mix(in srgb, var(--club) 13%, transparent),
+    8px 0 0 color-mix(in srgb, var(--club) 13%, transparent);
+}
+/* ---- two pages */
+#app[data-fit~='two'] #page:has(> .duo) {
+  overflow: hidden;
+}
+#app[data-fit~='two'] .duo {
+  display: grid;
+  grid-template-columns: var(--half) minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+  height: 100%;
+  min-height: 0;
+  padding: 0;
+}
+#app[data-fit~='two'] .pane {
+  overflow-y: auto;
+  overflow-x: hidden;
+  min-height: 0;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+}
+#app[data-fit~='two'] .pane::-webkit-scrollbar {
+  display: none;
+}
+#app[data-fit~='two'] .sheetpage.duo > .paper {
+  min-height: 0;
+  margin: calc(12px + var(--st)) 7px 0 calc(12px + var(--pl));
+  padding: 16px 16px calc(24px + var(--sb));
+}
+#app[data-fit~='two'] .sheetpage.duo > .paper + .paper {
+  margin: calc(12px + var(--st)) calc(14px + var(--pr)) 0 7px;
+}
+/* one wide page */
+#app[data-fit~='wide'] .sheetpage {
+  padding-left: calc(16px + var(--pl));
+  padding-right: calc(16px + var(--pr));
+}
+#app[data-fit~='wide'] .sheetpage > .paper {
+  padding: 20px 22px 26px;
+}
+#app[data-fit~='wide'] .rows,
+#app[data-fit~='wide'] .cols,
+#app[data-fit~='wide'] .names {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  column-gap: 28px;
+  align-items: start;
+}
+#app[data-fit~='wide'] .cols.three3 {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  column-gap: 22px;
+}
+#app[data-fit~='wide'] .rows > .row {
+  height: 100%;
+  border-bottom: 1px solid var(--line);
+}
+#app[data-fit~='wide'] .sub.gone,
+#app[data-fit~='two'] .sub.gone {
+  display: block;
+}
+#app[data-fit~='wide'] .cols > div > .sub:first-child,
+#app[data-fit~='wide'] .names > div > .sub:first-child {
+  margin-top: 0 !important;
+}
+table.big td:nth-child(2),
+table.big th:nth-child(2),
+table.mid td:nth-child(2),
+table.mid th:nth-child(2) {
+  width: auto;
+}
+table.mid td,
+table.mid th {
+  padding: 0 3px;
+}
+table.big td {
+  height: 34px;
+}
+table.big td button {
+  min-height: 34px;
+}
+table.big td:last-child,
+table.big th:last-child {
+  width: 122px;
+}
+.fmd.sm i {
+  width: 18px;
+  height: 18px;
+  line-height: 18px;
+  font-size: 10.5px;
+}
+/* ---- the desk: everything out where you can see it */
+#app[data-fit~='two'] .desk,
+#app[data-fit~='wide'] .desk {
+  height: 100%;
+  align-content: stretch;
+  column-gap: 26px;
+  row-gap: 24px;
+}
+#app[data-fit~='two'] .desk > .top,
+#app[data-fit~='two'] .desk > .post,
+#app[data-fit~='wide'] .desk > .top,
+#app[data-fit~='wide'] .desk > .post {
+  min-width: 0;
+}
+#app[data-fit~='two'] .desk > .things,
+#app[data-fit~='wide'] .desk > .things {
+  display: contents;
+}
+#app[data-fit~='two'] .desk > .top {
+  grid-area: top;
+}
+#app[data-fit~='wide'] .desk > .top {
+  grid-area: top;
+}
+.desk > .post {
+  grid-area: post;
+}
+.desk .gaz {
+  grid-area: gaz;
+}
+.desk .folder {
+  grid-area: fold;
+}
+.desk .tea {
+  grid-area: tea;
+}
+.desk .pola {
+  grid-area: pola;
+}
+.desk .cbt {
+  grid-area: cab;
+}
+.desk .hs {
+  grid-area: hs;
+}
+#app:not([data-fit~='two'], [data-fit~='wide']) .desk > .post,
+#app:not([data-fit~='two'], [data-fit~='wide']) .desk .thing {
+  grid-area: auto;
+}
+#app[data-fit~='two'] .desk {
+  --lh: calc((var(--half) - 37px - var(--pl) - 26px) / 2);
+  grid-template-columns: var(--lh) var(--lh) minmax(0, 1fr) minmax(0, 1fr);
+  grid-template-rows: auto minmax(min-content, 1fr) auto;
+  min-height: 540px;
+  grid-template-areas:
+    'top top post post'
+    'gaz hs post post'
+    'cab pola fold tea';
+  padding: calc(22px + var(--st)) calc(26px + var(--pr)) calc(20px + var(--sb)) calc(24px + var(--pl));
+  background-image: url(../img/desk_oak_w.webp);
+  background-size: cover;
+}
+#app[data-fit~='two'] .desk.formica,
+#app[data-fit~='two'] .sheetpage.formica {
+  background-image: url(../img/desk_formica_w.webp);
+  background-size: cover;
+}
+#app[data-fit~='two'] .desk.walnut,
+#app[data-fit~='two'] .sheetpage.walnut {
+  background-image: url(../img/desk_walnut_w.webp);
+  background-size: cover;
+}
+#app[data-fit~='two'] .sheetpage {
+  background-image: url(../img/desk_oak_w.webp);
+  background-size: cover;
+}
+#app[data-fit~='wide'] .desk {
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  grid-template-rows: auto minmax(150px, 1fr) auto auto;
+  min-height: 700px;
+  grid-template-areas:
+    'top top top top tea tea'
+    'post post post post pola pola'
+    'gaz gaz gaz fold fold fold'
+    'gaz gaz gaz hs hs cab';
+  padding-left: calc(26px + var(--pl));
+  padding-right: calc(26px + var(--pr));
+  padding-bottom: 30px;
+}
+#app[data-fit~='two'] .desk > .post > .letter,
+#app[data-fit~='wide'] .desk > .post > .letter {
+  height: 100%;
+  padding: 20px 22px;
+  display: flex;
+  flex-direction: column;
+}
+#app[data-fit~='two'] .letter h3,
+#app[data-fit~='wide'] .letter h3 {
+  font-size: 27px;
+  margin: 10px 0 9px;
+}
+#app[data-fit~='two'] .letter p,
+#app[data-fit~='wide'] .letter p {
+  font-size: 16.5px;
+  line-height: 1.45;
+  white-space: pre-line;
+  display: block;
+  flex: 1;
+  min-height: 0;
+  -webkit-mask: linear-gradient(#000 calc(100% - 30px), transparent);
+  mask: linear-gradient(#000 calc(100% - 30px), transparent);
+}
+#app[data-fit~='two'] .desk > .post > .letter,
+#app[data-fit~='wide'] .desk > .post > .letter {
+  position: absolute;
+  inset: 0 0 10px;
+  height: auto;
+  min-height: 0;
+}
+.letter .hand {
+  display: block;
+  text-align: right;
+  padding-top: 8px;
+}
+.gaz .two {
+  font-size: 17px;
+  border-top: 1px solid #17181a;
+  padding-top: 6px;
+  margin: 8px 0 3px;
+}
+#app[data-fit~='two'] .pola {
+  width: min(100%, calc((var(--H) - 360px) * 0.62));
+  justify-self: center;
+}
+#app[data-fit~='two'] .desk .thing,
+#app[data-fit~='wide'] .desk .thing {
+  align-self: center;
+}
+
+#app[data-fit~='wide'] .keys {
+  width: 100%;
+}
+/* ---- the dressing room, two bays to a wall */
+#app[data-fit~='two'] .bays,
+#app[data-fit~='wide'] .bays {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+}
+/* the tabs keep to their own half, so nothing that opens on the right ever hides one */
+#app[data-fit~='two'] .bartop > .seg {
+  width: calc(var(--half) - 16px - var(--pl));
+}
+/* ---- the board, and what goes beside it */
+#app[data-fit~='two'] .duo.team {
+  grid-template-rows: auto minmax(0, 1fr);
+  background: #d6d3ca;
+}
+#app[data-fit~='two'] .duo.team > .bartop {
+  padding-right: 8px;
+}
+#app[data-fit~='two'] .duo.team > .wall {
+  display: contents;
+}
+#app[data-fit~='two'] .cbw {
+  grid-area: 2/1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 8px 12px calc(max(8px, var(--sb) - 16px)) calc(12px + var(--pl));
+}
+#app[data-fit~='two'] .cb {
+  --bh: calc(var(--H) - var(--st) - 134px);
+  width: min(calc(var(--bh) * 1170 / 1612), calc(var(--half) - 24px - var(--pl)));
+}
+#app[data-fit~='two'] .cbw .mode {
+  width: 100%;
+  max-width: 430px;
+  padding: 0;
+}
+#app[data-fit~='two'] .cbs {
+  grid-area: 1/2 / span 2;
+  padding: calc(14px + var(--st)) calc(18px + var(--pr)) calc(18px + var(--sb)) 16px;
+  background: #cbc8be;
+  box-shadow: inset 9px 0 12px -9px rgba(0, 0, 0, 0.35);
+}
+#app[data-fit~='two'] .cbs.names {
+  padding: calc(12px + var(--st)) calc(14px + var(--pr)) 0 10px;
+}
+#app[data-fit~='two'] .cbs.names > .paper {
+  padding: 16px 16px calc(24px + var(--sb));
+}
+#app[data-fit~='wide'] .duo.team > .wall {
+  display: grid;
+  grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr);
+  align-items: start;
+  gap: 16px;
+  padding: 16px calc(18px + var(--pr)) 24px calc(18px + var(--pl));
+}
+#app[data-fit~='wide'] .duo.team {
+  min-height: 100%;
+  background: #d6d3ca;
+}
+/* a phone on its side: a smaller board, so you can see both ends of it */
+#app[data-fit~='short'][data-fit~='side']:not([data-fit~='two']) .duo.team > .wall {
+  display: grid;
+  grid-template-columns: minmax(0, 1.12fr) minmax(0, 1fr);
+  align-items: start;
+  gap: 14px;
+  padding: 10px calc(12px + var(--pr)) 20px calc(12px + var(--pl));
+}
+#app[data-fit~='short'][data-fit~='side']:not([data-fit~='two']) .cbs {
+  padding: 0;
+}
+#app[data-fit~='short'][data-fit~='side'] .cbw .mode button {
+  padding: 8px 4px;
+  font-size: 13.5px;
+}
+#app[data-fit~='wide'] .cbs {
+  padding: 0;
+}
+#app:is([data-fit~='wide'], [data-fit~='short']):not([data-fit~='two']) .cbs .chips.run {
+  flex-wrap: wrap;
+  margin: 0;
+  padding: 0;
+}
+#app:is([data-fit~='wide'], [data-fit~='short']):not([data-fit~='two']) .cbs .chip {
+  padding: 9px 11px;
+  flex: 1 0 auto;
+  text-align: center;
+}
+#app:is([data-fit~='wide'], [data-fit~='short']):not([data-fit~='two']) .cbs .dial {
+  grid-template-columns: auto 1fr;
+  align-items: baseline;
+  gap: 0 10px;
+  padding: 9px 0 2px;
+}
+#app:is([data-fit~='wide'], [data-fit~='short']):not([data-fit~='two']) .cbs .dial .stops {
+  grid-area: 2/1 / auto / span 2;
+}
+#app:is([data-fit~='wide'], [data-fit~='short']):not([data-fit~='two']) .cbs .dial small {
+  grid-area: 1/2;
+  margin: 0;
+  text-align: right;
+  line-height: 1.2;
+}
+#app:is([data-fit~='wide'], [data-fit~='short']):not([data-fit~='two']) .cbw .mode {
+  padding: 10px 0 0;
+}
+/* ---- front page, sacked, situations vacant */
+#app:is([data-fit~='two'], [data-fit~='short'][data-fit~='side']) .title {
+  background-image:
+    linear-gradient(90deg, rgba(5, 10, 9, 0.72), rgba(5, 10, 9, 0) 56%, rgba(5, 10, 9, 0) 82%, rgba(5, 10, 9, 0.7)),
+    url(../img/hero_w.webp);
+  background-position: 50% 50% !important;
+  padding: calc(44px + var(--st)) calc(20px + var(--pr)) calc(26px + var(--sb)) calc(44px + var(--pl));
+}
+#app[data-fit~='short'][data-fit~='side']:not([data-fit~='two']) .title {
+  padding: calc(22px + var(--st)) calc(20px + var(--pr)) calc(14px + var(--sb)) calc(26px + var(--pl));
+}
+#app[data-fit~='short'][data-fit~='side']:not([data-fit~='two']) .title h1 {
+  font-size: 84px;
+}
+#app[data-fit~='short'][data-fit~='side']:not([data-fit~='two']) .title > div:last-child {
+  width: 50%;
+}
+#app[data-fit~='two'] .title h1 {
+  font-size: min(136px, calc(var(--W) * 0.128));
+}
+#app[data-fit~='two'] .title > div {
+  width: min(360px, 44%);
+}
+#app[data-fit~='two'] .title > div:first-child {
+  width: auto;
+}
+#app[data-fit~='two'] .title .tag {
+  max-width: 400px;
+}
+#app[data-fit~='wide']:not([data-fit~='short']) .title {
+  background-image: url(../img/hero_w.webp);
+  background-position: 54% 50% !important;
+}
+#app[data-fit~='wide'] .title {
+  padding-left: calc(40px + var(--pl));
+  padding-right: calc(40px + var(--pr));
+}
+#app[data-fit~='wide'] .title h1 {
+  font-size: min(150px, calc(var(--page) * 0.21));
+}
+#app[data-fit~='wide'] .title > div:last-child {
+  width: min(100%, 420px);
+}
+#app[data-fit~='two'] .newspage,
+#app[data-fit~='wide'] .newspage {
+  padding-left: 30px;
+  padding-right: 30px;
+}
+#app[data-fit~='two'] .slip .newspage,
+#app[data-fit~='wide'] .slip .newspage {
+  padding-left: 22px;
+  padding-right: 22px;
+}
+#app[data-fit~='two'] .slip .in > .newspage,
+#app[data-fit~='two'] .slip .in > .cab {
+  margin: calc(-20px - var(--st)) -22px calc(-22px - var(--sb)) !important;
+}
+#app[data-fit~='wide'] .slip .in > .newspage,
+#app[data-fit~='wide'] .slip .in > .cab {
+  margin-left: -26px !important;
+  margin-right: -26px !important;
+}
+#app[data-fit~='two'] #page > .newspage .mast,
+#app[data-fit~='wide'] .newspage .mast {
+  font-size: 40px;
+}
+#app[data-fit~='wide'] #page > .newspage h2 {
+  font-size: 66px;
+}
+#app[data-fit~='two'] #page > .newspage h2 {
+  font-size: 56px;
+  margin-bottom: 8px;
+}
+#app[data-fit~='two'] .ads,
+#app[data-fit~='wide'] .ads {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  column-gap: 30px;
+}
+#app[data-fit~='wide'] .ad {
+  align-items: start;
+  padding: 13px 0 15px;
+}
+#app[data-fit~='two'] .ad {
+  align-items: start;
+  padding: 9px 0 10px;
+}
+#app[data-fit~='two'] #page > .newspage {
+  padding-top: calc(14px + var(--st));
+}
+#app[data-fit~='two'] #page > .newspage > .btns,
+#app[data-fit~='wide'] #page > .newspage > .btns {
+  grid-template-columns: 1fr 1fr;
+  gap: 14px 30px;
+}
+/* ---- the tunnel */
+#app[data-fit~='two'] .tun {
+  background: #0d0f10 url(../img/tunnel_w.webp) 50% 50% / cover;
+}
+#app[data-fit~='two'] .tun .tint {
+  -webkit-mask: url(../img/tunnel_wm.webp) 50% 50% / cover;
+  mask: url(../img/tunnel_wm.webp) 50% 50% / cover;
+}
+#app[data-fit~='two'] .tun h1 {
+  font-size: 62px;
+}
+#app[data-fit~='two'] .tun .hi {
+  padding: calc(30px + var(--st)) calc(34px + var(--sr)) 0 calc(34px + var(--sl));
+}
+#app[data-fit~='two'] .tun .lo,
+#app[data-fit~='wide'] .tun .lo {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  align-items: end;
+  gap: 40px;
+}
+#app[data-fit~='two'] .tun .lo {
+  grid-template-columns: calc(var(--half) - 34px - 24px - var(--sl)) minmax(0, 1fr);
+  gap: 48px;
+  padding: 70px calc(28px + var(--sr)) calc(18px + var(--sb)) calc(34px + var(--sl));
+}
+#app[data-fit~='wide'] .tun .hi {
+  padding: calc(26px + var(--st)) 30px 0;
+}
+#app[data-fit~='wide'] .tun h1 {
+  font-size: 60px;
+}
+#app[data-fit~='wide'] .tun .lo {
+  padding: 60px 30px calc(22px + var(--sb));
+  gap: 30px;
+}
+/* a phone on its side */
+#app[data-fit~='short']:not([data-fit~='two']) .tun {
+  overflow-y: auto;
+}
+#app[data-fit~='short']:not([data-fit~='two']) .tun h1 {
+  font-size: 32px;
+}
+#app[data-fit~='short']:not([data-fit~='two']) .tun h1 br {
+  display: none;
+}
+#app[data-fit~='short']:not([data-fit~='two']) .tun .hi {
+  padding: calc(14px + var(--st)) calc(20px + var(--sr)) 0 calc(20px + var(--sl));
+}
+#app[data-fit~='short']:not([data-fit~='two']) .tun .lo {
+  display: grid;
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+  align-items: end;
+  gap: 24px;
+  padding: 22px calc(20px + var(--sr)) calc(12px + var(--sb)) calc(20px + var(--sl));
+}
+#app[data-fit~='short']:not([data-fit~='two']) .tun .lo button:not(.btn) {
+  min-height: 27px !important;
+}
+/* ---- the match: the picture gets the whole screen, and the buttons go where the menu was */
+#app[data-fit~='side'] .md {
+  display: block;
+}
+#app[data-fit~='side'] .md .view {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: var(--sl);
+  right: var(--rail);
+}
+#app[data-fit~='left'] .md .view {
+  left: var(--rail);
+  right: var(--sr);
+}
+#app[data-fit~='side'] .md .pan {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  right: 0;
+  width: var(--rail);
+  padding: calc(8px + var(--st)) calc(var(--rail) - 84px + 6px) calc(10px + var(--sb)) 6px;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+}
+#app[data-fit~='left'] .md .pan {
+  right: auto;
+  left: 0;
+}
+#app[data-fit~='side'] .md .ctl {
+  grid-template-columns: 1fr;
+  margin: 0;
+  gap: 8px;
+}
+#app[data-fit~='side'] .md .ctl button {
+  min-height: 74px;
+}
+#app[data-fit~='short'] .md .ctl button {
+  min-height: 58px;
+}
+#app[data-fit~='side'] .md .mom {
+  position: absolute;
+  right: calc(100% + 16px);
+  bottom: calc(10px + var(--sb));
+  width: min(300px, calc((var(--W) - var(--rail)) * 0.42));
+  height: 42px;
+  padding: 4px 8px;
+  border-radius: 3px;
+  background: rgba(12, 15, 18, 0.5);
+  pointer-events: none;
+}
+#app[data-fit~='left'] .md .mom {
+  right: auto;
+  left: calc(100% + 16px);
+}
+#app[data-fit~='side'] .md .sb {
+  left: 22px;
+  transform: none;
+  top: calc(18px + var(--st));
+}
+#app[data-fit~='side'] .md .say {
+  left: 24px;
+  right: calc(min(300px, (var(--W) - var(--rail)) * 0.42) + 40px);
+  bottom: calc(14px + var(--sb));
+}
+#app[data-fit~='left'] .md .say {
+  left: calc(min(300px, (var(--W) - var(--rail)) * 0.42) + 40px);
+  right: 24px;
+}
+#app[data-fit~='two'] .md .say,
+#app[data-fit~='wide'] .md .say {
+  font-size: 19px;
+}
+#app[data-fit~='two'] .md .say.g,
+#app[data-fit~='wide'] .md .say.g {
+  font-size: 28px;
+}
+#app[data-fit~='two'] .md .sb,
+#app[data-fit~='wide'] .md .sb {
+  font-size: 21px;
+  line-height: 42px;
+}
+#app[data-fit~='two'] .md .sb .s,
+#app[data-fit~='wide'] .md .sb .s {
+  font-size: 26px;
+  min-width: 74px;
+}
+#app[data-fit~='two'] .md .sb .ck,
+#app[data-fit~='wide'] .md .sb .ck {
+  top: 42px;
+  font-size: 15px;
+  line-height: 24px;
+}
+#app[data-fit~='wide']:not([data-fit~='side']) .md .pan {
+  padding-left: 24px;
+  padding-right: 24px;
+}
+/* ---- the back page, in columns */
+#app[data-fit~='two'] .back h2,
+#app[data-fit~='wide'] .back h2 {
+  font-size: 64px;
+  margin-bottom: 14px;
+}
+#app[data-fit~='two'] .back .mast {
+  font-size: 30px;
+}
+#app[data-fit~='two'] .spread {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) minmax(0, 1fr);
+  grid-template-rows: max-content 1fr;
+  grid-template-areas:
+    'pic tale marks'
+    'nums tale marks';
+  column-gap: 26px;
+}
+#app[data-fit~='two'] .spread.nopic {
+  grid-template-areas:
+    'tale nums marks'
+    'tale nums marks';
+}
+#app[data-fit~='wide'] .spread {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  grid-template-areas:
+    'pic pic'
+    'tale nums'
+    'marks marks';
+  column-gap: 30px;
+}
+.g-pic {
+  grid-area: pic;
+}
+.g-tale {
+  grid-area: tale;
+}
+.g-marks {
+  grid-area: marks;
+}
+.g-nums {
+  grid-area: nums;
+}
+#app[data-fit~='two'] .spread .txt,
+#app[data-fit~='wide'] .spread .txt {
+  font-size: 16px;
+}
+#app[data-fit~='two'] .spread .sub {
+  margin-top: 0;
+}
+#app[data-fit~='two'] .g-nums .sub {
+  margin-top: 4px;
+}
+#app[data-fit~='two'] .g-marks .row {
+  min-height: 36px !important;
+  padding: 5px 0;
+  font-size: 14.5px;
+}
+#app[data-fit~='wide'] .g-pic .ph {
+  aspect-ratio: 16/10;
+  object-fit: cover;
+}
+#app[data-fit~='wide'] .g-marks {
+  columns: 2;
+  column-gap: 30px;
+}
+#app[data-fit~='wide'] .g-marks .sub {
+  column-span: all;
+}
+#app[data-fit~='wide'] .g-marks .row {
+  break-inside: avoid;
+}
+#app[data-fit~='two'] .back > .btns,
+#app[data-fit~='wide'] .back > .btns {
+  position: sticky;
+  bottom: calc(-30px - var(--sb));
+  grid-template-columns: 1fr 1fr;
+  gap: 14px;
+  margin: 16px -30px calc(-30px - var(--sb));
+  padding: 10px 30px max(12px, calc(var(--sb) - 10px));
+  background: #e9e7e1;
+  box-shadow: 0 -1px 0 #17181a;
+}
+/* ---- with hindsight */
+#app[data-fit~='two'] .md > .hindpage {
+  padding: calc(22px + var(--st)) calc(22px + var(--pr)) calc(22px + var(--sb)) calc(22px + var(--pl));
+  background-size: cover;
+}
+#app[data-fit~='two'] #hp {
+  padding: 20px 22px;
+}
+#app[data-fit~='two'] .md > .hindpage {
+  display: grid;
+  align-items: safe center;
+}
+#app[data-fit~='two'] #hp:has(.h-l) {
+  display: grid;
+  grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+  gap: 34px;
+  align-items: start;
+}
+#app[data-fit~='two'] .h-l {
+  position: sticky;
+  top: 0;
+}
+#app[data-fit~='two'] .h-r > div:first-child {
+  border-top: 0 !important;
+}
+#app[data-fit~='wide'] .md > .hindpage {
+  padding-left: 24px;
+  padding-right: 24px;
+}
+#app[data-fit~='wide'] #hp {
+  padding: 22px 24px;
+}
+
+.dep {
+  grid-template-columns: 34px 1fr auto;
+  min-height: 48px;
+  padding: 5px 2px;
+}
+.dep button {
+  display: inline-block;
+  min-height: 34px;
+  margin-right: 13px;
+}
+.dep small {
+  color: var(--warn);
+}
+.dep .num {
+  font-size: 13.5px;
+  color: var(--soft);
+}
+
+/* not much height: say less */
+@media (max-height: 600px) {
+  .gaz .two,
+  .gaz .two + p {
+    display: none;
+  }
 }

@@ -72,9 +72,11 @@ import {
   posS,
   plural,
   colours,
-  kitFor
+  kitFor,
+  at
 } from './ui.js';
 import { chalk } from './chalk.js';
+import { fit } from './fit.js';
 import * as Save from './save.js';
 export const V = {
   tab: 'desk',
@@ -129,21 +131,24 @@ export function desk() {
   const post = m
     ? letter(m, un.length)
     : `<div class="letter paper k-pat"><div class="from"><b>${G.me < 0 ? 'The kitchen table' : 'Pat Dunmore'}</b></div><h3>Nothing on the desk</h3><p>${G.me < 0 ? 'The phone is on. You checked.' : "I don't like it. Blow the whistle before something hears us."}</p></div>`;
-  const hl = headlines()[0],
-    al = G.album[0];
+  const hls = headlines(),
+    hl = hls[0],
+    al = G.album[0],
+    big = fit.two || fit.wide,
+    lc = G.hs.log[0];
   const hon = G.my.hon;
   return (
     paint(`<section class="desk ${wood()}"><h1 class="vh" style="position:absolute;left:-9999px">Your desk</h1><div class="top">${cal}${fx}</div><div class="post">${un.length > 2 ? '<div class="peek" style="transform:rotate(-1.900deg) translate(3px,5px)"></div>' : ''}${un.length > 1 ? '<div class="peek" style="transform:rotate(1.300deg) translate(-2px,3px)"></div>' : ''}${post}</div>
-  <div class="things"><button class="thing gaz" data-a="gaz" style="box-shadow:var(--shade)"><div class="mast">The Gazette</div><h3>${esc(hl.h)}</h3><p>${esc(hl.p)}</p></button>${k ? `<button class="thing folder" data-a="club"><b>${esc(k.s)}</b><span>${esc(G.aim.s)}</span><span>Board: ${G_.mood(G.bd).toLowerCase()}</span></button>` : `<button class="thing folder" data-a="career"><b>Your CV</b><span>${plural(G.my.p || sum(G.my.clubs.map(c => c.p)), 'match', 'matches')}</span></button>`}
-  <button class="thing" data-a="tea" aria-label="Your tea"><img class="mug" src="img/mug.webp" alt="" width="330" height="314"></button><button class="thing pola" data-a="album"><span class="im" data-pic="${al?.id || ''}" style="${al ? '' : 'background:#39483d url(img/hero.webp) 50% 62%/cover'}"></span><span>${al ? esc(al.cap) : 'Photos go here'}</span></button>
-  <button class="thing" data-a="cab" aria-label="Trophies">${
+  <div class="things"><button class="thing gaz" data-a="gaz" style="box-shadow:var(--shade)"><div class="mast">The Gazette</div><h3>${esc(hl.h)}</h3><p>${esc(hl.p)}</p>${big && hls[1] ? `<h3 class="two">${esc(hls[1].h)}</h3><p>${esc(hls[1].p)}</p>` : ''}</button>${k ? `<button class="thing folder" data-a="club"><b>${esc(k.s)}</b><span>${esc(G.aim.s)}</span><span>Board: ${G_.mood(G.bd).toLowerCase()}</span></button>` : `<button class="thing folder" data-a="career"><b>Your CV</b><span>${plural(G.my.p || sum(G.my.clubs.map(c => c.p)), 'match', 'matches')}</span></button>`}
+  <button class="thing tea" data-a="tea" aria-label="Your tea"><img class="mug" src="img/mug.webp" alt="" width="330" height="314"></button><button class="thing pola" data-a="album"><span class="im" data-pic="${al?.id || ''}" style="${al ? '' : 'background:#39483d url(img/hero.webp) 50% 62%/cover'}"></span><span>${al ? esc(al.cap) : 'Photos go here'}</span></button>
+  <button class="thing cbt" data-a="cab" aria-label="Trophies">${
     hon.length
       ? `<div class="cups">${[...new Set(hon.map(h => h.art))]
           .slice(0, 3)
           .map(a => `<img src="img/cup_${a}.webp" alt="">`)
           .join('')}</div>`
       : '<img class="keys" src="img/keys.webp" alt="" width="300" height="296">'
-  }</button><button class="thing lap" data-a="hs" style="padding:10px 12px"><h3>Hindsight</h3><p>${G.hs.n ? `Your calls: ${sgn(G.hs.pts)} points this season` : 'Nish is waiting for you to make a decision'}</p></button></div></section>`),
+  }</button><button class="thing lap hs" data-a="hs"><h3>Hindsight</h3><p>${G.hs.n ? `Your calls: ${sgn(G.hs.pts)} points this season` : 'Nish is waiting for you to make a decision'}</p>${big && lc ? `<p style="margin-top:6px">Last one: ${esc(lc.w)}, ${sgn2(lc.d)}</p>` : ''}</button></div></section>`),
     pics()
   );
 }
@@ -160,7 +165,7 @@ const keyOf = m =>
     m.from
   ] || 'letter';
 const letter = (m, n) =>
-  `<button class="letter paper k-${keyOf(m)}" data-a="mail:${m.id}">${n > 1 ? `<span class="more">${n}</span>` : ''}<span class="from"><b>${esc(G_.who(m.from))}</b><span>${fmt(m.d)}</span></span><h3>${esc(m.t)}</h3><p>${esc(m.b)}</p></button>`;
+  `<button class="letter paper k-${keyOf(m)}" data-a="mail:${m.id}">${n > 1 ? `<span class="more">${n}</span>` : ''}<span class="from"><b>${esc(G_.who(m.from))}</b><span>${fmt(m.d)}</span></span><h3>${esc(m.t)}</h3><p>${esc(m.b)}</p>${m.ch && !m.done && (fit.two || fit.wide) ? '<span class="hand">Wants an answer</span>' : ''}</button>`;
 let kept = null;
 act.mail = id => {
   const m = G_.item(+id);
@@ -179,6 +184,11 @@ act.mail = id => {
       }
     }
   );
+  /* unfolded, you can see the pile it came off, so take it off the pile */
+  if (fit.two && V.tab === 'desk') {
+    desk();
+    nav();
+  }
 };
 act.ans = (id, k, t) => {
   const m = G_.item(+id);
@@ -455,7 +465,7 @@ export function order() {
     G.sq[G.me].filter(i => !G.xi.includes(i) && !G.sub.includes(i)).sort((a, b) => P.ab[b] - P.ab[a])
   ];
 }
-export function team() {
+export function team(keep) {
   const G = S.G;
   if (G.me < 0)
     return paint(
@@ -470,30 +480,40 @@ export function team() {
     ],
     V.team
   )}</div>`;
-  if (V.team === 'board') {
-    paint(top + '<div class="wall" id="chalk"></div>');
-    return chalk($('#chalk'));
+  const names = () => {
+    const [a, b, c] = order();
+    return `<div>${list(a, 'Starting')}</div><div>${list(b, 'Bench')}${list(c, 'Also here')}</div>`;
+  };
+  /* unfolded, the board stays up on the left while you go through the names on the right */
+  if (V.team === 'board' || (V.team === 'list' && fit.two)) {
+    paint(`<div class="duo team">${top}<div class="wall" id="chalk"></div></div>`, keep);
+    return chalk(
+      $('#chalk'),
+      false,
+      V.team === 'list' ? () => `<div class="cbs pane names"><div class="paper">${names()}</div></div>` : null
+    );
   }
   const [a, b, c] = order();
   if (V.team === 'list')
-    return paint(
-      top +
-        `<div class="sheetpage ${wood()}"><div class="paper">${list(a, 'Starting')}${list(b, 'Bench')}${list(c, 'Also here')}</div></div>`
-    );
+    return paint(top + `<div class="sheetpage ${wood()}"><div class="paper names">${names()}</div></div>`, keep);
   const bays = l => {
     const o = [];
-    for (let i = 0; i < l.length; i += 3)
+    for (let i = 0; i < l.length; i += 3) {
+      const q = l.slice(i, i + 3);
       o.push(
-        `<div class="bay">${l
-          .slice(i, i + 3)
-          .map((x, j) => peg(x, j))
+        `<div class="bay">${q.map((x, j) => peg(x, j)).join('')}${[1, 2]
+          .filter(j => j >= q.length)
+          .map(j => `<i class="peg none" style="left:${j * 33.333}%;background-position:${j * 50}% 0"></i>`)
           .join('')}</div>`
       );
-    return o.join('');
+    }
+    if (o.length & 1 && (fit.two || fit.wide)) o.push('<div class="bay mt"></div>');
+    return `<div class="bays">${o.join('')}</div>`;
   };
   paint(
     top +
-      `<div class="room"><h2 class="bench">Starting in a ${SHAPES[G.tac.sh].n}</h2>${bays(a)}<h2 class="bench">Bench</h2>${bays(b)}${c.length ? `<h2 class="bench">Also here</h2>${bays(c)}` : ''}</div>`
+      `<div class="room"><h2 class="bench">Starting in a ${SHAPES[G.tac.sh].n}</h2>${bays(a)}<h2 class="bench">Bench</h2>${bays(b)}${c.length ? `<h2 class="bench">Also here</h2>${bays(c)}` : ''}</div>`,
+    keep
   );
 }
 const peg = (i, j) => {
@@ -521,8 +541,11 @@ export const status = i => {
 };
 const back = d =>
   d < 8 ? `${d} day${d === 1 ? '' : 's'}` : d < 60 ? `${Math.round(d / 7)} weeks` : `${Math.round(d / 30)} months`;
+/* turning to something else puts away whatever was open on the facing page */
+const put_ = () => fit.two && $('.on > .slip') && shut();
 act.tm = k => {
   V.team = k;
+  put_();
   team();
 };
 // ---------- one man
@@ -540,6 +563,7 @@ const MEM = {
 };
 act.man = i => {
   i = +i;
+  at(`man:${i}`);
   const G = S.G,
     P = G.P,
     mine = P.club[i] === G.me,
@@ -760,6 +784,54 @@ const mrow = (i, x = '') => {
     c = P.club[i];
   return `<button class="row pl" style="grid-template-columns:30px 1fr auto" data-a="man:${i}">${c >= 0 ? mini(C(c).kit) : '<span class="pos">Free</span>'}<span><b>${esc(name(i))}</b><small>${posN(i)}, ${Math.floor(age(i))}. ${c < 0 ? 'No club' : esc(C(c).s)}${x ? `<br>${x}` : ''}</small></span><span class="r">${lev(i)}<small>${c < 0 ? 'Free' : money(W.ask(i))}</small></span></button>`;
 };
+const rows = a => (a.length ? `<div class="rows">${a.join('')}</div>` : '');
+const shopping = () => {
+  const l = S.G.short;
+  return l.length ? rows(l.map(i => mrow(i))) : '<p class="empty">Your list is empty. Add players from their page.</p>';
+};
+/* what's on the go, and what's done */
+const dealing = () => {
+  const G = S.G,
+    o = G.offers,
+    bd = G.bids.filter(b => b.st === 0),
+    dn = G.deals
+      .filter(d => isMe(d[2]) || isMe(d[3]))
+      .slice(-12)
+      .reverse();
+  return `${o.length ? `<h3 class="sub" style="margin-top:0">You want</h3>${rows(o.map(x => mrow(x.i, `<b class="${x.st === 2 ? 'good' : x.st === 8 ? 'bad' : ''}">${['Waiting to hear', `They want ${money(x.ask)}`, 'Accepted. Talk to him', '', '', '', '', '', 'Turned down'][x.st] || ''}</b>`)))}` : ''}${bd.length ? `<h3 class="sub">They want</h3>${rows(bd.map(x => `<button class="row pl" style="grid-template-columns:30px 1fr auto" data-a="bidm:${x.id}">${mini(C(x.c).kit)}<span><b>${esc(name(x.i))}</b><small>${esc(C(x.c).s)}</small></span><b>${money(x.fee)}</b></button>`))}` : ''}${dn.length ? `<h3 class="sub">Done</h3>${rows(dn.map(d => `<div class="row" style="grid-template-columns:1fr auto"><span><b>${esc(name(d[1]))}</b><small>${isMe(d[3]) ? `from ${d[2] < 0 ? 'nowhere' : esc(C(d[2]).s)}` : `to ${d[3] < 0 ? 'nowhere' : esc(C(d[3]).s)}`}, ${fmt(d[0])}</small></span><b>${d[4] ? money(d[4]) : 'Free'}</b></div>`))}` : ''}${!o.length && !bd.length && !dn.length ? '<p class="empty">No deals on the go.</p>' : ''}<div class="btns"><button class="btn alt sm" data-a="contracts">Contracts running out</button></div>`;
+};
+/* what everybody else has been buying: biggest clubs and biggest money first, but recent */
+const elsewhere = () => {
+  const G = S.G,
+    my = C(G.me).lg,
+    l = G.deals
+      .filter(([d, i, a, b]) => !isMe(a) && !isMe(b) && b >= 0 && G.day - d < 45)
+      .map(d => [d, (C(d[3]).lg === my ? 2 : 0) + (d[4] || 0) / 2e7 + C(d[3]).rep / 40 - (G.day - d[0]) / 12])
+      .sort((x, y) => y[1] - x[1])
+      .slice(0, 9)
+      .map(x => x[0])
+      .sort((x, y) => y[0] - x[0]);
+  return `<h2 class="sub" style="margin-top:0">Done elsewhere</h2>${l.length ? l.map(([d, i, a, b, f]) => `<button class="row pl" style="grid-template-columns:30px 1fr auto" data-a="man:${i}">${mini(C(b).kit)}<span><b>${esc(name(i))}</b><small>${a < 0 ? 'No club' : esc(C(a).s)} to ${esc(C(b).s)}, ${fmt(d).slice(4)}</small></span><b>${f ? money(f) : 'Free'}</b></button>`).join('') : '<p class="empty">Nobody has bought anybody. Everybody is pretending to be asleep.</p>'}`;
+};
+/* before you buy a left-back, look at your left-backs */
+const depth = () => {
+  const G = S.G,
+    P = G.P,
+    sq = G.sq[G.me],
+    of = j =>
+      sq
+        .map(i => [i, (P.ab[i] / 10) * suits(i, j)])
+        .filter(([i, v]) => suits(i, j) > 0.93)
+        .sort((x, y) => y[1] - x[1])
+        .slice(0, 3);
+  return `<h2 class="sub" style="margin-top:0">What you've got</h2>${POS.map((p, j) => {
+    const l = of(j),
+      old = l.length && age(l[0][0]) > 31,
+      thin = l.length < 2 || l[1][1] < l[0][1] - 6,
+      note = !l.length ? '' : l.length < 2 ? 'Nobody behind him' : old ? `He's ${Math.floor(age(l[0][0]))}` : thin ? 'Then it drops off' : '';
+    return `<div class="row dep"><span class="pos">${p}</span><span>${l.slice(0, note ? 2 : 3).map(([i, v], k) => `<button data-a="man:${i}" class="${k ? 'soft' : ''}">${k ? '' : '<b>'}${esc(last(i))}${k ? '' : '</b>'} <span class="num">${Math.round(v)}</span></button>`).join('') || '<span class="bad">Nobody at all</span>'}</span><small>${note}</small></div>`;
+  }).join('')}`;
+};
 export function market(keep) {
   const G = S.G,
     k = G.me < 0 ? null : C(G.me);
@@ -768,35 +840,24 @@ export function market(keep) {
       `<div class="sheetpage ${wood()}"><div class="paper"><p class="empty">Nobody lets you buy footballers without a club.</p></div></div>`
     );
   const open = W.windowOpen(),
-    dl = W.daysLeft();
-  const s = V.mkt;
+    dl = W.daysLeft(),
+    s = V.mkt;
   if (s === 'frank' && !G.finds) G_.find();
   let b = '';
   if (s === 'frank')
     b = `<p style="margin-bottom:6px">Frank reckons these would help. He writes them on beer mats and he likes them tall.</p>${
-      (G.finds || [])
-        .filter(i => G.P.club[i] !== G.me)
-        .map(i => mrow(i))
-        .join('') || '<p class="empty">Frank hasn\'t found anybody you can afford. He\'s found a lovely café.</p>'
+      rows((G.finds || []).filter(i => G.P.club[i] !== G.me).map(i => mrow(i))) ||
+      '<p class="empty">Frank hasn\'t found anybody you can afford. He\'s found a lovely café.</p>'
     }<h3 class="sub">Send him after somebody in particular</h3><div class="chips">${POS.map((p, j) => `<button class="chip" data-a="want:${j}">${PNAME[p]}</button>`).join('')}</div>`;
-  else if (s === 'list')
-    b = G.short.length
-      ? G.short.map(i => mrow(i)).join('')
-      : '<p class="empty">Your list is empty. Add players from their page.</p>';
-  else if (s === 'deals') {
-    const o = G.offers,
-      bd = G.bids.filter(b => b.st === 0),
-      dn = G.deals
-        .filter(d => isMe(d[2]) || isMe(d[3]))
-        .slice(-12)
-        .reverse();
-    b = `${o.length ? `<h3 class="sub" style="margin-top:0">You want</h3>${o.map(x => mrow(x.i, `<b class="${x.st === 2 ? 'good' : x.st === 8 ? 'bad' : ''}">${['Waiting to hear', `They want ${money(x.ask)}`, 'Accepted. Talk to him', '', '', '', '', '', 'Turned down'][x.st] || ''}</b>`)).join('')}` : ''}${bd.length ? `<h3 class="sub">They want</h3>${bd.map(x => `<button class="row pl" style="grid-template-columns:30px 1fr auto" data-a="bidm:${x.id}">${mini(C(x.c).kit)}<span><b>${esc(name(x.i))}</b><small>${esc(C(x.c).s)}</small></span><b>${money(x.fee)}</b></button>`).join('')}` : ''}${dn.length ? `<h3 class="sub">Done</h3>${dn.map(d => `<div class="row" style="grid-template-columns:1fr auto"><span><b>${esc(name(d[1]))}</b><small>${isMe(d[3]) ? `from ${d[2] < 0 ? 'nowhere' : esc(C(d[2]).s)}` : `to ${d[3] < 0 ? 'nowhere' : esc(C(d[3]).s)}`}, ${fmt(d[0])}</small></span><b>${d[4] ? money(d[4]) : 'Free'}</b></div>`).join('')}` : ''}${!o.length && !bd.length && !dn.length ? '<p class="empty">No deals on the go.</p>' : ''}<div class="btns"><button class="btn alt sm" data-a="contracts">Contracts running out</button></div>`;
-  } else {
+  else if (s === 'list') b = shopping();
+  else if (s === 'deals') b = dealing();
+  else {
     const f = V.f;
     b = `<input class="inp" id="q" placeholder="Search by name" value="${esc(f.q)}" autocomplete="off" aria-label="Search by name"><div class="chips run" style="margin-top:9px"><button class="chip" data-a="fp:" aria-pressed="${f.pos == null}">Anybody</button>${POS.map((p, j) => `<button class="chip" data-a="fp:${j}" aria-pressed="${f.pos === j}">${PNAME[p]}</button>`).join('')}</div><div class="chips" style="margin-top:8px"><button class="chip" data-a="ft:can" aria-pressed="${f.can}">Would come</button><button class="chip" data-a="ft:max" aria-pressed="${!!f.max}">Under 23</button><button class="chip" data-a="ft:free" aria-pressed="${f.free}">No club</button><button class="chip" data-a="ft:end" aria-pressed="${f.end}">Contract nearly up</button></div><div id="res" style="margin-top:8px">${results()}</div>`;
   }
+  const busy = G.offers.length || G.bids.some(b => b.st === 0);
   paint(
-    `<div class="sheetpage ${wood()}"><div class="paper"><div class="head"><h1>Transfers</h1><p>${money(k.bud)} to spend<br>${G_.deadlineDay() ? `<b class="bad">Shuts at 11 tonight</b>` : open ? `Shuts ${dl < 1 ? 'today' : `in ${plural(dl, 'day')}`}` : `Shut until ${month(G.day) < 7 ? '1 July' : '1 January'}`}</p></div>${seg(
+    `<div class="sheetpage duo ${wood()}"><div class="paper pane"><div class="head"><h1>Transfers</h1><p>${money(k.bud)} to spend<br>${G_.deadlineDay() ? `<b class="bad">Shuts at 11 tonight</b>` : open ? `Shuts ${dl < 1 ? 'today' : `in ${plural(dl, 'day')}`}` : `Shut until ${month(G.day) < 7 ? '1 July' : '1 January'}`}</p></div>${seg(
       'mk',
       [
         ['frank', 'Frank'],
@@ -805,7 +866,7 @@ export function market(keep) {
         ['deals', 'Deals']
       ],
       s
-    )}${b}</div></div>`,
+    )}${b}</div>${fit.two ? `<div class="paper pane">${s === 'deals' ? elsewhere() : (busy ? dealing() + '<br>' : '') + depth()}</div>` : ''}</div>`,
     keep
   );
   const q = $('#q');
@@ -818,10 +879,11 @@ export function market(keep) {
 function results() {
   const f = V.f,
     r = G_.search({ pos: f.pos, max: f.max, can: f.can && !f.q, free: f.free, end: f.end, q: f.q.trim().toLowerCase(), n: 40 });
-  return r.length ? r.map(i => mrow(i)).join('') : '<p class="empty">Nobody fits that.</p>';
+  return rows(r.map(i => mrow(i))) || '<p class="empty">Nobody fits that.</p>';
 }
 act.mk = k => {
   V.mkt = k;
+  put_();
   market();
 };
 act.fp = p => {
@@ -844,86 +906,124 @@ act.bidm = id => {
   if (m) act.mail(m.id);
 };
 // ---------- the league, and everybody else's
+/* a wide page has room for the rest of the columns, and the last five */
+const standings = id => {
+  const t = Z.tab(id),
+    X = Z.LGX[id] || {},
+    n = t.length,
+    big = fit.wide,
+    mid = big || fit.two,
+    cut = new Set(
+      [
+        X.ucl,
+        (X.ucl || 0) + (X.uel || 0),
+        (X.ucl || 0) + (X.uel || 0) + (X.uecl || 0),
+        X.u,
+        X.po?.[1],
+        X.d ? n - X.d : 0
+      ].filter(Boolean)
+    );
+  return `<table class="${big ? 'big' : mid ? 'mid' : ''}"><thead><tr><th></th><th></th><th>P</th>${mid ? '<th>W</th><th>D</th><th>L</th>' : ''}${big ? '<th>F</th><th>A</th>' : ''}<th>GD</th><th>Pts</th>${big ? '<th>Last five</th>' : ''}</tr></thead><tbody>${t.map((x, k) => `<tr class="${isMe(x.c) ? 'me' : ''} ${cut.has(k) ? 'cut' : ''}"><td>${k + 1}</td><td><button data-a="cl:${x.c}">${club(x.c)}</button></td><td>${x.p}</td>${mid ? `<td>${x.w}</td><td>${x.d}</td><td>${x.l}</td>` : ''}${big ? `<td>${x.f}</td><td>${x.a}</td>` : ''}<td>${gd(x.f - x.a)}</td><td><b>${x.pts}</b></td>${big ? `<td>${x.p ? five(x.c, id) : ''}</td>` : ''}</tr>`).join('')}</tbody></table><p class="soft" style="margin-top:10px;font-size:13.5px">${legend(X, n)}</p>`;
+};
+const five = (c, id) =>
+  `<span class="fmd sm">${Z.runOf(c, 5, id)
+    .reverse()
+    .map(([m]) => {
+      const x = Z.resOf(m, c);
+      return `<i class="${x}">${x}</i>`;
+    })
+    .join('')}</span>`;
+const diary = () => {
+  const G = S.G;
+  if (G.me < 0) return '<p class="empty">No club, no fixtures.</p>';
+  const all = [];
+  for (const id in G.cp) for (const m of G.cp[id].m) if (isMe(m[1]) || isMe(m[2])) all.push([m, id]);
+  all.sort((a, b) => a[0][0] - b[0][0]);
+  const done = all.filter(x => x[0][3] >= 0).slice(fit.wide ? -12 : -6),
+    nx = all.filter(x => x[0][3] < 0).slice(0, 16),
+    rw = ([m, id]) => {
+      const o = opp(m),
+        h = isMe(m[1]),
+        r = m[3] >= 0 ? Z.resOf(m, G.me) : '';
+      return `<button class="row" style="grid-template-columns:62px 1fr${r ? ' auto auto' : ''}" data-a="cl:${o}"><span class="soft num" style="font-size:13.5px">${fmt(m[0]).slice(4)}</span><span>${club(o)}<small>${esc(compName(id, m))}, ${m[6] === 'n' ? 'neutral ground' : h ? 'home' : 'away'}</small></span>${r ? `<span class="fmd"><i class="${r}">${r}</i></span><b class="num">${m[3]}–${m[4]}</b>` : ''}</button>`;
+    };
+  return `<div class="cols">${done.length ? `<div><h3 class="sub gone">Played</h3>${done.map(rw).join('')}</div>` : ''}<div><h3 class="sub">Coming up</h3>${nx.map(rw).join('') || '<p class="empty">Nothing left to play.</p>'}</div></div>`;
+};
+const cupIds = () =>
+  Object.keys(S.G.cp)
+    .filter(x => S.G.cp[x].t !== 'L' && S.G.cp[x].rd !== undefined)
+    .sort((a, b) => mineIn(b) - mineIn(a));
+const bookies = id =>
+  `<p style="margin-bottom:6px">The bookmakers' view of who goes next in ${esc(G_.art(L(id).name))}.</p>${rows(
+    W.race(id).map(
+      x =>
+        `<button class="row ${isMe(x.c) ? 'mine' : ''}" style="grid-template-columns:1fr auto" data-a="cl:${x.c}"><span><b>${esc(isMe(x.c) ? 'You' : x.n || '')}</b><small>${club(x.c)}</small></span><b class="num ${x.sec < 18 ? 'bad' : ''}" style="font-size:19px">${W.odds(x.sec)}</b></button>`
+    )
+  )}`;
+const leaders = id => {
+  const G = S.G,
+    P = G.P,
+    l = L(id).teams.flatMap(c => G.sq[c]),
+    top = f =>
+      l
+        .filter(i => f(i) > 0)
+        .sort((a, b) => f(b) - f(a) || P.mins[a] - P.mins[b])
+        .slice(0, 12);
+  return [
+    ['Goals', i => P.gls[i]],
+    ['Assists', i => P.ast[i]],
+    ['Average rating', i => (P.apps[i] > 7 ? avgRat(i) : 0), i => avgRat(i).toFixed(2)]
+  ].map(
+    ([t, f, v = f]) =>
+      `<div><h3 class="sub">${t}</h3>${
+        top(f)
+          .map(
+            (i, k) =>
+              `<button class="row" style="grid-template-columns:24px 1fr auto;min-height:44px" data-a="man:${i}"><span class="soft">${k + 1}</span><span><b>${esc(name(i))}</b><small>${club(P.club[i])}</small></span><b class="num">${v(i)}</b></button>`
+          )
+          .join('') || '<p class="soft" style="font-size:14.5px">Nobody yet.</p>'
+      }</div>`
+  );
+};
 export function world(keep) {
   const G = S.G,
     my = G.me >= 0 ? C(G.me).lg : 'ENG1';
   V.lg ||= my;
   const s = V.wld,
-    id = V.lg;
-  let b = '';
-  const q = G.cp[id];
-  if (s === 'table') {
-    const t = Z.tab(id),
-      X = Z.LGX[id] || {},
-      n = t.length,
-      cut = new Set(
-        [
-          X.ucl,
-          (X.ucl || 0) + (X.uel || 0),
-          (X.ucl || 0) + (X.uel || 0) + (X.uecl || 0),
-          X.u,
-          X.po?.[1],
-          X.d ? n - X.d : 0
-        ].filter(Boolean)
-      );
-    b = `<table><thead><tr><th></th><th></th><th>P</th><th>GD</th><th>Pts</th></tr></thead><tbody>${t.map((x, k) => `<tr class="${isMe(x.c) ? 'me' : ''} ${cut.has(k) ? 'cut' : ''}"><td>${k + 1}</td><td><button data-a="cl:${x.c}">${club(x.c)}</button></td><td>${x.p}</td><td>${gd(x.f - x.a)}</td><td><b>${x.pts}</b></td></tr>`).join('')}</tbody></table><p class="soft" style="margin-top:10px;font-size:13.5px">${legend(X, n)}</p>`;
-  } else if (s === 'fix') {
-    if (G.me < 0) b = '<p class="empty">No club, no fixtures.</p>';
-    else {
-      const all = [];
-      for (const id in G.cp) for (const m of G.cp[id].m) if (isMe(m[1]) || isMe(m[2])) all.push([m, id]);
-      all.sort((a, b) => a[0][0] - b[0][0]);
-      const done = all.filter(x => x[0][3] >= 0).slice(-6),
-        nx = all.filter(x => x[0][3] < 0).slice(0, 16);
-      const rw = ([m, id]) => {
-        const o = opp(m),
-          h = isMe(m[1]),
-          r = m[3] >= 0 ? Z.resOf(m, G.me) : '';
-        return `<button class="row" style="grid-template-columns:62px 1fr auto" data-a="cl:${o}"><span class="soft num" style="font-size:13.5px">${fmt(m[0]).slice(4)}</span><span>${club(o)}<small>${esc(compName(id, m))}, ${m[6] === 'n' ? 'neutral ground' : h ? 'home' : 'away'}</small></span>${r ? `<span class="fmd"><i class="${r}">${r}</i></span><span hidden></span>`.replace('<span hidden></span>', '') + '' : ''}<b class="num" ${r ? '' : 'hidden'}>${m[3]}–${m[4]}</b></button>`.replace(
-          'grid-template-columns:62px 1fr auto',
-          r ? 'grid-template-columns:62px 1fr auto auto' : 'grid-template-columns:62px 1fr'
-        );
-      };
-      b = `${done.map(rw).join('')}<h3 class="sub">Coming up</h3>${nx.map(rw).join('')}`;
-    }
-  } else if (s === 'cups') {
-    const ids = Object.keys(G.cp)
-      .filter(x => G.cp[x].t !== 'L' && G.cp[x].rd !== undefined)
-      .sort((a, b) => mineIn(b) - mineIn(a));
-    b = ids
+    id = V.lg,
+    sub = t => `<h2 class="sub" style="margin-top:0">${esc(t)}</h2>`;
+  let b = '',
+    r = '';
+  if (s === 'table') b = standings(id);
+  else if (s === 'fix') b = diary();
+  else if (s === 'cups')
+    b = cupIds()
       .map(x => {
         const c = G.cp[x];
         const st = c.win != null ? `Won by ${esc(C(c.win).s)}` : c.rd.length ? c.rd.at(-1).n : 'League phase';
         return `<button class="row" style="grid-template-columns:1fr auto" data-a="cup:${x}"><b>${esc(c.name)}</b><span class="${mineIn(x) ? 'good' : 'soft'}">${mineIn(x) ? "You're in it" : st}</span></button>`;
       })
       .join('');
-  } else if (s === 'sack') {
-    const r = W.race(id);
-    b = `<p style="margin-bottom:6px">The bookmakers' view of who goes next in ${esc(G_.art(L(id).name))}.</p>${r.map(x => `<button class="row" style="grid-template-columns:1fr auto;${isMe(x.c) ? 'background:color-mix(in srgb,var(--club) 11%,transparent)' : ''}" data-a="cl:${x.c}"><span><b>${esc(isMe(x.c) ? 'You' : x.n || '')}</b><small>${club(x.c)}</small></span><b class="num ${x.sec < 18 ? 'bad' : ''}" style="font-size:19px">${W.odds(x.sec)}</b></button>`).join('')}`;
-  } else {
-    const P = G.P,
-      l = L(id).teams.flatMap(c => G.sq[c]),
-      top = f =>
-        l
-          .filter(i => f(i) > 0)
-          .sort((a, b) => f(b) - f(a) || P.mins[a] - P.mins[b])
-          .slice(0, 12),
-      sec = (t, f, v = f) =>
-        `<h3 class="sub">${t}</h3>${top(f).length ? '' : '<p class="soft" style="font-size:14.5px">Nobody yet.</p>'}${top(f)
-          .map(
-            (i, k) =>
-              `<button class="row" style="grid-template-columns:24px 1fr auto;min-height:44px" data-a="man:${i}"><span class="soft">${k + 1}</span><span><b>${esc(name(i))}</b><small>${club(P.club[i])}</small></span><b class="num">${v(i)}</b></button>`
-          )
-          .join('')}`;
-    b =
-      sec('Goals', i => P.gls[i]) +
-      sec('Assists', i => P.ast[i]) +
-      sec(
-        'Average rating',
-        i => (P.apps[i] > 7 ? avgRat(i) : 0),
-        i => avgRat(i).toFixed(2)
-      );
+  else if (s === 'sack') b = bookies(id);
+  else {
+    const l = leaders(id);
+    if (fit.two) {
+      b = l[0];
+      r = l[1] + l[2];
+    } else b = `<div class="cols three3">${l.join('')}</div>`;
   }
+  /* unfolded, the facing page has whatever goes with it */
+  if (fit.two && !r)
+    r =
+      s === 'table'
+        ? G.me >= 0
+          ? sub(C(G.me).s) + diary()
+          : leaders(id)[0]
+        : s === 'cups'
+          ? cupIds().length
+            ? cupPage(cupIds()[0])
+            : sub(L(my).name) + standings(my)
+          : sub(L(s === 'sack' ? id : my).name) + standings(s === 'sack' ? id : my);
   const pickL =
     s === 'table' || s === 'sack' || s === 'stats'
       ? `<select class="inp" id="lg" aria-label="League" style="margin-bottom:10px">${Object.values(G.lg)
@@ -935,7 +1035,7 @@ export function world(keep) {
           .join('')}</select>`
       : '';
   paint(
-    `<div class="sheetpage ${wood()}"><div class="paper">${seg(
+    `<div class="sheetpage duo ${wood()}"><div class="paper pane">${seg(
       'wl',
       [
         ['table', 'Table'],
@@ -945,7 +1045,7 @@ export function world(keep) {
         ['stats', 'Players']
       ],
       s
-    )}${pickL}${b}</div></div>`,
+    )}${pickL}${b}</div>${fit.two ? `<div class="paper pane">${r}</div>` : ''}</div>`,
     keep
   );
   const e = $('#lg');
@@ -981,9 +1081,14 @@ const legend = (X, n) => {
 };
 act.wl = k => {
   V.wld = k;
+  put_();
   world();
 };
 act.cup = id => {
+  at(`cup:${id}`);
+  slip(cupPage(id));
+};
+const cupPage = id => {
   const q = S.G.cp[id];
   let b = '';
   if (q.t === 'E') {
@@ -1013,12 +1118,11 @@ act.cup = id => {
           .join('')}`
     )
     .join('');
-  slip(
-    `<h2>${esc(q.name)}</h2>${q.win != null ? `<p class="body">Won by ${esc(C(q.win).n)}.</p>` : ''}${q.late ? `<p class="body">${q.late.includes(S.G.me) ? 'You come in at' : 'The big clubs come in at'} the third round, when it gets cold.</p>` : ''}${rd}${b}`
-  );
+  return `<h2>${esc(q.name)}</h2>${q.win != null ? `<p class="body">Won by ${esc(C(q.win).n)}.</p>` : ''}${q.late ? `<p class="body">${q.late.includes(S.G.me) ? 'You come in at' : 'The big clubs come in at'} the third round, when it gets cold.</p>` : ''}${rd}${b}`;
 };
 act.cl = c => {
   c = +c;
+  at(`cl:${c}`);
   const G = S.G,
     k = C(c),
     P = G.P,

@@ -6,6 +6,8 @@ A football manager game. Everyone's a great manager afterwards.
 
 You take over a club on the first day of the 2026/27 season, or halfway through it. You pick the side on a chalkboard, buy and sell, answer the letters on your desk and watch the big moments in 3D from the touchline. Before a match, your analyst plays it 260 times. Afterwards he plays it again without your decisions, so you find out which ones helped.
 
+It fits itself to the screen: one page on a phone, two facing pages on a wide one. On an iPhone Duo the menu sits under the clock, and you can fold the phone or turn it round in the middle of a match.
+
 ## It's private
 
 The clubs, players and fixtures are for personal use only, so they're locked in `data/locked.bin` and the game asks for a password once. Without it, the front page is as far as you'll get.
@@ -35,6 +37,7 @@ It's plain JavaScript modules with nothing to install or bundle. Serve the folde
 | `js/hind.js`, `js/sim.worker.js` | The dress rehearsal and the replays with and without your decisions |
 | `js/game.js`, `js/stories.js` | Your job: the board, the letters, scouting and contracts |
 | `js/view.js`, `js/ground.js`, `js/gl.js`, `js/flat.js` | The 3D match, and the flat one for devices that can't do 3D |
+| `js/fit.js` | Works out the shape of the screen, folded or not |
 | `js/main.js`, `js/screens.js`, `js/matchday.js`, `js/chalk.js`, `js/shirt.js`, `js/ui.js` | The screens |
 | `js/save.js`, `js/home.js`, `sw.js` | Saving, the gate, and the copy kept on the device |
 | `tools/lock.mjs` | Locks a new set of clubs and players |

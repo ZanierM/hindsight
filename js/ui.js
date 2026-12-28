@@ -4,6 +4,7 @@ import { shirt, load, kitOf, hex, lum, contrast, numberInk, rgb } from './shirt.
 import { guess, pots, know } from './game.js';
 import { suits } from './core.js';
 import * as Z from './season.js';
+import { fit } from './fit.js';
 export const $ = (q, e = document) => e.querySelector(q),
   $$ = (q, e = document) => [...e.querySelectorAll(q)];
 export const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
@@ -17,13 +18,18 @@ document.addEventListener('click', e => {
   act[k]?.(...a, t, e);
 });
 export const page = () => $('#page');
+/* side by side, each page scrolls by itself */
+const panes = () => [page(), ...$$('.pane', page())];
 export function paint(html, keep) {
   const p = page(),
-    y = p.scrollTop;
+    y = panes().map(e => e.scrollTop);
   p.innerHTML = html;
-  p.scrollTop = keep ? y : 0;
+  panes().forEach((e, k) => {
+    e.scrollTop = keep ? y[k] || 0 : 0;
+  });
   dress(p);
 }
+export const toTop = () => panes().forEach(e => (e.scrollTop = 0));
 /* ---- shirts are drawn when they come into view */
 let io = null;
 export function dress(root) {
@@ -104,7 +110,9 @@ export function colours(c) {
   r.setProperty('--club', mh);
   r.setProperty('--on', contrast(m, '#ffffff') > 3.2 ? '#fff' : '#16181a');
   r.setProperty('--club-lit', lum(m) < 0.11 ? (lum(k.b) > 0.2 ? hex(k.b) : '#fff') : mh);
-  r.setProperty('--scarf', `url(${scarf(k)})`);
+  const [flat, hung] = scarf(k);
+  r.setProperty('--scarf', `url(${flat})`);
+  r.setProperty('--scarfv', `url(${hung})`);
 }
 const sc = {};
 function scarf(k) {
@@ -149,7 +157,14 @@ function scarf(k) {
   g.addColorStop(1, 'rgba(0,0,0,.42)');
   x.fillStyle = g;
   x.fillRect(0, 0, W, H);
-  return (sc[id] = c.toDataURL());
+  const v = document.createElement('canvas'),
+    y = v.getContext('2d');
+  v.width = c.height;
+  v.height = c.width;
+  y.translate(c.height, 0);
+  y.rotate(Math.PI / 2);
+  y.drawImage(c, 0, 0);
+  return (sc[id] = [c.toDataURL(), v.toDataURL()]);
 }
 export function grain() {
   const c = document.createElement('canvas');
@@ -172,9 +187,10 @@ export function slip(html, o = {}) {
   const y = o.keep ? $('.slip .in')?.scrollTop : 0;
   v.innerHTML = `<div class="veil" data-a="shut"></div><div class="slip ${o.cls || ''}" role="dialog" aria-modal="true" tabindex="-1"><button class="x" data-a="shut" aria-label="Close">×</button><div class="in">${html}</div></div>`;
   dress(v);
-  if (o.keep) {
+  /* unfolded, it's a second page: one thing after another turns up there without sliding in each time */
+  if (o.keep || (fit.two && v.classList.contains('on'))) {
     v.classList.add('on');
-    $('.slip .in').scrollTop = y;
+    $('.slip .in').scrollTop = o.keep ? y : 0;
   } else {
     v.classList.remove('on');
     void v.offsetWidth;
@@ -189,6 +205,7 @@ export function shut() {
     f = slip.done;
   slip.done = null;
   v.classList.remove('on');
+  at();
   setTimeout(
     () => {
       if (!v.classList.contains('on')) v.innerHTML = '';
@@ -199,6 +216,11 @@ export function shut() {
   f?.();
 }
 act.shut = () => shut();
+/* which row on the left is the page on the right about? */
+export function at(a) {
+  for (const e of $$('#page .at')) e.classList.remove('at');
+  if (a && fit.two) for (const e of $$(`#page [data-a="${a}"]`)) e.classList.add('at');
+}
 document.addEventListener('keydown', e => {
   if (e.key === 'Escape' && open_()) shut();
 });

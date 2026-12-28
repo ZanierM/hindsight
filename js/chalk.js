@@ -5,6 +5,7 @@ import * as G_ from './game.js';
 import { $, $$, esc, act, slip, shut, toast, cloth, dress, bar, posS, posN } from './ui.js';
 import { shapeOf } from './live.js';
 import * as Save from './save.js';
+import { fit } from './fit.js';
 export const DIALS = [
   ['ment', 'Attack', ['Shut the door and lock it', 'Careful', 'Balanced', 'On the front foot', 'Everybody forward, even Sheila']],
   [
@@ -44,20 +45,31 @@ const at = k => {
     m = G.tac.move?.[k];
   return m || [s.x, s.y];
 };
-export function chalk(e, keep) {
+/* on a big screen the board stays put on the left and the other half of the page can be something else */
+let beside = null;
+export function chalk(e, keep, o = beside) {
   el = e;
+  beside = o;
   const G = S.G,
-    sl = SHAPES[G.tac.sh].s;
-  const y = keep ? $('#page').scrollTop : 0;
-  e.innerHTML = `<div class="cb" id="cb"><canvas id="ck" width="780" height="1075"></canvas>${G.xi.map((i, k) => man(i, k, sl)).join('')}</div>
-  <div class="mode"><button data-a="cmode:move" aria-pressed="${mode === 'move'}">Move the men</button><button data-a="cmode:run" aria-pressed="${mode === 'run'}">Draw their runs</button><button data-a="wipe">Wipe it</button></div>
-  <div style="padding:10px 14px 0"><div class="chips run">${SHAPES.map((s, k) => `<button class="chip" data-a="shape:${k}" aria-pressed="${k === G.tac.sh}">${s.n}</button>`).join('')}</div><p style="margin:9px 0 10px;font-size:15px">${esc(SHAPES[G.tac.sh].d)} <span class="soft">${G_.coh() > 85 ? 'They could do it asleep.' : G_.coh() > 60 ? 'They know it well.' : G_.coh() > 35 ? "They're still learning it." : "They've never done it before."}</span></p>
-  <div class="paper" style="padding:6px 14px 8px">${dials(G.tac)}</div>${G.pat ? '<p style="margin-top:14px;font-size:15px">Pat picks the side and rests tired legs. Move or swap anybody and it\'s yours until you hand it back.</p>' : '<div class="btns"><button class="btn dark" data-a="patpick">Let Pat pick the side again</button></div>'}</div>`;
+    sl = SHAPES[G.tac.sh].s,
+    all = () => [$('#page'), ...$$('.pane', e)],
+    y = keep ? all().map(x => x.scrollTop) : [];
+  e.innerHTML = `<div class="cbw"><div class="cb" id="cb"><canvas id="ck" width="780" height="1075"></canvas>${G.xi.map((i, k) => man(i, k, sl)).join('')}</div>${modes()}</div>${o && fit.two ? o() : plan()}`;
   dress(e);
   draw();
   hands();
-  if (keep) $('#page').scrollTop = y;
+  if (keep)
+    all().forEach((x, k) => {
+      x.scrollTop = y[k] || 0;
+    });
 }
+const modes = () =>
+  `<div class="mode"><button data-a="cmode:move" aria-pressed="${mode === 'move'}">Move the men</button><button data-a="cmode:run" aria-pressed="${mode === 'run'}">Draw their runs</button><button data-a="wipe">Wipe it</button></div>`;
+const plan = () => {
+  const G = S.G;
+  return `<div class="cbs pane"><div class="chips run">${SHAPES.map((s, k) => `<button class="chip" data-a="shape:${k}" aria-pressed="${k === G.tac.sh}">${s.n}</button>`).join('')}</div><p style="margin:9px 0 10px;font-size:15px">${esc(SHAPES[G.tac.sh].d)} <span class="soft">${G_.coh() > 85 ? 'They could do it asleep.' : G_.coh() > 60 ? 'They know it well.' : G_.coh() > 35 ? "They're still learning it." : "They've never done it before."}</span></p>
+  <div class="paper" style="padding:6px 14px 8px">${dials(G.tac)}</div>${G.pat ? '<p style="margin-top:14px;font-size:15px">Pat picks the side and rests tired legs. Move or swap anybody and it\'s yours until you hand it back.</p>' : '<div class="btns"><button class="btn dark" data-a="patpick">Let Pat pick the side again</button></div>'}</div>`;
+};
 const man = (i, k, sl) => {
   const [x, y] = at(k);
   return `<div class="man ${i >= 0 && suits(i, sl[k].p) < 0.93 ? 'off' : ''}" data-k="${k}" style="left:${X(y)}%;top:${Y(x, k)}%" role="button" tabindex="0" aria-label="${i >= 0 ? esc(name(i)) + ', ' + PNAME[POS[sl[k].p]] : 'Empty'}">${i >= 0 ? cloth(i, 132, k % 3) : ''}<span>${i >= 0 ? esc(last(i)) : 'Nobody'}</span></div>`;
