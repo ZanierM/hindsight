@@ -337,6 +337,9 @@ export const TEMPO = {
   USA1: 1.0
 };
 export const tempo = (id, a) => TEMPO[id] ?? (/^(UCL|UEL|UECL)$/.test(id) ? 1.03 : (TEMPO[C(a).lg] ?? 0.94));
+/* the matches you're at go by a slower clock than the ones you aren't, and not by the same amount everywhere. Measured, league by league */
+const HERE = { ENG1: 1.2, ESP1: 1.14, ENG4: 1.06, ENG3: 1.06, ENG5: 1.04, FRA1: 1.05, GER1: 0.96, UCL: 1.05 };
+export const pace = (id, a) => tempo(id, a) * (HERE[id] ?? HERE[C(a).lg] ?? 1.04);
 export const goalsFor = (A, B, home) => MU * Math.exp(KA * gap(A.o - B.d) + (home > 0 ? HA : home < 0 ? -HA * 0.75 : 0));
 export function pois(l) {
   const L = Math.exp(-l);

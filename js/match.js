@@ -135,7 +135,7 @@ export const K = {
   br: 0.012,
   pf: 0.8,
   xg: 0.34,
-  lb: 0.02,
+  lb: 0.07,
   sn: -0.026,
   one: 0.17,
   li: 0,
@@ -187,16 +187,23 @@ export const K = {
   ca: 1.2,
   hz: 0.4,
   hx: 1.25,
-  fo: -0.003,
+  fo: 0,
   a2: 0.3,
   /* how far a number ten and a winger come back without the ball */
   ta: 0.3,
   tw: 0.22,
   /* how much worse tired men defend a chance, how careful everybody is in the box, how often a ball over the top is offside */
   lt: 0.7,
-  wv: 0.24,
+  /* the least added time in seconds, how much a tight match opens up at the end, and how much longer the ball stays dead */
+  ad: 270,
+  sr: 0.6,
+  dd: 1.38,
+  wv: 0.27,
   of: 0.9,
-  bk: 0.25,
+  og: 0.1,
+  fl: 0.115,
+  xs: 1.09,
+  bk: 0.31,
   /* corners off a block, and off a deflection */
   cb: 0.62,
   cw: 0.15,
@@ -358,7 +365,7 @@ export function newMatch(home, away, seed, o = {}) {
   tire(M);
   M.first = rnd(M) < 0.5 ? 0 : 1;
   kickoff(M, M.first);
-  M.add = [60 + rnd(M) * 170, 200 + rnd(M) * 280];
+  M.add = [60 + rnd(M) * 170, K.ad + rnd(M) * 280];
   return M;
 }
 /* where everybody ends up when we've got it, habits included: fe how far on, we how wide. A winger who comes inside is a striker, and
@@ -760,8 +767,11 @@ function move(M, dt) {
     }
   }
 }
+/* nobody's marking anybody by the end of a close one: nothing before the eightieth minute, all of it from the eighty-eighth */
+const stretch = M =>
+  (M.half === 2 || M.half === 4) && Math.abs(M.g[0] - M.g[1]) < 2 ? clamp((M.t - (M.half === 2 ? 4800 : 6900)) / 480, 0, 1) : 0;
 function pass_time(M, dt, dead) {
-  M.t += dt + (dead || 0);
+  M.t += dt + (dead || 0) * K.dd;
   M.ts[M.k * NT + TS.time] += dt;
   const T = M.tac;
   for (let k = 0; k < 2; k++) {
@@ -1238,8 +1248,9 @@ function shoot(M, p, X, Y, c = {}) {
     let lg = 0;
     for (let i = o * 11 + 1; i < o * 11 + 11; i++) lg += M.fit[i];
     x *= 1 + K.lt * (0.72 - lg / 1000);
+    x *= 1 + K.sr * stretch(M);
   }
-  const xg = clamp(x, 0.008, 0.93);
+  const xg = clamp(c.pen ? x : x * K.xs, 0.008, 0.93);
   if (M.dbg) {
     const q = c.pen
         ? 'pen'
@@ -1525,7 +1536,7 @@ export function step(M) {
       r = rnd(M);
     if (
       r <
-      (0.092 + 0.025 * ep - 0.02 * sk[ni * NA + tkl] + 0.034 * be[ni * NB + TCK]) * (X > 87 ? K.wv : 1) * (M.yel[ni] ? 0.6 : 1)
+      (K.fl + 0.025 * ep - 0.02 * sk[ni * NA + tkl] + 0.034 * be[ni * NB + TCK]) * (X > 87 ? K.wv : 1) * (M.yel[ni] ? 0.6 : 1)
     ) {
       pass_time(M, 1.2);
       foul(M, ni, h, M.bx, M.by);
@@ -1583,6 +1594,7 @@ export function step(M) {
   const dg = hyp(PL - X, Y - 34);
   if (dg < 31 && !isG) {
     let x = xgAt(X, Y) * clamp(0.62 + 0.15 * Math.min(nd, 4.5), 0.62, 1.25);
+    x *= 1 + K.sr * stretch(M);
     if (dg > 19) x *= 1 + 0.16 * sk[b + lng];
     else x *= 1 + 0.06 * sk[b + fin];
     cons(
@@ -1926,7 +1938,7 @@ export function step(M) {
     frame(M, act === 10 ? EV.THRU : EV.PASS, dt, h, who);
   } else {
     /* a flag. The whole back line has its arm up already */
-    if (act === 10 && rnd(M) < (D.off ? 0.5 : K.of)) {
+    if ((act === 10 && rnd(M) < K.of) || (act !== 10 && ax > line - 1.5 && ax > 60 && rnd(M) < K.og * (D.off ? 1.5 : 1))) {
       log(M, EV.OFF, who, h);
       move(M, 1.6);
       pass_time(M, 1.6);

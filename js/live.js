@@ -3,7 +3,7 @@ import { hook } from './hook.js';
 import { S, R, clamp, C, POS, last, suits, quals, isMe, hash, jobLevel } from './core.js';
 import { trait } from './mind.js';
 import { habits, roleOf, ROLES, ASKS } from './roles.js';
-import { SHAPES, STY, pickXI, bench, styleOf, power, stamp, hurt, frail, tempo, shootout } from './squad.js';
+import { SHAPES, STY, pickXI, bench, styleOf, power, stamp, hurt, frail, pace, shootout } from './squad.js';
 import * as M_ from './match.js';
 import * as RV from './rivals.js';
 import * as Z from './season.js';
@@ -280,7 +280,7 @@ export function make(id, k, xi, tac, sub, seed, plain) {
   NOW = { seed: plain ? 0 : sd, big, xi };
   const M = M_.newMatch(sideOf(X[0], T[0], ez[0]), sideOf(X[1], T[1], ez[1]), sd, {
     neutral: m[6] === 'n',
-    tempo: tempo(id, m[1])
+    tempo: pace(id, m[1])
   });
   const [ko, tie] = tieOf(q, m, k);
   let agg = null;
