@@ -54,7 +54,7 @@ import * as Sc from './screens.js';
 import * as PS from './past.js';
 import * as HB from './hub.js';
 import { load } from './shirt.js';
-import { matchday, prep, now, note } from './matchday.js';
+import { matchday, prep, now, note, resumeJob } from './matchday.js';
 const V = Sc.V;
 let data = null,
   busy = false;
@@ -140,6 +140,7 @@ act.resume = async cid => {
     const m = G_.matchToday();
     if (m && (await Save.jotted())) matchday(m, after);
     else if (away > 3e7) HB.back(away);
+    if (!S.live) resumeJob();
   } catch (e) {
     console.warn(e);
     toast("That career didn't open. Check your connection and try again.");

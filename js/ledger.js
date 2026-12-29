@@ -216,6 +216,9 @@ const subject = (x, st) => {
 };
 /* what it was worth, and how sure he is */
 export function worth(x) {
+  return (worth.last = worth_(x));
+}
+function worth_(x) {
   const lo = x.d - 1.96 * x.se,
     hi = x.d + 1.96 * x.se;
   return x.none
@@ -354,6 +357,10 @@ export function judge(x, st) {
     );
   return {
     q,
+    /* the same thing in pieces: what there was to go on, for it and against it, and what came next */
+    pro: a.slice(0, 3).map(z => z[2]),
+    con: b.slice(0, 3).map(z => z[2]),
+    num: worth.last,
     why: [...b.map(z => '-' + z[0]), ...a.map(z => '+' + z[0])].slice(0, 3),
     out: did,
     said: said.filter(Boolean).join(' ')
@@ -453,6 +460,8 @@ function match(r, st, got, exp) {
     r: st.res,
     ht,
     sh: st.sh0,
+    os: v.foe?.t?.sh ?? v.T[1 - me].sh,
+    lg: +lung(M_(v), me).toFixed(0),
     /* what anybody in the ground could see: the plan, and which way we went */
     t: KEYS.map(k => v.T0[k] || 0),
     lr: [9, 10, 11].map(
@@ -476,6 +485,8 @@ function match(r, st, got, exp) {
   });
   while (B.m.length > 130) B.m.shift();
 }
+const M_ = v => v.M,
+  lung = (M, me) => sum([1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(j => M.fit[me * 11 + j])) / 10;
 const dirs = q => {
   const D = k => (q.b?.[k] || 0) - (q.a?.[k] || 0);
   return (D('line') < 0 || D('ment') < 0 ? 'back' : '') + (D('line') > 0 || D('ment') > 0 ? 'on' : '');
@@ -881,6 +892,72 @@ export function notice() {
       0.6 + Math.min(0.4, -h.d),
       `${h.l}: ${times(h.n)}, and ${sg(h.d)} of a point altogether. I'm only telling you because you'd want to know.`
     );
+  /* a few days after a night abroad */
+  const eu = ms.filter(
+      m =>
+        m.n <= 4 &&
+        B.m.some(q => q.c === m.c && q.d === m.d - m.n && ['UCL', 'UEL', 'UECL'].includes(q.id)) &&
+        !['UCL', 'UEL', 'UECL'].includes(m.id)
+    ),
+    ne = ms.filter(m => !eu.includes(m) && !['UCL', 'UEL', 'UECL'].includes(m.id));
+  if (eu.length >= 4 && ne.length >= 4 && Math.abs(apart(eu, ne)) > 1.2)
+    add(
+      'euro',
+      0.45 + Math.abs(apart(eu, ne)) * 0.2,
+      apart(eu, ne) < 0
+        ? `The match after a European one: ${num(eu.length)} of them, ${wdl(eu)}. I'd have expected ${(sum(eu.map(m => m.e)) / eu.length).toFixed(1)} points each and we've had ${(sum(eu.map(m => m.p)) / eu.length).toFixed(1)}. You changed ${(sum(eu.map(m => m.ch || 0)) / eu.length).toFixed(1)} men a time.`
+        : `We're better after a night abroad: ${num(eu.length)} of them, ${wdl(eu)}. Nobody's supposed to be. I've checked the dates.`,
+      1
+    );
+  /* the other lot's shape */
+  const bySh = {};
+  for (const m of ms) if (m.os != null) (bySh[m.os] ||= []).push(m);
+  for (const k in bySh) {
+    const l = bySh[k],
+      r = ms.filter(m => m.os != null && !l.includes(m));
+    if (l.length < 5 || r.length < 5) continue;
+    const z = apart(l, r);
+    if (Math.abs(z) < 1.4) continue;
+    add(
+      'os' + k,
+      0.4 + Math.abs(z) * 0.2,
+      `Against a ${SHAPES[k].n} we've ${wdl(l)}. Against everything else, ${wdl(r)}. ${z > 0 ? "We seem to like it. I'd not tell anybody." : "They seem to know something. There's a new one of those to look at before the next."}`,
+      1
+    );
+  }
+  /* one man carrying it */
+  const own = gf.filter(x => x.g[2] >= 0),
+    tot_ = {};
+  for (const x of own) tot_[x.g[2]] = (tot_[x.g[2]] || 0) + 1;
+  const [ti, tn] = Object.entries(tot_).sort((a, b) => b[1] - a[1])[0] || [];
+  if (tn >= 6 && tn / own.length > 0.36) {
+    const wo = ms.filter(m => !m.xi.includes(+ti));
+    add(
+      'one' + ti,
+      0.4 + tn / own.length,
+      `${last(+ti)} has scored ${num(tn)} of our ${num(own.length)}. ${wo.length >= 3 ? `Without him in the team it's ${wdl(wo)}.` : "We haven't found out what happens without him, and I'd like to before it matters."}`,
+      1
+    );
+  }
+  /* changing the team a lot, and running them into the ground */
+  const lot = ms.filter(m => (m.ch || 0) >= 5),
+    few = ms.filter(m => (m.ch || 0) <= 2);
+  if (lot.length >= 5 && few.length >= 5 && apart(lot, few) < -1.3)
+    add(
+      'many',
+      0.5 - apart(lot, few) * 0.15,
+      `When you've changed five or more from the time before: ${wdl(lot)}. When you've changed two at most: ${wdl(few)}.`,
+      1
+    );
+  const flat = ms.filter(m => m.lg != null && m.lg < 56),
+    keen = ms.filter(m => m.lg != null && m.lg >= 63);
+  if (flat.length >= 5 && keen.length >= 4 && apart(flat, keen) < -1.1)
+    add(
+      'flat',
+      0.5,
+      `In ${num(flat.length)} matches they've finished with nothing left, and it's ${wdl(flat)}. When there was something in the tank it's ${wdl(keen)}. That's a training question.`,
+      1
+    );
   return o.sort((a, b) => b.w - a.w);
 }
 /* now and then he writes one of them down and leaves it on your desk. Never the same one twice in a season */
@@ -901,19 +978,26 @@ export function spot() {
     ha: 'Home and away',
     seta: 'Set pieces',
     setf: 'Set pieces',
-    subt: 'When you change people'
+    subt: 'When you change people',
+    euro: 'After Europe',
+    many: 'When you change everybody',
+    flat: 'About their legs'
   };
   return {
     from: 'nish',
     t:
       T[x.k] ||
-      (x.k.startsWith('pair')
-        ? 'Two men'
-        : x.k.startsWith('shout')
-          ? 'About the shouting'
-          : x.k.startsWith('hab')
-            ? "You've got a habit"
-            : "I've noticed something"),
+      (x.k.startsWith('os')
+        ? 'Their shape'
+        : x.k.startsWith('one')
+          ? 'One man'
+          : x.k.startsWith('pair')
+            ? 'Two men'
+            : x.k.startsWith('shout')
+              ? 'About the shouting'
+              : x.k.startsWith('hab')
+                ? "You've got a habit"
+                : "I've noticed something"),
     b: x.t + (x.c ? '\n\n' + CAUTION[Math.floor(hash(G.day, 3) * CAUTION.length)] : ''),
     go: 'hs'
   };

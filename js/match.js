@@ -109,7 +109,8 @@ export const EV = {
   CLEAR: 24,
   BLOCK: 25,
   WON: 26,
-  BEAT: 27
+  BEAT: 27,
+  OFF: 28
 };
 const { pac, sta, str, air, tkl, pos, pas, vis, tch, cro, fin, lng, ner, wrk, mov, sav, cla } = AT;
 const sig = z => 1 / (1 + Math.exp(-z)),
@@ -1518,7 +1519,7 @@ export function step(M) {
       M.ps[ni * NS + ST.tkl]++;
       M.ps[h * NS + ST.lost]++;
       M.ts[k * NT + TS.time] += 0;
-      log(M, EV.LOST, h, ni);
+      log(M, EV.LOST, h, ni, 1);
       if (X > 84 && Math.abs(Y - 34) > 8 && rnd(M) < 0.3) {
         move(M, 1);
         pass_time(M, 1);
@@ -1867,7 +1868,7 @@ export function step(M) {
       M.ps[h * NS + ST.lost]++;
       M.ps[who * NS + ST.won]++;
       M.ps[who * NS + ST.tkl]++;
-      log(M, EV.LOST, h, who);
+      log(M, EV.LOST, h, who, 1);
       if (rnd(M) < 0.25) {
         pass_time(M, 1);
         restart(M, EV.THROW, rnd(M) < 0.6 ? k : o, M.bx, M.by < 34 ? 0.3 : 67.7);
@@ -1909,6 +1910,7 @@ export function step(M) {
   } else {
     /* a flag. The whole back line has its arm up already */
     if (act === 10 && D.off && rnd(M) < 0.5) {
+      log(M, EV.OFF, who, h);
       move(M, 1.6);
       pass_time(M, 1.6);
       M.bx = fx(clamp(ax - 6, 30, 98));

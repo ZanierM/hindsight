@@ -28,6 +28,7 @@ import * as DY from './diary.js';
 import * as Z from './season.js';
 import * as W from './life.js';
 import * as LV from './live.js';
+import { echo } from './tales.js';
 
 const P_ = () => S.G.P,
   r_ = () => RM.room(),
@@ -644,7 +645,7 @@ export const open = (i, k) => {
   const T = TOPIC[k];
   if (!T?.ch) return null;
   return {
-    q: T.q(i),
+    q: [T.q(i), echo(i)].filter(Boolean).join(' '),
     ch: T.ch(i)
       .map((c, n) => ({ n, l: c[0], ok: !c[2] || c[2]() }))
       .filter(c => c.ok)

@@ -39,6 +39,10 @@ import { report, facts } from './paper.js';
 import * as LG from './ledger.js';
 import * as RM from './room.js';
 import * as DY from './diary.js';
+import * as TL from './tales.js';
+import * as EY from './eye.js';
+import * as LK from './look.js';
+import * as VD from './verdict.js';
 import * as SD from './side.js';
 import {
   $,
@@ -97,7 +101,7 @@ export function prep() {
     h = isMe(m[1]);
   if (!G.reh || G.reh.id !== n.id || G.reh.k !== n.k) G.reh = { id: n.id, k: n.k, asks: [] };
   slip(
-    `<div class="from"><b>${esc(compName(n.id, m))}</b><span style="margin-right:42px">${fmt(m[0])}</span></div><div class="card-top" style="margin-top:4px">${blank(o.kit, 330, 0)}<div><h2>${h ? '' : 'at '}${esc(o.s)}</h2><p>${o.mgr ? `${esc(o.mgr.n)}, ${esc(o.mgr.tag)}${RV.idea(o.mgr) ? ` who ${RV.idea(o.mgr).t}` : ''}<br>` : ''}Usually a ${SHAPES[styleOf(o.id).sh].n}</p><p style="margin-top:7px">${dots(o.id)}</p></div></div>${between(o, n)}<p><b>Watch:</b> ${k3.map(i => `<button data-a="man:${i}" style="text-decoration:underline;text-underline-offset:3px;padding:11px 0">${esc(last(i))}</button>`).join(', ')}</p>${noticed(o)}<div id="pw">${worries(n)}</div><div class="lap" style="margin-top:16px" id="lap">${lap()}</div><div class="btns"><button class="btn alt sm" data-a="toboard">Go to the chalkboard</button></div>`
+    `<div class="from"><b>${esc(compName(n.id, m))}</b><span style="margin-right:42px">${fmt(m[0])}</span></div><div class="card-top" style="margin-top:4px">${blank(o.kit, 330, 0)}<div><h2>${h ? '' : 'at '}${esc(o.s)}</h2><p>${o.mgr ? `${esc(o.mgr.n)}, ${esc(o.mgr.tag)}${RV.idea(o.mgr) ? ` who ${RV.idea(o.mgr).t}` : ''}<br>` : ''}Usually a ${SHAPES[styleOf(o.id).sh].n}</p><p style="margin-top:7px">${dots(o.id)}</p></div></div>${between(o, n)}<p><b>Watch:</b> ${k3.map(i => `<button data-a="man:${i}" style="text-decoration:underline;text-underline-offset:3px;padding:11px 0">${esc(last(i))}</button>`).join(', ')}</p>${noticed(o)}${EY.list().length ? `<button class="lnk" data-a="eyes:0">Our last match, in pictures</button>` : ''}<div id="pw">${worries(n)}</div><div class="lap" style="margin-top:16px" id="lap">${lap()}</div><div class="btns"><button class="btn alt sm" data-a="toboard">Go to the chalkboard</button></div>`
   );
 }
 /* what their manager will have seen, because anybody could have */
@@ -550,7 +554,11 @@ const SHOW = ['', 'chances', 'goals only', 'nothing, skip'];
 act.kick = async () => {
   const G = S.G,
     { fx, me, cut } = st;
-  if (st.v) return;
+  if (st.v || st.off) return;
+  st.off = 1;
+  /* the world exactly as it is at the first whistle, so a match that's opened again is the same match */
+  if (!cut) await Save.save();
+  if (!st) return;
   const tac = cut ? cut.tac : { ...G.tac },
     xi = cut ? [...cut.xi] : [...G.xi],
     sub = cut ? [...cut.sub] : [...G.sub];
@@ -577,7 +585,7 @@ act.kick = async () => {
     const q = kitOf(k);
     return hex(q.a);
   };
-  el().innerHTML = `<div class="view" data-a="skiphl"><canvas id="v3"></canvas><div class="sb"><span class="n" style="--c:${kc(st.kits[0])}">${esc(st.h.k)}</span><span class="s" id="sc" style="grid-column:span 2">0–0</span><span class="n aw" style="--c:${kc(st.kits[1])}">${esc(st.a.k)}</span><span class="ck" id="ck1">0'</span></div><div class="say" id="say"></div></div><div class="pan"><div class="tip" id="tip" role="status"></div><canvas class="mom" id="mom" width="720" height="76"></canvas><div class="ctl"><button data-a="shouts">Shout<small id="vo">3 left</small></button><button data-a="subs">Change a man<small id="su">${v.max} left</small></button><button data-a="tacs">Change the plan<small id="tn">${SHAPES[tac.sh].n}</small></button><button data-a="speed" id="sp">Showing<small>${SHOW[st.speed]}</small></button></div></div>`;
+  el().innerHTML = `<div class="view" data-a="skiphl"><canvas id="v3"></canvas><div class="sb"><span class="n" style="--c:${kc(st.kits[0])}">${esc(st.h.k)}</span><span class="s" id="sc" style="grid-column:span 2">0–0</span><span class="n aw" style="--c:${kc(st.kits[1])}">${esc(st.a.k)}</span><span class="ck" id="ck1">0'</span></div><div class="say" id="say"></div></div><div class="pan"><div class="tip" id="tip" role="status"></div><button class="momb" data-a="nums" aria-label="The numbers"><canvas class="mom" id="mom" width="720" height="76"></canvas><span>Numbers</span></button><div class="ctl"><button data-a="shouts">Shout<small id="vo">3 left</small></button><button data-a="subs">Change a man<small id="su">${v.max} left</small></button><button data-a="tacs">Change the plan<small id="tn">${SHAPES[tac.sh].n}</small></button><button data-a="speed" id="sp">Showing<small>${SHOW[st.speed]}</small></button></div></div>`;
   crowdOn(clamp(st.h.cap / 50000, 0.25, 1));
   const cv = $('#v3');
   const evening = dow(fx.m[0]) !== 6 || month(fx.m[0]) > 9 || month(fx.m[0]) < 3;
@@ -931,10 +939,11 @@ act.skiphl = () => {
   if (st?.view && !st.fast) st.view.skip();
 };
 act.speed = () => {
+  if (!st) return;
   S.G.sp = st.speed = (st.speed % 3) + 1;
   st.fast = st.speed === 3;
   $('#sp').innerHTML = `Showing<small>${SHOW[st.speed]}</small>`;
-  if (st.speed > 1) st.view.skip();
+  if (st.speed > 1) st.view?.skip();
 };
 // ---------- things you can do about it
 act.shouts = () => {
@@ -1246,6 +1255,18 @@ const statRows = () => {
     }).join('')
   );
 };
+/* how it's going, for people who'd rather read it. The match waits */
+act.nums = k => {
+  if (!st?.v || st.over) return;
+  if (typeof k === 'string') LK.tabTo(k);
+  st.hold = 1;
+  LK.numbers(st, statRows, resume);
+};
+act.livepics = () => {
+  if (!st?.v) return;
+  st.hold = 1;
+  LK.open(EY.digest(st.v, st.me), { live: st, done: resume, back: 'nums' });
+};
 /* half-time is somewhere you stay until you send them out. Whatever else you open, you come back here */
 async function half(et) {
   if (et || st.fast) return;
@@ -1277,7 +1298,7 @@ async function half(et) {
 }
 const halfPage = () => {
   const M = st.v.M;
-  return `<h2>Half-time</h2><p style="font-size:20px;font-weight:700;margin:6px 0 4px">${esc(st.h.s)} ${M.g[0]}, ${esc(st.a.s)} ${M.g[1]}</p>${statRows()}<div id="htn" class="lap" style="margin:12px 0 4px">${st.htx || `<p style="margin-bottom:8px">Nish is counting.</p>${track('hp1', 1)}`}</div>${st.hp ? `<div class="fret"><p><b>Pat:</b> “${esc(st.hp.t)}”</p>${st.hp.do ? `<button class="chip" data-a="hpdo">${esc(st.hp.do.l)}</button>` : ''}</div>` : ''}${st.talked ? `<div class="said"><b>${esc(st.talked[0])}</b>${esc(st.talked[1])}</div>` : `<h3 class="sub">What do you say?</h3>${G_.TALKS.map(t => `<button class="pick" data-a="talkt:${t.k}"><span>${t.l}<br><small class="soft" style="font-weight:450">${t.d}</small></span></button>`).join('')}`}<div class="btns"><button class="btn" data-a="second">Second half</button><div class="btns two" style="margin:0"><button class="btn alt sm" data-a="subs">Change a man</button><button class="btn alt sm" data-a="tacs">Change the plan</button></div></div>`;
+  return `<h2>Half-time</h2><p style="font-size:20px;font-weight:700;margin:6px 0 4px">${esc(st.h.s)} ${M.g[0]}, ${esc(st.a.s)} ${M.g[1]}</p>${statRows()}<div id="htn" class="lap" style="margin:12px 0 4px">${st.htx || `<p style="margin-bottom:8px">Nish is counting.</p>${track('hp1', 1)}`}</div>${st.hp ? `<div class="fret"><p><b>Pat:</b> “${esc(st.hp.t)}”</p>${st.hp.do ? `<button class="chip" data-a="hpdo">${esc(st.hp.do.l)}</button>` : ''}</div>` : ''}${st.talked ? `<div class="said"><b>${esc(st.talked[0])}</b>${esc(st.talked[1])}</div>` : `<h3 class="sub">What do you say?</h3>${G_.TALKS.map(t => `<button class="pick" data-a="talkt:${t.k}"><span>${t.l}<br><small class="soft" style="font-weight:450">${t.d}</small></span></button>`).join('')}`}<div class="btns"><button class="btn" data-a="second">Second half</button><div class="btns two" style="margin:0"><button class="btn alt sm" data-a="subs">Change a man</button><button class="btn alt sm" data-a="tacs">Change the plan</button></div><button class="btn alt sm" data-a="nums">The numbers, and the pictures</button></div>`;
 };
 const pts = (a, b) => {
   const d = Math.round((a - b) * 100);
@@ -1500,6 +1521,12 @@ function ft() {
   st.sh0 = st.set.tac.sh;
   st.rest = was ? day - was.d : 9;
   st.changed = was && was.c === G.me ? v.start[me].filter(i => !was.xi.includes(i)).length : 0;
+  try {
+    st.pics2 = EY.digest(v, me);
+    EY.keep(st.pics2);
+  } catch (e) {
+    console.warn(e);
+  }
   if (!fr) LG.started(v.start[me]);
   RM.played(st);
   if (!fr)
@@ -1512,8 +1539,20 @@ function ft() {
       comp: st.comp,
       last: v.q.t !== 'L' && !(v.q.t === 'E' && v.m[5] < 50) && v.q.rd?.at(-1)?.ties.length === 1
     });
+  if (!fr)
+    (G.post ||= []).push(
+      ...TL.match({
+        gs: st.gs,
+        me,
+        won: res === 'W',
+        big: v.big || (v.q.t !== 'L' && v.q.rd?.at(-1)?.ties.length <= 2),
+        last: v.q.t !== 'L' && v.q.rd?.at(-1)?.ties.length === 1,
+        opp: me ? v.m[1] : v.m[2],
+        xi: v.start[me].filter(i => i >= 0)
+      })
+    );
   st.hind = reckon(st, fr).catch(e => {
-    console.warn(e);
+    if (e.message !== 'stopped') console.warn(e);
     return null;
   });
   S.live = 0;
@@ -1529,46 +1568,159 @@ function ft() {
     )
     .join(
       ''
-    )}</div><div class="g-nums"><h3 class="sub">The numbers</h3>${statRows()}</div></div><div class="btns"><button class="btn" data-a="hindp">See it with hindsight</button><button class="btn alt" data-a="mddone">Back to the desk</button></div></div>`;
+    )}</div><div class="g-nums"><h3 class="sub">The numbers</h3>${statRows()}</div></div><div class="btns"><button class="btn" data-a="hindp">See it with hindsight</button>${st.pics2 ? '<button class="btn alt" data-a="ftpics">The match in pictures</button>' : ''}<button class="btn alt" data-a="mddone">Back to the desk</button></div></div>`;
 }
-/* the laptops start as soon as the whistle goes, while you're reading the paper */
-async function reckon(s0, fr) {
+/* the laptops start as soon as the whistle goes, and carry on wherever you go */
+const tell = x => {
+  const j = S.job;
+  if (!j) return;
+  j.p = x;
+  const e = $('#hpp'),
+    f = $('#hqp');
+  if (e && st === j.s0) {
+    e.firstChild.style.transform = `scaleX(${x})`;
+    e.lastChild.textContent = `${Math.round(x * 100)}%`;
+  }
+  if (f) f.textContent = `Nish is on the last match: ${Math.round(x * 100)}%`;
+};
+/* what he'd need to start again, if somebody turned the phone off */
+const bag = s0 => {
+  const v = s0.v,
+    o = {
+      cid: S.G.cid,
+      s0: {
+        me: s0.me,
+        day: s0.day,
+        res: s0.res,
+        g: s0.g,
+        gs: s0.gs,
+        dec: s0.dec,
+        fav: s0.fav,
+        f: s0.f,
+        sh0: s0.sh0,
+        rest: s0.rest,
+        changed: s0.changed,
+        goals: s0.goals,
+        mine: s0.mine,
+        snaps: s0.snaps.map(x => ({ t: x.t, g: x.g, M: x.M })),
+        pre: s0.pre.map(x => ({ k: x.k, what: x.what, x: x.x, M: x.M })),
+        M0: s0.M0,
+        pics2: s0.pics2,
+        ids: [s0.op.id, s0.h.id, s0.a.id],
+        v: {
+          id: v.id,
+          dec: v.dec,
+          marks: v.marks,
+          start: v.start,
+          T0: v.T0,
+          T: v.T,
+          who: v.who,
+          log: v.log,
+          fr: v.q.t === 'F' ? 1 : 0,
+          lg: v.q.t === 'L' ? 1 : 0,
+          foe: v.foe && { t: { sh: v.foe.t?.sh } },
+          M: E.clone(v.M)
+        }
+      }
+    };
+  return Save.put('job', o).catch(() => 0);
+};
+/* nothing's written down while there's a match on, so his notes stay out until it's over */
+const put = G => {
+  if (S.G !== G) return;
+  if (S.live) return void setTimeout(put, 4000, G);
+  Save.save().then(() => S.job || Save.del('job'));
+};
+async function reckon(s0, fr, again) {
   const G = S.G,
     { v, me } = s0,
+    tg = 'm' + s0.day + '-' + s0.op.id;
+  /* one report for one match, however many times anybody asks */
+  if (!fr && LG.book().m.some(m => m.d === s0.day && m.o === s0.op.id && m.c === G.me)) {
+    if (again) Save.del('job');
+    return null;
+  }
+  if (S.job) H.halt(S.job.tg);
+  const job = (S.job = { p: 0, s0, tg, fr }),
     sn = s0.snaps.filter((x, k, a) => x.g || a.length < 16 || k % 2 === 0 || k === a.length - 1),
     worst = s0.mine.filter(x => x.m > 60 && G.P.p1[x.i]).sort((a, b) => a.r - b.r)[0],
-    ask = worst && worst.r < 6.3 && v.start[me].includes(worst.i),
+    ask = !again && worst && worst.r < 6.3 && v.start[me].includes(worst.i),
     /* who else could have had the shirt has to be settled today: tomorrow half of them are somewhere else */
-    buys = fr ? [] : H.signings(v, s0.M0),
+    buys = fr || again ? [] : H.signings(v, s0.M0),
     alt = ask ? H.instead(v, s0.M0, worst.i) : null;
-  s0.prog = 0;
-  const r = await H.look(v.marks, sn, me, v.dec, s0.pre, x => {
-    s0.prog = x;
-    const e = $('#hpp');
-    if (e && st === s0) {
-      e.firstChild.style.transform = `scaleX(${x})`;
-      e.lastChild.textContent = `${Math.round(x * 100)}%`;
-    }
-  });
-  if (!fr && S.G === G) {
-    r.all = tally(r, s0);
-    Save.save();
-  } else r.all = LG.words(r, s0);
-  /* these two are extras, so nobody waits for them */
+  if (!again) bag(s0);
+  let r;
+  try {
+    r = await H.look(v.marks, sn, me, v.dec, s0.pre, x => S.job === job && tell(x), tg);
+  } catch (e) {
+    if (S.job === job) S.job = null;
+    Save.del('job');
+    throw e;
+  }
+  if (S.G !== G) return null;
+  if (!fr) r.all = tally(r, s0);
+  else r.all = LG.words(r, s0);
+  r.rep = VD.build(r, s0, fr);
+  VD.keep(r.rep);
+  put(S.G);
+  if (S.job === job) S.job = null;
+  if (st !== s0) {
+    /* you've gone back to work. He leaves it on the desk */
+    G.rdy = 1;
+    toast('Nish has finished. It’s on the laptop.');
+    act.tabre?.();
+  }
+  /* these are extras, so nobody waits for them */
   s0.more = (async () => {
-    if (v.foe?.did?.length) {
-      const M = H.theirs(v, s0.M0);
-      r.foe = { did: v.foe.did, n: v.foe.mgr, ...(await H.pair(M, s0.M0, me, v.dec, { seed: 41, max: 560 })) };
+    if (!again && v.foe?.did?.length) {
+      const f = {
+        did: v.foe.did,
+        n: v.foe.mgr,
+        ...(await H.pair(H.theirs(v, s0.M0), s0.M0, me, v.dec, { seed: 41, max: 560, tg }))
+      };
+      r.rep.foe = `<div class="call"><div><b>${esc(f.n || 'The other manager')}</b><b style="color:${HC(f)}">${LG.sg(f.d)}</b></div><p>${f.did.map(x => esc(x.t) + '.').join(' ')} ${
+        f.none || !f.maybe
+          ? pick(['It made no difference that I can find.', "I can't see that it did anything, for him or for us."])
+          : f.d < 0
+            ? `${f.sure ? 'It worked' : 'It probably worked'}: ${pct(f.wa)} for us without it, ${pct(f.wb)} with it.`
+            : `${f.sure ? 'It helped us' : 'It probably helped us'}, ${pct(f.wa)} to ${pct(f.wb)}. We should write and thank him.`
+      }</p></div>`;
     }
-    if (alt) r.rg = { ...alt, ...(await H.pair(s0.M0, alt.M, me, v.dec, { seed: 77, max: 560 })) };
+    if (alt) {
+      const g = { ...alt, ...(await H.pair(s0.M0, alt.M, me, v.dec, { seed: 77, max: 560, tg })) };
+      r.rep.rg = `<div class="call"><div><b>What if you'd started ${esc(last(g.inn))}?</b><b style="color:${HC(g)}">${LG.sg(g.d)}</b></div><p>Instead of ${esc(last(g.bad))}, from kick-off: ${pct(g.wa)} to win becomes ${pct(g.wb)}. ${g.none || !g.maybe ? 'Same thing. Sleep well.' : g.d > 0 ? 'You knew that. Now.' : 'Worse. You were right all along.'}</p></div>`;
+    }
     for (const b of buys) {
-      const x = await H.pair(b.M, s0.M0, me, v.dec, { seed: 55, max: 560 });
+      const x = await H.pair(b.M, s0.M0, me, v.dec, { seed: 55, max: 560, tg });
       if (S.G === G) LG.sign(b.i, x);
     }
     if (S.G === G) Save.save();
-  })().catch(e => console.warn(e));
+  })().catch(e => e.message === 'stopped' || console.warn(e));
   return r;
 }
+/* the phone went off before he'd finished: pick it up where he put it down */
+export async function resumeJob() {
+  const b = await Save.get('job').catch(() => null);
+  if (!b || S.job) return;
+  if (b.cid !== S.G?.cid || S.G.day - b.s0.day > 40) return Save.del('job');
+  const s = b.s0,
+    s0 = { ...s, op: C(s.ids[0]), h: C(s.ids[1]), a: C(s.ids[2]), min: x => LV.minute(x.t, x.half) };
+  reckon(s0, !!s.v.fr, 1).catch(e => {
+    if (e.message !== 'stopped') console.warn(e);
+    Save.del('job');
+  });
+}
+act.hqstop = () => {
+  const j = S.job;
+  if (!j) return;
+  S.job = null;
+  H.halt(j.tg);
+  Save.del('job');
+  toast('He’s put it down. That one won’t be in the book.');
+  if (st && st === j.s0) return act.mddone();
+  act.tabre?.();
+  if (open_()) act.hs();
+};
 act.mddone = () => {
   const d = st.done;
   if (st.pic) setTimeout(u => URL.revokeObjectURL(u), 5000, st.pic);
@@ -1581,85 +1733,79 @@ const HC = x => (x.sure && !x.none ? (x.d > 0 ? '#7fe0a6' : '#ff9f94') : '#dce8f
 act.hindp = async () => {
   const s0 = st,
     e = el();
-  e.innerHTML = `<div class="sheetpage walnut hindpage"><div class="lap" id="hp"><h3 style="font-size:26px">Hindsight</h3><p style="margin:8px 0 16px">Nish is playing the match again without you in it. ${st.v.marks.length + st.pre.length > 5 ? 'You did a lot, so it takes a moment.' : "It won't take long."} He's sorry.</p><div class="prog" id="hpp"><i style="transform:scaleX(${st.prog || 0})"></i><span>${Math.round((st.prog || 0) * 100)}%</span></div></div></div>`;
-  const r = await st.hind;
+  e.innerHTML = `<div class="sheetpage walnut hindpage"><div class="lap" id="hp"><h3 style="font-size:26px">Hindsight</h3><p style="margin:8px 0 16px">Nish is playing the match again without you in it. ${st.v.marks.length + st.pre.length > 5 ? 'You did a lot, so it takes a moment.' : "It won't take long."} You don't have to wait. He'll leave it on your laptop.</p><div class="prog" id="hpp"><i style="transform:scaleX(${S.job?.p || 0})"></i><span>${Math.round((S.job?.p || 0) * 100)}%</span></div><div class="btns"><button class="btn" data-a="mddone">Back to the desk. Tell me when it's done</button>${st.pics2 ? '<button class="btn alt" data-a="ftpics">Look at the pictures while you wait</button>' : ''}<button class="lnk" data-a="hqstop" style="color:#8fa5b5">Tell him not to bother</button></div></div></div>`;
+  let r = null;
+  try {
+    r = await st.hind;
+  } catch {}
   if (st !== s0) return;
   const p = $('#hp');
   if (!p) return;
-  if (!r) {
+  if (!r?.rep) {
     p.innerHTML =
       '<h3>Hindsight</h3><p style="margin:10px 0">The laptops overheated. We\'ll never know.</p><div class="btns"><button class="btn" data-a="mddone">Back to the desk</button></div>';
     return;
   }
-  const fr = st.v.q.t === 'F',
-    cup = st.v.dec,
-    all = r.all,
-    pre = r.pre.length ? r.pre.at(-1).pb - r.pre[0].pa : 0,
-    k0 = r.pre.length ? r.pre[0].pa : r.line[0][3],
-    inn = r.out.reduce((a, x) => a + x.d, 0),
-    got = cup ? (st.g[0] > st.g[1] ? 3 : st.g[0] < st.g[1] ? 0 : 1.5) : { W: 3, D: 1, L: 0 }[st.res],
-    tot = pre + inn,
-    se = Math.sqrt(all.reduce((a, x) => a + x.se * x.se, 0)),
-    sure = Math.abs(tot) > 1.96 * se,
-    row = (l, v, c = '') => `<div class="sumr ${c}"><span>${l}</span><b>${v}</b></div>`;
-  const line = !all.length
-    ? "You picked Pat's team, in Pat's shape, and you kept your hands in your pockets. Nish respects that. He also has nothing to do now."
-    : !sure
-      ? all.length > 1
-        ? `Put together, your decisions were worth ${LG.sg(tot)} of a point, give or take ${(1.96 * se).toFixed(2)}. That's a shrug with a decimal point in it.`
-        : `Your one decision was worth ${LG.sg(tot)} of a point, give or take ${(1.96 * se).toFixed(2)}.`
-      : tot > 0.15
-        ? `Your decisions were worth ${LG.sg(tot)} points today, and he's sure of it. He's checked twice.`
-        : tot > 0
-          ? `Your decisions helped: ${LG.sg(tot)} points.`
-          : tot > -0.15
-            ? `Your decisions cost ${Math.abs(tot).toFixed(2)} points. Sorry.`
-            : `Your decisions cost ${Math.abs(tot).toFixed(2)} points. Pat would like to say he said so.`;
-  p.innerHTML = `<div class="h-l"><h3 style="font-size:26px">Hindsight</h3><p style="margin-top:6px">Our chance of winning, minute by minute, from ${r.n.toLocaleString('en-GB')} matches.</p><canvas id="wl" width="700" height="${fit.two ? 400 : 280}" style="width:100%;margin:8px 0 2px;display:block"></canvas><p style="margin:8px 0 10px;color:#fff;font-size:16.5px">${line}</p><div class="sums">${row("Pat's team against theirs, on an average day", k0.toFixed(2))}${row('Your team and your plan', LG.sg(pre))}${row('What you did during it', LG.sg(inn))}${row('Everything else. The football, mostly', LG.sg(got - k0 - tot))}${row(cup ? 'What it came to, with a win worth three' : 'Points', String(got), 'end')}</div>${swings(r)}</div><div class="h-r">${all
-    .map(
-      x =>
-        `<div class="call"><div><b>${x.t ? `${LV.minute(x.t, x.half)}' ` : ''}${esc(x.what)}</b><b style="color:${HC(x)}">${LG.sg(x.d)}</b></div><p>${esc(x.said.said)}</p></div>`
-    )
-    .join(
-      ''
-    )}${fr && all.length ? `<p class="call">It was a friendly, so none of this goes on your record. He's written it down somewhere else.</p>` : ''}<div id="hfo"></div><div id="hrg"></div><div class="btns"><button class="btn" data-a="mddone">Back to the desk</button></div></div>`;
-  graph($('#wl'), r);
+  S.G.rdy = 0;
+  const h = VD.page(r.rep, 1);
+  p.innerHTML = `<div class="h-l"><h3 style="font-size:26px">Hindsight</h3>${h.top}${h.left}</div><div class="h-r">${h.right}<div class="btns">${st.pics2 ? '<button class="btn alt" data-a="ftpics">The match in pictures</button>' : ''}<button class="btn" data-a="mddone">Back to the desk</button></div></div>`;
+  graph($('#wl'), r.rep);
   await st.more;
-  const g = r.rg,
-    q = $('#hrg'),
-    f = r.foe,
-    z = $('#hfo');
-  if (st === s0 && f && z)
-    z.outerHTML = `<div class="call"><div><b>${esc(f.n || 'The other manager')}</b><b style="color:${HC(f)}">${LG.sg(f.d)}</b></div><p>${f.did.map(x => esc(x.t) + '.').join(' ')} ${
-      f.none || !f.maybe
-        ? pick(['It made no difference that I can find.', "I can't see that it did anything, for him or for us."])
-        : f.d < 0
-          ? `${f.sure ? 'It worked' : 'It probably worked'}: ${pct(f.wa)} for us without it, ${pct(f.wb)} with it.`
-          : `${f.sure ? 'It helped us' : 'It probably helped us'}, ${pct(f.wa)} to ${pct(f.wb)}. We should write and thank him.`
-    }</p></div>`;
-  if (st === s0 && g && q)
-    q.outerHTML = `<div class="call"><div><b>What if you'd started ${esc(last(g.inn))}?</b><b style="color:${HC(g)}">${LG.sg(g.d)}</b></div><p>Instead of ${esc(last(g.bad))}, from kick-off: ${pct(g.wa)} to win becomes ${pct(g.wb)}. ${g.none || !g.maybe ? 'Same thing. Sleep well.' : g.d > 0 ? 'You knew that. Now.' : 'Worse. You were right all along.'}</p></div>`;
+  if (st !== s0) return;
+  for (const [q, k] of [
+    ['#hfo', 'foe'],
+    ['#hrg', 'rg']
+  ])
+    if ($(q)) $(q).innerHTML = r.rep[k] || '';
 };
-/* the moments that moved it most, and none of them were you */
-const swings = r => {
-  const l = r.line,
-    o = [];
-  for (let k = 1; k < l.length; k++) {
-    if (!l[k][4]) continue;
-    const g = st.gs.filter(g => g.t <= l[k][0]).at(-1);
-    if (g && !o.some(x => x[1] === g)) o.push([l[k][3] - l[k - 1][3], g]);
-  }
-  o.sort((a, b) => Math.abs(b[0]) - Math.abs(a[0]));
-  return o.length
-    ? `<p style="margin-top:12px;color:#fff">What moved it</p>${o
-        .slice(0, 3)
-        .map(
-          ([d, g]) =>
-            `<div class="sumr"><span>${g.at}' ${esc(last(g.i))} for ${esc((g.s ? st.a : st.h).s)}</span><b>${LG.sg(d)}</b></div>`
-        )
-        .join('')}`
-    : '';
+/* an old report, off the pile */
+act.rep = n => {
+  const l = VD.list();
+  if (typeof n !== 'string' || !l[+n])
+    return slip(
+      `<div class="lap hsb"><h3 style="font-size:23px">The reports</h3><p class="soft">The last five.</p>${l.map((b, k) => `<button class="sumr" style="width:100%;text-align:left" data-a="rep:${k}"><span>${esc(VD.title(b))}<br><small class="soft">${fmt(b.d)}. ${plural(b.all.length, 'decision')}</small></span><b>${LG.sg(b.pre + b.inn)}</b></button>`).join('') || '<p class="empty">None yet.</p>'}<div class="btns"><button class="btn alt sm" data-a="hs">Back to the book</button></div></div>`,
+      { cls: 'dark' }
+    );
+  const b = l[+n],
+    h = VD.page(b, 0),
+    d = EY.list().findIndex(d => d.d === b.d && d.o === b.o);
+  if (!+n) S.G.rdy = 0;
+  slip(
+    `<div class="lap hsb"><h3 style="font-size:23px">Hindsight</h3>${h.top}<div class="btns"><button class="btn alt sm" data-a="${b.rec[1]}">Do something about it</button>${d >= 0 ? `<button class="btn alt sm" data-a="eyes:${d}">The match in pictures</button>` : ''}</div>${h.right}${h.left}<div class="btns"><button class="btn alt sm" data-a="rep">The other reports</button><button class="btn alt sm" data-a="hs">Back to the book</button></div></div>`,
+    { cls: 'dark', done: () => act.tabre?.() }
+  );
+  graph($('#wl'), b);
 };
+/* the same few minutes, from the roof: the next good chance after you did it */
+act.vnext = (t, h) => {
+  const F = st?.v?.M.fr;
+  if (!F) return;
+  let hf = 1,
+    p = -1,
+    to = -1;
+  const good = new Set([E.EV.GOAL, E.EV.SAVE, E.EV.POST, E.EV.WIDE]);
+  F.some((f, k) => {
+    if (f.t < p - 20) hf++;
+    p = f.t;
+    if ((hf > +h || (hf === +h && f.t >= +t)) && good.has(f.e) && (f.e === E.EV.GOAL || f.x?.xg > 0.09)) {
+      to = k;
+      return true;
+    }
+    return hf === +h && f.t > +t + 900;
+  });
+  if (to < 1 || !good.has(F[to].e)) return toast('Nothing worth filming for a quarter of an hour. That was the football.');
+  let a = to;
+  while (a > 0 && to - a < 7 && F[a].t > F[to].t - 26 && F[a - 1].t <= F[a].t) a--;
+  LK.roll(
+    F,
+    a,
+    to,
+    { kits: st.kits, me: st.me },
+    `${LV.minute(F[to].t, hf)}' ${name(LV.V ? LV.pid(F[to].a) : -1) || ''}`,
+    'shut'
+  );
+};
+act.ftpics = () => LK.open(st.pics2, { live: st });
 /* what your calls were worth goes in the book */
 function tally(r, s) {
   const h = S.G.hs,
@@ -1667,7 +1813,7 @@ function tally(r, s) {
   for (const x of all) {
     h.n++;
     h.pts += x.d;
-    if (s.v.q.t === 'L') h.lp = (h.lp ?? h.pts - x.d) + x.d;
+    if (s.v.q?.t === 'L' || s.v.lg) h.lp = (h.lp ?? h.pts - x.d) + x.d;
     const gl = `${x.t ? `${LV.minute(x.t, x.half)}', ` : ''}against ${s.op.s}`,
       e = { d: x.d, t: `${x.what} (${gl}): ${sgn2(x.d)} points` };
     h.log.unshift({ w: x.what, d: x.d, g: gl });
@@ -1680,12 +1826,12 @@ function tally(r, s) {
   h.log.length = Math.min(40, h.log.length);
   return all;
 }
-function graph(c, r) {
+export function graph(c, b) {
   if (!c) return;
   const x = c.getContext('2d'),
     W_ = c.width,
     H_ = c.height,
-    T = Math.max(5700, ...r.line.map(p => p[0])),
+    T = Math.max(5700, ...b.line.map(p => p[0])),
     X = t => 46 + (t / T) * (W_ - 60),
     Y = v => H_ - 34 - v * (H_ - 54);
   x.font = '600 20px Archivo';
@@ -1700,7 +1846,7 @@ function graph(c, r) {
     x.fillText(v * 100 + '', v === 1 ? 4 : v ? 14 : 24, Y(v) + 7);
   }
   for (const m of [15, 30, 45, 60, 75, 90]) x.fillText(m + "'", X(m * 60) - 14, H_ - 8);
-  const pts = r.line.concat([[st.v.M.t, st.res === 'W' ? 1 : 0]]);
+  const pts = b.line.concat([[b.T, b.res === 'W' ? 1 : 0]]);
   x.strokeStyle = '#69d39c';
   x.lineWidth = 5;
   x.lineJoin = 'round';
@@ -1713,22 +1859,21 @@ function graph(c, r) {
     const [a, b] = [pts[k - 1], pts[k]];
     return b[0] > a[0] ? a[1] + ((b[1] - a[1]) * (t - a[0])) / (b[0] - a[0]) : b[1];
   };
-  for (const g of st.goals) {
-    const mine = g.s === st.me;
+  for (const [gt, mine] of b.gl) {
     x.fillStyle = mine ? '#fff' : '#ff8a7d';
     x.beginPath();
-    x.arc(X(g.e[0]), Y(at(g.e[0])), 9, 0, 7);
+    x.arc(X(gt), Y(at(gt)), 9, 0, 7);
     x.fill();
   }
-  for (const o of r.out) {
+  for (const o of b.out) {
     x.fillStyle = '#ffd35c';
-    const a = X(o.t),
-      b = Y(at(o.t));
+    const a = X(o),
+      q = Y(at(o));
     x.beginPath();
-    x.moveTo(a, b - 12);
-    x.lineTo(a + 11, b);
-    x.lineTo(a, b + 12);
-    x.lineTo(a - 11, b);
+    x.moveTo(a, q - 12);
+    x.lineTo(a + 11, q);
+    x.lineTo(a, q + 12);
+    x.lineTo(a - 11, q);
     x.fill();
   }
 }

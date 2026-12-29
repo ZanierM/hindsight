@@ -19,7 +19,7 @@ export function fresh(l) {
     p = ok.length ? ok : l,
     s = p[Math.floor(U() * p.length)];
   h.push(id(s));
-  if (h.length > 90) h.splice(0, h.length - 90);
+  if (h.length > 240) h.splice(0, h.length - 240);
   return s;
 }
 const TEN = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve'],

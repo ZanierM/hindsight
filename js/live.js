@@ -286,7 +286,7 @@ export function make(id, k, xi, tac, sub, seed, plain) {
   );
   X.forEach((x, s) =>
     x.forEach((i, j) => {
-      M.frag[s * 11 + j] = i < 0 ? 1 : frail(i);
+      M.frag[s * 11 + j] = i < 0 ? 1 : frail(i) * (s === me ? hook.tough?.() || 1 : 1);
       M.hot[s * 11 + j] = i < 0 ? 1 : heat(i);
     })
   );

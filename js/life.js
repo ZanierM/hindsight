@@ -874,7 +874,7 @@ export function night() {
   /* people get hurt on training pitches too, about four times for every six in a match */
   for (const c of G.clubs) {
     if (c.lg === 'OUT' || R() > G.sq[c.id].length * 0.0012 * (isMe(c.id) ? TRAIN.inj : 1)) continue;
-    const l = G.sq[c.id].filter(i => P.inj[i] <= G.day);
+    const l = G.sq[c.id].filter(i => P.inj[i] <= G.day && !(isMe(c.id) && TRAIN.skip?.(i)));
     let t = 0;
     const w = l.map(i => (t += frail(i)));
     const r = R() * t,

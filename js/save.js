@@ -264,6 +264,8 @@ export function cloudSoon(now) {
 async function push() {
   const G = S.G;
   if (!cl || !G?.my || pushing || G.at === lastAt) return;
+  /* nor is it one in the cloud */
+  if (S.live) return void cloudSoon();
   pushing = true;
   try {
     const at = G.at,

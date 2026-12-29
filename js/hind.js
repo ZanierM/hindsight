@@ -41,6 +41,15 @@ function unplug() {
   out.clear();
   pump();
 }
+/* a phone that's been in a pocket for ten minutes thinks everything's late. Give it another go before giving up on the laptops, and then do
+   it by hand: nobody's match report should go in the bin for that */
+function wait(j) {
+  j.t = setTimeout(() => {
+    if (!out.has(j.id)) return;
+    j.late = (j.late || 0) + 1;
+    j.late < 4 ? wait(j) : unplug();
+  }, 60000);
+}
 function settle(i, err, r) {
   const j = out.get(i);
   if (!j) return;
@@ -74,15 +83,21 @@ function pump() {
       j.x = x;
       x.n++;
       out.set(j.id, j);
-      j.t = setTimeout(() => settle(j.id, new Error('slow')), 60000);
+      wait(j);
       x.w.postMessage({ id: j.id, ...j.d });
     }
 }
+/* the match report can wait while you're asking him something about the next one */
 const send = d =>
   new Promise((y, z) => {
-    line.push({ id: ++id, d, y, z });
+    const j = { id: ++id, d: { ...d, tg: undefined }, tg: d.tg, y, z };
+    d.tg ? line.push(j) : line.unshift(j);
     pump();
   });
+/* put it down. Anything on that pile goes in the bin, and whatever's already on a laptop finishes and is ignored */
+export function halt(tg) {
+  for (let k = line.length - 1; k >= 0; k--) if (line[k].tg === tg) line.splice(k, 1)[0].z(new Error('stopped'));
+}
 const LISTS = new Set(['pt', 'wp', 'dp']);
 function join(l) {
   const r = { ...l[0] };
@@ -148,8 +163,8 @@ export async function pair(a, b, me, cup, o = {}, tick) {
   for (const m of [240, 320, 440, 600]) {
     if (n && n + m > max) break;
     const [x, y] = await Promise.all([
-      run({ M: a, n: m, seed: seed + n * 7919, k: me }, (d, t) => tick?.(d, t)),
-      run({ M: b, n: m, seed: seed + n * 7919, k: me })
+      run({ M: a, n: m, seed: seed + n * 7919, k: me, tg: o.tg }, (d, t) => tick?.(d, t)),
+      run({ M: b, n: m, seed: seed + n * 7919, k: me, tg: o.tg })
     ]);
     A = A ? join([A, x]) : x;
     B = B ? join([B, y]) : y;
@@ -436,8 +451,8 @@ export function plans(v, M0) {
 const short_ = i => last(i);
 
 // ---------- during: how it stands, and what it would be if nobody had scored
-export async function stands(M, me, cup, n = 300, tick, seed = 5) {
-  const r = await run({ M: slim(M), n, seed, k: me }, tick),
+export async function stands(M, me, cup, n = 300, tick, seed = 5, tg) {
+  const r = await run({ M: slim(M), n, seed, k: me, tg }, tick),
     [w, sw] = about(r.wp),
     [d] = about(r.dp),
     [p, sp] = about(worth(r, cup));
@@ -450,27 +465,27 @@ export const even = M => {
 };
 
 // ---------- afterwards: every decision, with and without
-export async function look(marks, snaps, me, cup, pre = [], tick) {
+export async function look(marks, snaps, me, cup, pre = [], tick, tg) {
   const jobs = marks.length + Math.max(0, pre.length - 1) + 1;
   let done = 0;
   const step = (d, t) => tick?.((done + d / t) / jobs);
   const o = { pre: [], out: [], line: [], n: 0 };
   /* the plan you went out with, one change at a time from the plan Pat would have used. The parts add up to the whole */
   for (let k = 1; k < pre.length; k++) {
-    const r = await pair(pre[k - 1].M, pre[k].M, me, cup, { seed: 31, max: 560 }, step);
+    const r = await pair(pre[k - 1].M, pre[k].M, me, cup, { seed: 31, max: 560, tg }, step);
     o.pre.push({ ...r, k: pre[k].k, what: pre[k].what, x: pre[k].x });
     o.n += r.n * 2;
     done++;
   }
   for (let k = 0; k < marks.length; k++) {
     const m = marks[k],
-      r = await pair(slim(m.a), slim(m.b), me, cup, { seed: 99 + k * 17, max: marks.length > 7 ? 560 : 1000 }, step);
+      r = await pair(slim(m.a), slim(m.b), me, cup, { seed: 99 + k * 17, max: marks.length > 7 ? 560 : 1000, tg }, step);
     o.out.push({ ...r, k, kind: m.kind, x: m.x, what: m.what, t: m.t, half: m.half, g: m.g });
     o.n += r.n * 2;
     done++;
   }
   for (const s of snaps) {
-    const x = await stands(s.M, me, cup, s.g ? 100 : 60);
+    const x = await stands(s.M, me, cup, s.g ? 100 : 60, null, 5, tg);
     o.line.push([s.t, x.w, x.d, x.p, s.g || 0]);
     o.n += x.n;
   }

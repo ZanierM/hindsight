@@ -470,7 +470,7 @@ export function weekly() {
     const to = clamp(63 + sum(why(i).map(w => w.v)), 8, 94);
     P.mor[i] = clamp(Math.round(P.mor[i] + (to - P.mor[i]) * 0.24), 5, 98);
     /* how he's trained. It goes on the wall, and a little of it goes on the pitch */
-    if (P.inj[i] > G.day) delete (r.tr ||= {})[i];
+    if (P.inj[i] > G.day || G.drl?.skip?.[i]) delete (r.tr ||= {})[i];
     else {
       const v = clamp(
         6.4 +

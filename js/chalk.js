@@ -6,6 +6,7 @@ import { $, $$, esc, act, slip, shut, toast, cloth, dress, bar, posS } from './u
 import { KEYS, merged } from './live.js';
 import { ROLES, ASKS, rolesFor, roleOf, plain, asksFor, suitsRole, howGood, natural } from './roles.js';
 import * as DR from './drill.js';
+import * as GR from './grass.js';
 import * as PA from './pat.js';
 import * as Z from './season.js';
 import * as Save from './save.js';
@@ -296,14 +297,16 @@ const weekTab = () => {
   const D = DR.dr(),
     g = DR.grasp(),
     lv = (l, x, a, b) => `<p class="know"><span>${l}</span>${bar(x, a, b)}<b>${Math.round(x)}</b></p>`;
-  return `<div class="paper weeks">${Object.entries(DR.WEEK)
-    .map(
-      ([k, w]) =>
-        `<button class="pick" data-a="wk:${k}" aria-pressed="${D.wk === k}"><span>${esc(w.n)}<br><small class="soft" style="font-weight:450">${esc(w.d)}</small></span></button>`
-    )
-    .join(
-      ''
-    )}</div><div class="paper grp"><h3 class="sub">Where that's got them</h3>${lv('The plan', g, 45, 70)}${lv('Set pieces, going forward', D.sa, 38, 58)}${lv('Set pieces, at the back', D.sd, 38, 58)}${lv('Lungs', D.leg, 38, 58)}</div>`;
+  return GR.week(
+    `<div class="paper weeks">${Object.entries(DR.WEEK)
+      .map(
+        ([k, w]) =>
+          `<button class="pick" data-a="wk:${k}" aria-pressed="${D.wk === k}"><span>${esc(w.n)}<br><small class="soft" style="font-weight:450">${esc(w.d)}</small></span></button>`
+      )
+      .join(
+        ''
+      )}</div><div class="paper grp"><h3 class="sub">Where that's got them</h3>${lv('The plan', g, 45, 70)}${lv('Set pieces, going forward', D.sa, 38, 58)}${lv('Set pieces, at the back', D.sd, 38, 58)}${lv('Lungs', D.leg, 38, 58)}</div>`
+  );
 };
 const man = (i, k, sl) => {
   const [x, y] = at(k);

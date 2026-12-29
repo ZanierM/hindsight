@@ -100,6 +100,7 @@ import * as TY from './trays.js';
 import * as BF from './brief.js';
 import * as OF from './office.js';
 import * as HB from './hub.js';
+import * as SH from './shop.js';
 import { about, howMany, TR, trait, known } from './mind.js';
 export const V = {
   tab: 'desk',
@@ -172,7 +173,7 @@ export function desk() {
           .map(a => `<img src="img/cup_${a}.webp" alt="">`)
           .join('')}</div>`
       : '<img class="keys" src="img/keys.webp" alt="" width="300" height="296">'
-  }</button><button class="thing lap hs" data-a="hs"><h3>Hindsight</h3><p>${G.hs.n ? `Your calls: ${sgn(G.hs.pts)} points this season` : 'Nish is waiting for you to make a decision'}</p>${big && lc ? `<p style="margin-top:6px">Last one: ${esc(lc.w)}, ${sgn2(lc.d)}</p>` : ''}</button></div></section>`),
+  }</button><button class="thing lap hs" data-a="hs"><h3>Hindsight</h3>${S.job ? `<p id="hqp">Nish is on the last match: ${Math.round(S.job.p * 100)}%</p>` : G.rdy ? '<p><b>The report’s ready</b></p>' : ''}<p>${G.hs.n ? `Your calls: ${sgn(G.hs.pts)} points this season` : 'Nish is waiting for you to make a decision'}</p>${big && lc ? `<p style="margin-top:6px">Last one: ${esc(lc.w)}, ${sgn2(lc.d)}</p>` : ''}</button></div></section>`),
     pics()
   );
 }
@@ -211,7 +212,7 @@ act.mail = id => {
   if (!m.ch) m.read = 1;
   const rep = m.rep && m.i != null ? report(m.i) : '';
   slip(
-    `<div class="from"><b>${esc(G_.who(m.from))}</b><span style="margin-right:42px">${fmt(m.d)}</span></div><h2 style="margin-top:8px">${esc(m.t)}</h2><div class="body">${esc(m.b)}</div>${rep}${m.said ? `<div class="said">${m.said[0] ? `<b>${esc(m.said[0])}</b>` : ''}${esc(m.said[1])}</div>` : m.ch ? `<p class="soft" style="margin-top:12px;font-size:14px">${wants(m)}.</p><div style="margin-top:4px">${m.ch.map((c, k) => `<button class="pick" data-a="ans:${m.id}:${k}">${esc(c[0])}</button>`).join('')}</div>` : ''}<div class="btns">${m.i != null && !m.rep ? `<button class="btn alt sm" data-a="man:${m.i}">Look at ${esc(last(m.i))}</button>` : ''}${m.rep ? `<button class="btn sm" data-a="man:${m.i}">See him, and make an offer</button>` : ''}${m.bid != null && m.ch && !m.done && !G.bids.find(b => b.id === m.bid)?.rel ? `<button class="btn sm" data-a="hag:${m.bid}">Talk terms</button>` : ''}${m.go === 'deal' ? `<button class="btn sm" data-a="deal:${m.i}">Carry on</button>` : ''}${m.nx ? `<button class="btn sm" data-a="mail:${m.nx}">Go on</button>` : ''}${m.go === 'kids' && G.me >= 0 ? '<button class="btn sm" data-a="kids">The young ones</button>' : ''}${m.go === 'reg' && WD.canList() ? '<button class="btn sm" data-a="reg">See the list</button>' : ''}${m.up && m.done ? '<button class="btn sm" data-a="upstairs">Go upstairs</button>' : ''}${m.go === 'contracts' ? '<button class="btn sm" data-a="contracts">Talk contracts</button>' : ''}${m.go === 'year' ? `<button class="btn sm" data-a="year:${m.yr}">See the season</button>` : ''}${m.ids ? m.ids.map(i => `<button class="btn alt sm" data-a="man:${i}">${esc(name(i))}, ${PNAME[POS[G.P.p1[i]]].toLowerCase()}</button>`).join('') : ''}${m.vw ? '<button class="btn alt sm" data-a="vows">What you’ve promised</button>' : ''}</div>${HB.foot(m)}`,
+    `<div class="from"><b>${esc(G_.who(m.from))}</b><span style="margin-right:42px">${fmt(m.d)}</span></div><h2 style="margin-top:8px">${esc(m.t)}</h2><div class="body">${esc(m.b)}</div>${rep}${m.said ? `<div class="said">${m.said[0] ? `<b>${esc(m.said[0])}</b>` : ''}${esc(m.said[1])}</div>` : m.ch ? `<p class="soft" style="margin-top:12px;font-size:14px">${wants(m)}.</p><div style="margin-top:4px">${m.ch.map((c, k) => `<button class="pick" data-a="ans:${m.id}:${k}">${esc(c[0])}</button>`).join('')}</div>` : ''}<div class="btns">${m.i != null && !m.rep ? `<button class="btn alt sm" data-a="man:${m.i}">Look at ${esc(last(m.i))}</button>` : ''}${m.rep ? `<button class="btn sm" data-a="man:${m.i}">See him, and make an offer</button>` : ''}${m.bid != null && m.ch && !m.done && !G.bids.find(b => b.id === m.bid)?.rel ? `<button class="btn sm" data-a="hag:${m.bid}">Talk terms</button>` : ''}${m.go === 'deal' ? `<button class="btn sm" data-a="deal:${m.i}">Carry on</button>` : ''}${m.nx ? `<button class="btn sm" data-a="mail:${m.nx}">Go on</button>` : ''}${m.go === 'kids' && G.me >= 0 ? '<button class="btn sm" data-a="kids">The young ones</button>' : ''}${m.go === 'reg' && WD.canList() ? '<button class="btn sm" data-a="reg">See the list</button>' : ''}${m.up && m.done ? '<button class="btn sm" data-a="upstairs">Go upstairs</button>' : ''}${m.go === 'contracts' ? '<button class="btn sm" data-a="contracts">Talk contracts</button>' : ''}${m.go === 'year' ? `<button class="btn sm" data-a="year:${m.yr}">See the season</button>` : ''}${m.ids ? m.ids.map(i => `<button class="btn alt sm" data-a="man:${i}">${esc(name(i))}, ${PNAME[POS[G.P.p1[i]]].toLowerCase()}</button>`).join('') : ''}${m.go === 'revs' ? '<button class="btn sm" data-a="revs">All of them</button>' : ''}${m.vw ? '<button class="btn alt sm" data-a="vows">What you’ve promised</button>' : ''}</div>${HB.foot(m)}`,
     {
       cls: 'k-' + keyOf(m),
       done: () => {
@@ -281,6 +282,8 @@ act.tea = () => {
 export function headlines() {
   const G = S.G,
     o = [];
+  /* a long one, about something that took years */
+  if (G.retro && G.day - G.retro.d < 4) o.push({ d: G.day + 1, h: G.retro.h, p: G.retro.p.join(' '), long: 1 });
   const A = c => C(c)?.s || '',
     my = G.me >= 0 ? C(G.me).lg : G.my.clubs.length ? C(G.my.clubs.at(-1).c).lg : 'ENG1',
     near = c => C(c)?.lg === my || (C(c)?.rep || 0) > 79;
@@ -856,7 +859,7 @@ const LEAF = {
     const B = LG.book(),
       one = (e, k, w) =>
         `<details class="dec"><summary><span>${esc(e.w)}<br><small class="soft">${esc(e.t)}, ${esc(C(e.o)?.s || '')}, ${fmt(e.d)}</small></span><b class="${e.sure === 1 ? (e.e > 0 ? 'good' : 'bad') : ''}">${sgn2(e.e)}</b></summary><p>${esc(e.said || 'He only keeps the words for the last thirty.')}</p></details>`;
-    return `${B.best.length ? `<h3 class="sub" style="color:#fff">Your best calls</h3>${B.best.slice(0, 3).map(one).join('')}` : ''}${B.worst.length ? `<h3 class="sub" style="color:#fff">Your worst</h3>${B.worst.slice(0, 3).map(one).join('')}` : ''}<h3 class="sub" style="color:#fff">Lately</h3>${B.d.slice(0, 16).map(one).join('') || '<p class="empty">No decisions yet. Shout something. Change something. He\'ll be watching.</p>'}`;
+    return `<div class="btns two"><button class="btn alt sm" data-a="rep">The reports</button><button class="btn alt sm" data-a="eyes">In pictures</button></div>${S.job ? `<p style="margin-top:10px" id="hqp">Nish is on the last match: ${Math.round(S.job.p * 100)}%</p><button class="chip" data-a="hqstop">Tell him not to bother</button>` : ''}${B.best.length ? `<h3 class="sub" style="color:#fff">Your best calls</h3>${B.best.slice(0, 3).map(one).join('')}` : ''}${B.worst.length ? `<h3 class="sub" style="color:#fff">Your worst</h3>${B.worst.slice(0, 3).map(one).join('')}` : ''}<h3 class="sub" style="color:#fff">Lately</h3>${B.d.slice(0, 16).map(one).join('') || '<p class="empty">No decisions yet. Shout something. Change something. He\'ll be watching.</p>'}`;
   }
 };
 /* the same positions he's seen a thousand times, and what you got out of them */
@@ -874,6 +877,8 @@ const sits = y => {
     : '';
 };
 act.hs = () => {
+  /* he's just finished: that's what you came for */
+  if (S.G.rdy && S.G.reps?.length) return act.rep('0');
   const on = $('.slip .hsb');
   slip(
     `<div class="lap hsb"><h3 style="font-size:24px">Hindsight</h3><div class="seg" role="group" style="margin-top:10px">${[
@@ -1141,7 +1146,7 @@ act.man = i => {
   ${mine || c < 0 ? '' : ''}<h3 class="sub">Contract</h3><p>${c < 0 ? "None. He's free, and he's warm." : `${mine || k > 1 ? money(P.wage[i]) + ' a week, until' : 'Until'} June ${2000 + P.end[i]}${(mine || out) && yrsLeft(i) < 0.6 ? '. <b class="bad">Nearly up</b>' : ''}`}</p>${small(i, mine, out)}${out ? loan_(i) : ''}
   ${who_(i, mine)}
   ${HB.tale(i)}
-  <div class="btns">${G.me < 0 ? '' : out ? `<button class="btn sm" data-a="talk:${i}">Offer him a new contract</button>${W.windowOpen() ? `<button class="btn alt sm" data-a="recall:${i}">Call him back</button>` : `<p class="soft" style="text-align:center">You can call him back when the window opens${month(G.day) > 8 ? ' in January' : ' on 1 July'}.</p>`}` : away ? `<button class="btn alt sm" data-a="star:${i}">${G.short.includes(i) ? 'Off your list' : 'Add to your list'}</button><p class="soft" style="text-align:center">He's out on loan, so nobody can buy him until the summer.</p>` : mine ? (P.par[i] >= 0 ? '' : `<div class="btns two" style="margin:0"><button class="btn sm" data-a="word:${i}">Have a word</button><button class="btn sm" data-a="talk:${i}">New contract</button></div><div class="btns two" style="margin:0"><button class="btn alt sm" data-a="lst:${i}">${P.lst[i] ? 'Take him off the market' : 'Put him up for sale'}</button><button class="btn alt sm" data-a="lout:${i}">Send him on loan</button></div>${age(i) < 22 ? `<button class="btn alt sm" data-a="kid:${i}">What he's working on</button>` : ''}<button class="btn alt sm" data-a="rel:${i}">Let him go</button>`) : `${of ? `<button class="btn sm" data-a="deal:${i}">Your offer: ${['waiting', 'they want more', 'accepted', '', '', '', '', '', 'turned down'][of.st] || ''}</button>` : `<button class="btn sm" data-a="deal:${i}">${c < 0 ? 'Talk to him' : 'Make an offer'}</button>`}${DL.clause(i)?.bb?.c === G.me && W.windowOpen() ? `<button class="btn sm" data-a="fetch:${i}" ${DL.clause(i).bb.f > C(G.me).bud ? 'disabled' : ''}>Buy him back for ${money(DL.clause(i).bb.f)}</button>` : ''}<button class="btn alt sm" data-a="three:${i}">Ask Pat, Frank and Nish</button><div class="btns two" style="margin:0"><button class="btn alt sm" data-a="scout:${i}" ${sc || (k > 1 && !SC.again(i)) ? 'disabled' : ''}>${sc ? `${SC.MEN[sc.s ?? 0].n} is on the way` : k > 1 ? (SC.again(i) ? 'Send another cousin' : "We've seen him") : 'Send somebody to look'}</button><button class="btn alt sm" data-a="star:${i}">${G.short.includes(i) ? 'Off your list' : 'Add to your list'}</button></div>`}</div>`);
+  <div class="btns">${G.me < 0 ? '' : out ? `<button class="btn sm" data-a="talk:${i}">Offer him a new contract</button>${W.windowOpen() ? `<button class="btn alt sm" data-a="recall:${i}">Call him back</button>` : `<p class="soft" style="text-align:center">You can call him back when the window opens${month(G.day) > 8 ? ' in January' : ' on 1 July'}.</p>`}` : away ? `<button class="btn alt sm" data-a="star:${i}">${G.short.includes(i) ? 'Off your list' : 'Add to your list'}</button><p class="soft" style="text-align:center">He's out on loan, so nobody can buy him until the summer.</p>` : mine ? (P.par[i] >= 0 ? '' : `<div class="btns two" style="margin:0"><button class="btn sm" data-a="word:${i}">Have a word</button><button class="btn sm" data-a="talk:${i}">New contract</button></div><div class="btns two" style="margin:0"><button class="btn alt sm" data-a="lst:${i}">${P.lst[i] ? 'Take him off the market' : 'Put him up for sale'}</button><button class="btn alt sm" data-a="lout:${i}">Send him on loan</button></div>${age(i) < 22 ? `<button class="btn alt sm" data-a="kid:${i}">What he's working on</button>` : ''}<button class="btn alt sm" data-a="rel:${i}">Let him go</button>`) : `${of ? `<button class="btn sm" data-a="deal:${i}">Your offer: ${['waiting', 'they want more', 'accepted', '', '', '', '', '', 'turned down'][of.st] || ''}</button>` : `<button class="btn sm" data-a="deal:${i}">${c < 0 ? 'Talk to him' : 'Make an offer'}</button>`}${DL.clause(i)?.bb?.c === G.me && W.windowOpen() ? `<button class="btn sm" data-a="fetch:${i}" ${DL.clause(i).bb.f > C(G.me).bud ? 'disabled' : ''}>Buy him back for ${money(DL.clause(i).bb.f)}</button>` : ''}<button class="btn alt sm" data-a="three:${i}">Ask Pat, Frank and Nish</button><div class="btns two" style="margin:0"><button class="btn alt sm" data-a="scout:${i}" ${sc || (k > 1 && !SC.again(i)) ? 'disabled' : ''}>${sc ? `${SC.MEN[sc.s ?? 0].n} is on the way` : k > 1 ? (SC.again(i) ? 'Send another cousin' : "We've seen him") : 'Send somebody to look'}</button><button class="btn alt sm" data-a="star:${i}">${G.short.includes(i) ? 'Off your list' : 'Add to your list'}</button></div>`}${G.me < 0 ? '' : `<button class="btn alt sm" data-a="cmpadd:${i}">Put him next to somebody</button>`}</div>`);
 };
 act.star = i => {
   const s = S.G.short,
@@ -1601,6 +1606,7 @@ act.knee = w => {
   const i = D.i,
     o = G_.offerFor(i),
     m = WD.medical(i);
+  if (!o) return;
   if (w === 'no') {
     S.G.offers = S.G.offers.filter(x => x !== o);
     delete S.G.talk['t' + i];
@@ -1656,7 +1662,9 @@ const mrow = (i, x = '') => {
 const rows = a => (a.length ? `<div class="rows">${a.join('')}</div>` : '');
 const shopping = () => {
   const l = S.G.short;
-  return l.length ? rows(l.map(i => mrow(i))) : '<p class="empty">Your list is empty. Add players from their page.</p>';
+  return l.length
+    ? `${l.length > 1 ? `<button class="btn alt sm" data-a="cmp:${l.slice(0, 3).join('.')}">Put ${l.length > 2 ? 'the first three' : 'them'} side by side</button>` : ''}${rows(l.map(i => mrow(i)))}`
+    : '<p class="empty">Your list is empty. Add players from their page.</p>';
 };
 /* what's on the go, and what's done */
 const dealing = () => {
@@ -1735,6 +1743,7 @@ export function market(keep) {
       rows((G.finds || []).filter(i => G.P.club[i] !== G.me).map(i => mrow(i))) ||
       '<p class="empty">Frank hasn\'t found anybody you can afford. He\'s found a lovely café.</p>'
     }<h3 class="sub">Send him after somebody in particular</h3><div class="chips">${POS.map((p, j) => `<button class="chip" data-a="want:${j}">${PNAME[p]}</button>`).join('')}</div>${whereabouts()}`;
+  else if (s === 'wall') b = SH.wall();
   else if (s === 'list') b = shopping();
   else if (s === 'deals') b = dealing();
   else {
@@ -1746,6 +1755,7 @@ export function market(keep) {
     `<div class="sheetpage duo ${wood()}"><div class="paper pane"><div class="head"><h1>Transfers</h1><p>${G.embargo ? '<b class="bad">Not allowed to buy</b>' : `${money(k.bud)} to spend`}<br>${G_.deadlineDay() ? `<b class="bad">Shuts at 11 tonight</b>` : open ? `Shuts ${dl < 1 ? 'today' : `in ${plural(dl, 'day')}`}` : `Shut until ${month(G.day) < 7 ? '1 July' : '1 January'}`}</p></div>${seg(
       'mk',
       [
+        ['wall', 'Needs'],
         ['frank', 'Frank'],
         ['find', 'Search'],
         ['list', 'Your list'],
@@ -2313,6 +2323,8 @@ act.tabre = () => {
 act.week = () => {
   act.toboard();
   act.ctab('week');
+  /* the week's underneath the board on a small screen, so go down to it */
+  setTimeout(() => $('[data-a="ctab:week"]')?.parentElement.scrollIntoView({ block: 'center' }), 60);
 };
 export function refresh() {
   ({ desk, team, mkt: market, wld: world })[V.tab]?.(true);

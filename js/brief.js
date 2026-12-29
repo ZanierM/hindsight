@@ -198,6 +198,19 @@ export function items() {
   const legs = sum(me.map(i => P.fit[i])) / (me.length || 1);
   if (legs < 78 && !G_.summer()) add(3.3, 'They’re heavy-legged', 'An easier week would do them good.', 'week', 'train');
   else if (G_.coh() < 42 && !G_.summer()) add(2.8, 'They don’t know this shape yet', `${DR.inWords(G_.coh())}`, 'week', 'train');
+  const tr = DR.dr().rp;
+  if (tr && G.day - tr.d < 2 && (tr.hurt.length || tr.up.length || tr.b.g - tr.a.g > 3))
+    add(
+      2.9,
+      'How they trained last week',
+      tr.hurt.length
+        ? `${and(tr.hurt.map(last))} got hurt.`
+        : tr.up.length
+          ? `${and(tr.up.slice(0, 2).map(last))} came on.`
+          : 'They know the plan better.',
+      'trrep',
+      'train'
+    );
   if (!f) add(4, 'Nothing to prepare for', 'The season’s over. Go home. I’ve got my coat on.', '', 'match');
   l.sort((a, b) => b.w - a.w);
   memo = { k: key, l };

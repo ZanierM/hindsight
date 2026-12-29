@@ -80,13 +80,14 @@ export function clip(h, p, w = 1) {
 }
 
 // ---------- the ones you bought
-export function bought(i, f) {
+export function bought(i, f, w) {
   const G = S.G,
     l = my().sg;
   l.push({
     i,
     n: name(i),
     f: f || 0,
+    w,
     d: G.day,
     c: G.me,
     a0: G.P.capps[i],

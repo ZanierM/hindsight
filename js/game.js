@@ -65,6 +65,8 @@ import * as VW from './vows.js';
 import * as DY from './diary.js';
 import * as SD from './side.js';
 import * as TR from './trays.js';
+import * as TL from './tales.js';
+import * as ND from './needs.js';
 import * as DR from './drill.js';
 import './foe.js';
 import * as DL from './deal.js';
@@ -666,7 +668,8 @@ export function fx(f, m) {
   }
   RM.fx(f, m);
   if (f.a) AU.feel(f.a);
-  if (f.do) return (DO[f.do] || RM.DO[f.do] || WD.DO[f.do] || BR.DO[f.do] || CA.DO[f.do] || AU.DO[f.do])(m, f) || '';
+  if (f.do)
+    return (DO[f.do] || RM.DO[f.do] || WD.DO[f.do] || BR.DO[f.do] || CA.DO[f.do] || AU.DO[f.do] || TL.DO[f.do])(m, f) || '';
 }
 const scale = () => Math.max(400, Math.round(8e4 * Math.exp((C(S.G.me).rep - 82) * 0.11)));
 export const remember = (i, w, x) => {
@@ -871,7 +874,9 @@ function things() {
       big: 1
     });
   for (const x of G.today) {
-    if (x.k === 'left' && off.length > 1) continue;
+    if (x.k === 'left') DY.log(x.i, 'free');
+    /* a hundred matches deserves better than a joke about a vending machine. Sheila writes that one */
+    if (x.k === 'left' && (off.length > 1 || DY.tally(x.i)[0] >= 100)) continue;
     if (x.k === 'back') {
       if (P.ab[x.i] / 10 > W.levelOf(G.me) - 3)
         mail({
@@ -892,7 +897,7 @@ function things() {
                 : n < 60
                   ? `about ${WORD[Math.min(12, Math.round(n / 7))]} weeks`
                   : `${WORD[Math.min(12, Math.round(n / 30))]} months`;
-      if (P.ab[x.i] / 10 > W.levelOf(G.me) - 4 && n > 5)
+      if (P.ab[x.i] / 10 > W.levelOf(G.me) - 4 && n > 5 && n < 106)
         mail({
           from: 'anneke',
           t: `${last(x.i)} is out`,
@@ -959,6 +964,8 @@ function daily() {
     W.wipe();
   }
   MT.daily().forEach(mail);
+  ND.daily().forEach(mail);
+  TL.daily().forEach(mail);
   SC.daily().forEach(mail);
   doormat();
   window_();
@@ -1023,7 +1030,7 @@ function daily() {
   /* a day on the grass, unless there's a match. The morning after one is mostly baths */
   if (!matchToday()) {
     const w = DR.morning(Z.runOf(G.me, 1)[0]?.[0][0] === d - 1 ? 0.4 : 1);
-    if (w === 'five') {
+    if (w === 'five' || w === 'bond') {
       RM.fx({ sup: 0.22 });
       if (d % 2) for (const i of G.sq[G.me]) if (P.mor[i] < 78) P.mor[i]++;
     }
@@ -1550,6 +1557,7 @@ W.onMilestone(x => {
     };
     G.my.hon.unshift(h);
     for (const i of G.sq[G.me]) if (DY.tally(i)[0]) DY.log(i, 'won', h.n);
+    TL.won(h.n);
     RC.clip(
       `${C(G.me).s}: ${h.n}`,
       `${G.my.n} said it was all down to the players. The players said it was all down to the kit van.`,
@@ -1657,6 +1665,7 @@ function turn() {
   const ro_ = G.cp[lg]?.old?.t?.find(x => x[0] === G.me),
     pt_ = f && PS.turn(f, ro_ && { pts: ro_[7] }),
     rv_ = WR.letter();
+  if (L(k.lg)?.tier > L(lg)?.tier) mail(TL.grave.down());
   if (pt_) mail(pt_);
   if (rv_) mail(rv_);
   aim();
@@ -2104,7 +2113,7 @@ export function sign(i, wage, yrs, rel) {
     WD.payAgent(i, wage, yrs);
   }
   SC.bought(i);
-  if (!o?.loan) RC.bought(i, o?.T ? DL.total(o.T) : o?.fee || 0);
+  if (!o?.loan) RC.bought(i, o?.T ? DL.total(o.T) : o?.fee || 0, ND.why(i));
   WD.late_(i);
   MT.signed(i, o);
   G.offers = G.offers.filter(x => x.i !== i);
