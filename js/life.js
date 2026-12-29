@@ -11,6 +11,7 @@ import {
   hash,
   sum,
   D0,
+  setEpoch,
   START,
   POS,
   PI,
@@ -50,7 +51,33 @@ import {
   resetPool,
   fmt
 } from './core.js';
-import { SHAPES, STY, pickXI, power, quick, styleOf, stamp, HURT, avgRat, eff, goalsFor } from './squad.js';
+import * as DL from './deal.js';
+import * as OW from './owners.js';
+import * as KD from './kids.js';
+import * as RV from './rivals.js';
+import * as PS from './past.js';
+import * as WR from './wire.js';
+import * as SU from './summer.js';
+import * as RC from './records.js';
+import { trait } from './mind.js';
+import {
+  SHAPES,
+  STY,
+  pickXI,
+  power,
+  quick,
+  styleOf,
+  stamp,
+  HURT,
+  SOFT,
+  hurt,
+  frail,
+  avgRat,
+  eff,
+  goalsFor,
+  easing,
+  medical
+} from './squad.js';
 import * as Z from './season.js';
 
 const CC = {
@@ -114,9 +141,12 @@ export const country = cc => CC[cc] || cc,
   };
 
 // ---------- the world as it stood on Monday 28 December 2026, or on 1 July with nobody having kicked anything
-export function build(world, playersCsv, matchesCsv, seed = 1, t0 = START) {
+export function build(world, playersCsv, matchesCsv, seed = 1, t0 = START, old = null) {
+  setEpoch(old?.y);
   const fresh = t0 < START,
-    w = Object.fromEntries(world),
+    Y = old?.y || 2026,
+    w0 = Object.fromEntries(world),
+    w = old ? PS.dress(w0, old) : w0,
     P = newPeople(),
     G = (S.G = {
       v: 1,
@@ -142,12 +172,17 @@ export function build(world, playersCsv, matchesCsv, seed = 1, t0 = START) {
       deals: [],
       bids: [],
       mem: {},
-      year: 2026
+      year: Y,
+      ...(old ? { y0: Y, past: { id: old.id, real: old.real } } : {})
     });
   S.nat = w.nations;
   resetPool();
   G.clubs = w.clubs.map(([n, s, k, lg, kit, gr, cap, rep, cc], id) => ({ id, n, s, k, lg, kit, gr, cap, rep, cc }));
   G.sq = G.clubs.map(() => []);
+  if (old) {
+    playersCsv = PS.crowd(playersCsv, w, old);
+    matchesCsv = '';
+  }
   const rows = playersCsv.split('\n');
   for (let r = 1; r < rows.length; r++) {
     if (!rows[r]) continue;
@@ -200,7 +235,7 @@ export function build(world, playersCsv, matchesCsv, seed = 1, t0 = START) {
       cc: l.cc,
       m: [],
       teams: [...l.teams],
-      y: l.cal === 'S' ? 2027 : 2026,
+      y: l.cal === 'S' ? Y + 1 : Y,
       v: 1,
       done: 0
     };
@@ -248,9 +283,9 @@ export function build(world, playersCsv, matchesCsv, seed = 1, t0 = START) {
       }
     } else for (const [a, b] of u) Z.add(id, [Z.free(a, b, START + 12), a, b, -1, -1, 0]);
   }
-  for (const id in G.lg) if (G.lg[id].cal === 'S') Z.makeLeague(id, 2027);
+  for (const id in G.lg) if (G.cp[id] && (G.lg[id].cal === 'S' || old)) Z.makeLeague(id, G.lg[id].cal === 'S' ? Y + 1 : Y);
   Z.index();
-  if (fresh) for (const cc in Z.CUPS) Z.makeCup(cc, 2026);
+  if (fresh) for (const cc in Z.CUPS) Z.makeCup(cc, Y);
   // the real draws for the domestic cups
   const CID = {
     'FA Cup': 'FAC',
@@ -322,7 +357,8 @@ export function build(world, playersCsv, matchesCsv, seed = 1, t0 = START) {
     ymd(2027, 4, 27),
     ymd(2027, 5, 4)
   ];
-  for (const id in w.euro) {
+  if (old) for (const id in w.euro) Z.makeEurope(id, w.euro[id].teams, Y);
+  for (const id in old ? {} : w.euro) {
     const e = w.euro[id],
       q = (G.cp[id] = { id, name: Z.EUN[id], t: 'E', m: [], teams: [...e.teams], rd: [], y: 2026, v: 1, ko: eu });
     for (const [r, d, a, b, h, x] of e.res) q.m.push([d, a, b, fresh ? -1 : h, fresh ? -1 : x, r]);
@@ -332,6 +368,7 @@ export function build(world, playersCsv, matchesCsv, seed = 1, t0 = START) {
   if (fresh) fixClashes();
   for (const id of ['UCL', 'UEL', 'UECL']) Z.euroCheck(G.cp[id]);
   Z.index();
+  if (old) PS.settle(w, old);
   // managers, money, moods
   const rnk = {};
   for (const id in G.lg)
@@ -499,13 +536,28 @@ export function newManager(c, start) {
     const j = G.bench.findIndex(x => Math.abs(x.rep - c.rep) < 9);
     if (j >= 0 && chance(0.7)) m = G.bench.splice(j, 1)[0];
   }
-  m = m || { n: madeUp(nt), nat: nt, age: ri(36, 66), rep: Math.round(c.rep + gau(0, 4)), tag: pick(TAGS), won: 0 };
+  if (!m && !start) m = RV.oldBoy(c);
+  m = m || {
+    n: madeUp(nt),
+    nat: nt,
+    age: ri(36, 66),
+    rep: Math.round(c.rep + gau(0, 4)),
+    tag: pick(TAGS),
+    won: 0,
+    id: start ? RV.think() : WR.think(RV.think)
+  };
   m.f = best.f;
-  m.st = { ment: chance(0.6) ? 0 : t(), press: t(), line: t(), direct: t(), width: t(), tempo: t() };
+  /* what he believes comes with him. The rest is whatever he had for breakfast */
+  if (m.id) m.st = { ...RV.IDEAS[m.id].st, ment: RV.IDEAS[m.id].st.ment || (chance(0.7) ? 0 : t()) };
+  else m.st ||= { ment: chance(0.6) ? 0 : t(), press: t(), line: t(), direct: t(), width: t(), tempo: t() };
   m.since = start ? G.day - ri(20, 1500) : G.day;
   m.p = m.w = m.d = 0;
   c.mgr = m;
-  if (!start) c.sec = 66;
+  if (!start) {
+    c.sec = 66;
+    /* everybody runs about for the new man, for a while */
+    c.bz = Math.max(c.bz || 0, 0) * 0.3 + 0.7;
+  }
   return m;
 }
 export function odds(sec) {
@@ -562,9 +614,12 @@ function reckoning() {
     const q = G.cp[id],
       t = q?.final;
     if (!t || !Z.turns(id)) continue;
+    WR.judge(id, t);
     t.forEach((c, k) => {
       const x = C(c);
       if (isMe(c) || !x.mgr || x.mgr.care || x.lg !== id || G.day - x.mgr.since < 100) return;
+      /* it goes on his record, whoever's record it is */
+      x.mgr.rep = clamp((x.mgr.rep ?? x.rep) + clamp((x.exp - k - 1) * 0.35, -3, 4), 35, 95);
       const late = ((k + 1 - x.exp) * 20) / t.length,
         p = (late > 6 ? 0.5 : late > 3 ? 0.22 : 0) + ((q.dn || []).includes(c) ? 0.3 : 0) + (x.sec < 30 ? 0.2 : 0);
       if (chance(p)) vacate(x, 'sack');
@@ -608,7 +663,15 @@ function sackings() {
           c.sec = 66;
         } else {
           const m = newManager(c);
-          note({ k: 'hire', c: j.c, n: m.n, d: G.day });
+          note({ k: 'hire', c: j.c, n: m.n, d: G.day, ...(m.old ? { old: 1 } : {}) });
+          if (m.my) {
+            delete m.my;
+            (G.post ||= []).push({
+              from: m.n,
+              t: "I've got one of my own",
+              b: `${c.n} have given me the job. I've got an office, and a whistle, and I stood in front of them this morning and your voice came out. I even did the pause. ${m.id ? `We're going to ${RV.IDEAS[m.id].n.toLowerCase()}.` : ''} If we ever play you, I'll know what you're going to say at half-time. I might say it first.`
+            });
+          }
         }
       }
     }
@@ -728,7 +791,7 @@ export function playDay(skipMe = true) {
       agg = [f[4], f[3]];
       dec = true;
     }
-    const r = quick(m[1], m[2], { ko: dec, agg, neutral: m[6] === 'n', rest: 1 });
+    const r = quick(m[1], m[2], { ko: dec, agg, neutral: m[6] === 'n', rest: 1, id });
     const t = settle(id, k, r);
     done.add(id);
     out.push({ id, k, r, t });
@@ -766,6 +829,8 @@ const milestone = x => {
   hooks.forEach(f => f(x));
 };
 
+/* what sort of week your lot are having. Set on the training ground (drill.js) */
+export const TRAIN = { rec: 1, inj: 1, kids: 0 };
 export function night() {
   // the day turns over
   const G = S.G,
@@ -777,7 +842,18 @@ export function night() {
   for (let i = 0; i < G.np; i++)
     if (P.club[i] >= 0) {
       if (P.fit[i] < 100)
-        P.fit[i] = Math.min(100, P.fit[i] + (P.inj[i] > G.day ? 1 : 6 + (hash(i, 1) > 0.5 ? 1 : 0) - (age(i) > 32 ? 1 : 0)));
+        P.fit[i] = Math.min(
+          100,
+          P.fit[i] +
+            (P.inj[i] > G.day
+              ? 1
+              : Math.round((6 + (hash(i, 1) > 0.5 ? 1 : 0) - (age(i) > 32 ? 1 : 0)) * (isMe(P.club[i]) ? TRAIN.rec : 1)))
+        );
+      if (P.inj[i] && G.day - P.inj[i] < 17) {
+        /* legs come back slower than the man does */
+        const e = easing(i, G.day);
+        if (e) P.fit[i] = Math.min(P.fit[i], Math.round(94 - e * 2.6 - 8));
+      }
       if (P.inj[i] === G.day) {
         P.fit[i] = 72;
         if (isMe(P.club[i])) G.today.push({ k: 'back', i });
@@ -787,7 +863,7 @@ export function night() {
     sackings();
     const c = C(G.me);
     if (c) {
-      const wg = sum(G.sq[G.me].map(i => P.wage[i]));
+      const wg = DL.wageBill(G.me);
       c.bank -= wg;
       G.fin.wages += wg;
       const tv = tvMoney(c);
@@ -795,8 +871,26 @@ export function night() {
       G.fin.tv += tv;
     }
   }
+  /* people get hurt on training pitches too, about four times for every six in a match */
+  for (const c of G.clubs) {
+    if (c.lg === 'OUT' || R() > G.sq[c.id].length * 0.0012 * (isMe(c.id) ? TRAIN.inj : 1)) continue;
+    const l = G.sq[c.id].filter(i => P.inj[i] <= G.day);
+    let t = 0;
+    const w = l.map(i => (t += frail(i)));
+    const r = R() * t,
+      i = l[w.findIndex(x => x >= r)];
+    if (i == null) continue;
+    hurt(i, pick(SOFT));
+    if (isMe(c.id)) G.today.push({ k: 'pulled', i });
+  }
   if (windowOpen()) business();
-  if (d === 1) monthly();
+  if (w === 1) keepers();
+  if (d === 1) {
+    monthly();
+    OW.monthly();
+  }
+  if (m === 6 && d === 1) (G.post ||= []).push(...SU.begin());
+  if (G.it) (G.post ||= []).push(...SU.night());
   if (m === 6 && d === 6) reckoning();
   if (m === 7 && d === 1) newYear();
   if (m === 12 && d === 27) summerYear();
@@ -832,10 +926,42 @@ export const wageCap = c => {
   );
 };
 
+/* one goalkeeper is none goalkeepers, so somebody rings the academy. Yours is your own business */
+function keepers() {
+  const G = S.G,
+    P = G.P;
+  for (const c of G.clubs) {
+    if (c.lg === 'OUT' || isMe(c.id)) continue;
+    for (let n = G.sq[c.id].filter(i => P.p1[i] === 0).length; n < 2; n++) {
+      const lv = lvOf(c.id),
+        ab = lv - rf(5, 12),
+        nt = natOf(c.cc);
+      born({
+        name: madeUp(nt),
+        born: Math.round(G.day + 16983 - rf(17.5, 21) * 365),
+        nat: nt,
+        pos: [0],
+        ht: 184 + ri(0, 12),
+        club: c.id,
+        ab,
+        pot: ab + rf(2, 14),
+        end: year(G.day) - 2000 + 2,
+        flag: F.YOUTH
+      });
+    }
+  }
+}
 // ---------- growing and fading
 export function monthly() {
   const G = S.G,
     P = G.P;
+  for (const c of G.clubs) {
+    if (c.lg === 'OUT') continue;
+    const wd = WR.wind(c);
+    c.bz = clamp((c.bz || 0) * 0.86 + gau(0, 0.55), wd > 0 ? wd : -2.6, wd < 0 ? wd : 2.6);
+    /* somebody else's overdraft is somebody else's owner's problem. He pays it off, in the end */
+    if (!isMe(c.id) && c.bank < 0) c.bank = Math.round(c.bank * 0.62);
+  }
   for (let i = 0; i < G.np; i++) {
     const c = P.club[i];
     if (c < 0) continue;
@@ -847,14 +973,25 @@ export function monthly() {
     let d = 0;
     if (a < 30 && pot > ab) {
       const rate = a < 19 ? 0.115 : a < 21 ? 0.1 : a < 23 ? 0.078 : a < 25 ? 0.055 : 0.03;
-      d = (pot - ab) * rate * (0.45 + 0.75 * play + (k.tr - 50) * 0.006 + (P.mor[i] - 60) * 0.004);
+      /* the ones who turn up early and stay late get there. The other ones were going to be brilliant */
+      d =
+        (pot - ab) *
+        rate *
+        (0.45 + 0.75 * play + (k.tr - 50) * 0.006 + (P.mor[i] - 60) * 0.004) *
+        (1 + (trait(i, 'pro') + trait(i, 'eth') - 21) * 0.024) *
+        (isMe(c) ? KD.rate(i) : 1) *
+        /* an extra hour a day, when everybody else has gone in */
+        (a < 21 && isMe(c) ? 1 + 0.35 * TRAIN.kids : 1);
     }
-    const old = P.p1[i] === 0 ? 33.5 : P.p1[i] >= 7 ? 29.8 : 30.6;
-    if (a > old) d -= (a - old) * 0.088 + 0.06;
+    const old = (P.p1[i] === 0 ? 33.5 : P.p1[i] >= 7 ? 29.8 : 30.6) + KD.turns(i);
+    if (a > old) d -= ((a - old) * 0.088 + 0.06) * (1.21 - trait(i, 'pro') * 0.02);
     d += gau(0, 0.13);
     P.ab[i] = clamp(Math.round((ab + d) * 10), 300, Math.max(P.pot[i], Math.min(P.ab[i], 975)));
-    if (a > 24 && P.pot[i] > P.ab[i]) P.pot[i] -= Math.round((P.pot[i] - P.ab[i]) * 0.06);
-    if (a < 21 && chance(0.03)) P.pot[i] = clamp(P.pot[i] + Math.round(gau(0, 22)), P.ab[i], 975);
+    if (a > 24 && P.pot[i] > P.ab[i] && !(a < 27.5 && KD.late(i))) P.pot[i] -= Math.round((P.pot[i] - P.ab[i]) * 0.06);
+    if (a < 27.5) {
+      const w = KD.drift(i, a, play);
+      if (w) P.pot[i] = clamp(P.pot[i] + Math.round(gau(w * 10, 20)), Math.max(300, P.ab[i] - 10), 975);
+    }
     if (P.mor[i] > 66) P.mor[i]--;
     if (!isMe(c) && 2000 + P.end[i] <= year(G.day) + (month(G.day) > 6 ? 1 : 0) && chance(0.16) && P.par[i] < 0) {
       const lv = lvOf(c);
@@ -932,6 +1069,7 @@ function youth(c) {
     a = rf(15.8, 17.6),
     ab = clamp(pot - rf(11, 24), 30, 76);
   const nt = chance(0.86) ? natOf(c.cc) : ri(0, S.nat.length - 1);
+  const pt = WR.crop(nt) ? Math.min(94, pot + rf(0, 5)) : pot;
   const ex = { 1: [3], 2: [4], 3: [8], 4: [5], 5: [4], 6: [5], 7: [8], 8: [7], 9: [7] }[p] || [];
   return born({
     name: madeUp(nt),
@@ -942,7 +1080,7 @@ function youth(c) {
     ht: 172 + ri(0, 14) + (p === 0 || p === 2 ? 8 : 0),
     club: c.id,
     ab,
-    pot,
+    pot: pt,
     end: year(G.day) - 2000 + 3,
     wage: Math.max(120, roundW(fairWage(ab, c.lg, 17) * 0.5)),
     flag: F.YOUTH
@@ -971,7 +1109,7 @@ function contracts() {
       if (!(P.flag[i] & F.GONE) && P.since[i] < G.day - 330) gone(i);
       continue;
     }
-    if (P.par[i] >= 0 && P.back[i] <= G.day + 2) {
+    if (P.par[i] >= 0 && P.back[i] <= G.day + 2 && !DL.stay(i)) {
       const h = P.par[i];
       P.par[i] = -1;
       moveTo(i, h);
@@ -981,6 +1119,8 @@ function contracts() {
       ab = P.ab[i] / 10;
     if (a > 33.5 && chance((a - 32.5) * 0.13 + (ab < lvOf(c) - 7 ? 0.3 : 0) + (a > 38.5 ? 0.35 : 0)) && !(P.flag[i] & F.GONE)) {
       if (isMe(c)) G.today.push({ k: 'retire', i, n: name(i), c });
+      RV.hung(i);
+      RC.retired(i);
       if (P.capps[i] > 150 && ab > 70) note({ k: 'retire', n: name(i), d: G.day, c });
       gone(i);
       continue;
@@ -1060,6 +1200,9 @@ function fill() {
 export function resetSeason(ids) {
   const P = S.G.P;
   for (const i of ids) {
+    P.lap[i] = P.apps[i];
+    P.lrt[i] = P.apps[i] ? Math.round(P.rat[i] / P.apps[i]) : 0;
+    P.lgl[i] = P.gls[i];
     P.apps[i] = P.st[i] = P.mins[i] = P.gls[i] = P.ast[i] = P.yel[i] = P.red[i] = P.rat[i] = P.cs[i] = 0;
   }
 }
@@ -1098,8 +1241,27 @@ function movePairs(cc) {
   }
   return mv;
 }
+/* people get better at football every year, and so would the numbers until everybody was a hundred. The yardstick moves instead:
+   the best few thousand are as good on average as they were on the first day */
+function yardstick() {
+  const G = S.G,
+    P = G.P,
+    v = [];
+  for (let i = 0; i < G.np; i++) if (P.club[i] >= 0 && !(P.flag[i] & F.GONE)) v.push(P.ab[i]);
+  v.sort((a, b) => b - a);
+  const m = sum(v.slice(0, 3000)) / 3000;
+  G.yard ??= m;
+  const x = clamp(Math.round(m - G.yard), -6, 9);
+  if (!x) return;
+  for (let i = 0; i < G.np; i++) {
+    P.ab[i] = clamp(P.ab[i] - x, 300, 980);
+    P.pot[i] = clamp(P.pot[i] - x, P.ab[i], 980);
+  }
+  lvs = {};
+}
 function newYear() {
   // 1 July
+  yardstick();
   const G = S.G,
     y = year(G.day);
   if (Z.flips()) G.lg.USA1.cal = 'A';
@@ -1133,10 +1295,14 @@ function newYear() {
   fixClashes();
   repDrift();
   for (const c of G.clubs) {
-    c.bud = roundM(Math.max(budget(c), FLOOR[c.lg] || 0) * rf(0.8, 1.2) * (c.up === y ? 1.25 : 1));
+    c.bud = roundM(Math.max(budget(c), FLOOR[c.lg] || 0) * rf(0.8, 1.2) * (c.up === y ? 1.25 : 1) * OW.purse(c));
     c.sec = clamp(c.sec * 0.5 + 34, 30, 90);
+    /* a new season, and nobody knows who's going to click */
+    c.bz = gau(0, 1.15);
   }
+  DL.newYear();
   ranks();
+  WR.newYear(y, note);
   if (G.me >= 0 && L(C(G.me).lg)?.cal !== 'S') G.today.push({ k: 'newseason' });
 }
 function summerYear() {
@@ -1273,7 +1439,21 @@ export const ask = i => {
   );
 };
 /* people remember. It fades, but slowly */
-const FEEL = { kept: 0.14, broke: -0.32, cold: -0.2, blocked: -0.16, lowball: -0.16, hero: 0.05, renewed: 0.05, dropped: -0.03, released: -0.4, sold: -0.3 };
+const FEEL = {
+  kept: 0.14,
+  broke: -0.32,
+  cold: -0.2,
+  blocked: -0.16,
+  lowball: -0.16,
+  hero: 0.05,
+  renewed: 0.05,
+  captain: 0.06,
+  stripped: -0.12,
+  praise: 0.02,
+  dropped: -0.03,
+  released: -0.4,
+  sold: -0.3
+};
 export const feel = i =>
   clamp(sum((S.G.mem[i] || []).map(m => (FEEL[m[0]] || 0) * clamp(1.1 - (S.G.day - m[1]) / 1000, 0, 1))), -0.6, 0.3);
 const PULL = { ENG1: 3, ESP1: 1, ITA1: 1, GER1: 1 };
@@ -1294,9 +1474,11 @@ export const keen = (i, c) => {
   s += a > lv - 3 ? 0.1 : -0.18;
   if (a > lv + 7) s -= 0.25;
   if (isMe(c)) s += feel(i);
+  /* up is up, and some people would walk there. Others like it where they are */
+  if (o >= 0) s += (trait(i, 'amb') - 10.5) * 0.012 * Math.sign(name_(A) - name_(C(o))) - (trait(i, 'loy') - 10.5) * 0.009;
   return clamp(s, 0, 1);
 };
-export function transfer(i, c, fee, wage, yrs, loan) {
+export function transfer(i, c, fee, wage, yrs, loan, all) {
   const G = S.G,
     P = G.P,
     o = P.club[i];
@@ -1307,6 +1489,7 @@ export function transfer(i, c, fee, wage, yrs, loan) {
     return;
   }
   P.par[i] = -1;
+  if (o !== c) DL.sold(i, o, c, all || fee);
   if (o >= 0) {
     C(o).bud += Math.round(fee * 0.8);
     C(o).bank += fee;
@@ -1324,8 +1507,8 @@ export function transfer(i, c, fee, wage, yrs, loan) {
   P.flag[i] &= ~(F.WANTS | F.UNHAPPY);
   P.mor[i] = Math.max(P.mor[i], 68);
   moveTo(i, c);
-  if (fee > 0 || P.ab[i] > 700) {
-    G.deals.push([G.day, i, o, c, fee]);
+  if ((all || fee) > 0 || P.ab[i] > 700) {
+    G.deals.push([G.day, i, o, c, all || fee]);
     if (G.deals.length > 1500) G.deals.splice(0, 300);
   }
 }
@@ -1377,7 +1560,12 @@ function plan(c) {
     c.win = w;
     c.got = 0;
     c.out = 0;
-    c.plan = Math.max(0, Math.round((sm ? 4.9 + (t > 1 ? 1 : 0) + (t > 2 ? 2 : 0) + (c.up === year(G.day) ? 3.5 : 0) : 1.5) * cut + gau(0, sm ? 1.4 : 0.9)));
+    c.plan = Math.max(
+      0,
+      Math.round(
+        (sm ? 4.9 + (t > 1 ? 1 : 0) + (t > 2 ? 2 : 0) + (c.up === year(G.day) ? 3.5 : 0) : 1.5) * cut + gau(0, sm ? 1.4 : 0.9)
+      )
+    );
   }
   return c.plan - c.got;
 }
@@ -1419,11 +1607,15 @@ function need(c) {
   }
   return [b, bv];
 }
+/* one of their last two goalkeepers. He isn't going anywhere */
+const gloves = i => S.G.P.p1[i] === 0 && S.G.sq[S.G.P.club[i]].reduce((n, j) => n + (S.G.P.p1[j] === 0 ? 1 : 0), 0) < 3;
 /* too many coats and not enough pegs */
 function shed(c, lv) {
   const G = S.G,
     P = G.P,
-    s = G.sq[c.id].filter(i => P.par[i] < 0 && P.ab[i] / 10 < lv - 3.5 && age(i) > 20.5).sort((a, b) => P.ab[a] - P.ab[b]),
+    s = G.sq[c.id]
+      .filter(i => P.par[i] < 0 && P.ab[i] / 10 < lv - 3.5 && age(i) > 20.5 && !gloves(i))
+      .sort((a, b) => P.ab[a] - P.ab[b]),
     i = s[Math.floor(R() * Math.min(4, s.length))];
   if (i == null) return;
   const a = P.ab[i] / 10,
@@ -1431,7 +1623,15 @@ function shed(c, lv) {
   let w = null;
   for (let t = 0; t < 60 && !w; t++) {
     const x = G.clubs[Math.floor(R() * G.clubs.length)];
-    if (!isMe(x.id) && x.lg !== 'OUT' && x.id !== c.id && Math.abs(lvOf(x.id) - a) < 3 && G.sq[x.id].length < 27 && x.bud > f * 0.8) w = x;
+    if (
+      !isMe(x.id) &&
+      x.lg !== 'OUT' &&
+      x.id !== c.id &&
+      Math.abs(lvOf(x.id) - a) < 3 &&
+      G.sq[x.id].length < 27 &&
+      x.bud > f * 0.8
+    )
+      w = x;
   }
   if (w) {
     transfer(i, w.id, f, P.wage[i], ri(2, 3));
@@ -1442,7 +1642,20 @@ function shed(c, lv) {
     P.wage[i] = 0;
   }
 }
-function buy(c, ix) {
+/* a club that's short of somebody, and the somebody it would ring first */
+export function fancy() {
+  const G = S.G,
+    ix = byPos(),
+    my = G.me >= 0 ? C(G.me).lg : 'ENG1';
+  for (let n = 0; n < 60; n++) {
+    const c = G.clubs[Math.floor(R() * G.clubs.length)];
+    if (isMe(c.id) || c.lg === 'OUT' || c.lg === 'EUR' || (c.lg !== my && c.rep < 78) || G.sq[c.id].length > 28) continue;
+    const r = buy(c, ix, 1);
+    if (r) return r;
+  }
+  return null;
+}
+function buy(c, ix, look) {
   const G = S.G,
     P = G.P,
     lv = lvOf(c.id),
@@ -1456,7 +1669,8 @@ function buy(c, ix) {
   const [p, v] = need(c.id);
   if (p < 0 || (v < (full > 26 ? 2.2 : 0.6) && full > 22)) return;
   /* half the time look at who's for sale, half the time at who isn't */
-  const rich = c.bud > 5e7 ? 1.5 : 0;
+  const rich = c.bud > 5e7 ? 1.5 : 0,
+    like = RV.taste(c.mgr);
   let b = -1,
     bs = -1e9,
     bf = 0;
@@ -1475,16 +1689,23 @@ function buy(c, ix) {
         f = o < 0 ? 0 : ask(i);
       if (f > c.bud * 0.92) continue;
       if (o >= 0 && keen(i, c.id) < 0.42) continue;
+      if (isMe(o) && look) continue;
       if (isMe(o)) {
-        if (!(P.lst[i] ? chance(0.5) : chance(0.03))) continue;
+        /* a number written in his contract is a number somebody reads */
+        const r = DL.clause(i)?.rel;
+        if (!(P.lst[i] ? chance(0.5) : r && r < f * 1.02 && c.bud > r ? chance(0.4) : chance(0.03))) continue;
         offer(c.id, i);
         return;
       }
       if (o >= 0) {
         plan(C(o));
-        if (G.sq[o].length < 20 || (C(o).out || 0) > 5) continue;
+        if (G.sq[o].length < 20 || (C(o).out || 0) > 5 || gloves(i)) continue;
       }
-      const s = a + Math.max(0, P.pot[i] / 10 - a) * 0.28 - Math.max(0, g - 28.5) * 0.9 - (f / Math.max(1, c.bud)) * 2.6;
+      const s =
+        a +
+        Math.max(0, P.pot[i] / 10 - a) * (0.28 - like * 0.18) -
+        Math.max(0, g - 28.5 - like * 1.5) * 0.9 -
+        (f / Math.max(1, c.bud)) * 2.6;
       if (s > bs) {
         bs = s;
         b = i;
@@ -1492,8 +1713,14 @@ function buy(c, ix) {
       }
     }
   }
+  if (look) return b >= 0 && bs > lv - 3.5 && P.club[b] >= 0 ? { i: b, c: c.id } : null;
   if (b >= 0 && bs > lv - 3.5) {
     const o = P.club[b];
+    /* it was all done but the knee */
+    if (o >= 0 && chance(0.4) && medical(b).k > 1) {
+      note({ k: 'knee', c: c.id, i: b, d: G.day });
+      return;
+    }
     if (o >= 0) C(o).out = (C(o).out || 0) + 1;
     c.got++;
     transfer(
@@ -1514,7 +1741,16 @@ function lend() {
   const lv = lvOf(c.id),
     l = G.sq[c.id].filter(i => {
       const a = P.ab[i] / 10;
-      return P.par[i] < 0 && a < lv - 4 && a > lv - 22 && age(i) < 23.6 && age(i) > 17.4 && P.pot[i] / 10 > lv - 9 && G.day - (P.since[i] || -999) > 40;
+      return (
+        P.par[i] < 0 &&
+        a < lv - 4 &&
+        a > lv - 22 &&
+        age(i) < 23.6 &&
+        age(i) > 17.4 &&
+        P.pot[i] / 10 > lv - 9 &&
+        G.day - (P.since[i] || -999) > 40 &&
+        !gloves(i)
+      );
     });
   if (!l.length) return;
   const i = pick(l),
@@ -1529,7 +1765,8 @@ function berth(i) {
     h = P.par[i] >= 0 ? P.par[i] : P.club[i];
   for (let t = 0; t < 70; t++) {
     const x = G.clubs[Math.floor(R() * G.clubs.length)];
-    if (isMe(x.id) || x.id === h || x.lg === 'OUT' || x.lg === 'EUR' || (x.cc !== C(h).cc && t < 45) || G.sq[x.id].length > 27) continue;
+    if (isMe(x.id) || x.id === h || x.lg === 'OUT' || x.lg === 'EUR' || (x.cc !== C(h).cc && t < 45) || G.sq[x.id].length > 27)
+      continue;
     const lv = lvOf(x.id);
     if (a < lv - 3 || a > lv + 3) continue;
     let n = 0;
@@ -1544,7 +1781,13 @@ export function borrow() {
     P = G.P,
     lv = lvOf(G.me),
     l = G.sq[G.me].filter(
-      i => P.par[i] < 0 && age(i) < 22.5 && P.ab[i] / 10 < lv - 4 && P.inj[i] <= G.day && !(G.asked?.[i] > G.day - 200) && !G.xi.includes(i)
+      i =>
+        P.par[i] < 0 &&
+        age(i) < 22.5 &&
+        P.ab[i] / 10 < lv - 4 &&
+        P.inj[i] <= G.day &&
+        !(G.asked?.[i] > G.day - 200) &&
+        !G.xi.includes(i)
     );
   if (!l.length) return null;
   const i = pick(l),
@@ -1556,6 +1799,6 @@ export function offer(c, i) {
   const G = S.G;
   if (G.bids.some(b => b.i === i && b.st === 0)) return;
   const f = roundM(ask(i) * rf(0.72, 1.02));
-  G.bids.push({ id: G.mid++, i, c, fee: f, max: roundM(ask(i) * rf(0.95, 1.35)), d: G.day, st: 0 });
+  G.bids.push(DL.dress({ id: G.mid++, i, c, fee: f, max: roundM(ask(i) * rf(0.95, 1.35)), d: G.day, st: 0 }));
   G.today.push({ k: 'bid', b: G.bids.at(-1).id });
 }

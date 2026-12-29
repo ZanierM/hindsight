@@ -1,6 +1,6 @@
 // Your careers. Kept on this device after every whistle and, where the page is allowed, copied privately to your Claude account,
 // so a cleared browser or a different screen doesn't end one.
-import { S, C, resetPool } from './core.js';
+import { S, C, resetPool, PF, setEpoch } from './core.js';
 import * as Z from './season.js';
 let db = null,
   mem = {};
@@ -66,6 +66,7 @@ export function pack() {
   return { ...r, P, nat: S.nat };
 }
 export function unpack(o) {
+  setEpoch(o.y0);
   const P = {};
   for (const k in o.P) {
     const a = o.P[k],
@@ -73,6 +74,8 @@ export function unpack(o) {
     b.set(a);
     P[k] = b;
   }
+  /* anything people have learnt to remember since this was saved */
+  for (const k in PF) P[k] ||= new PF[k](34000);
   const G = { ...o, P };
   S.nat = o.nat;
   delete G.nat;
@@ -98,7 +101,8 @@ const card = () => {
 let busy = null,
   again = false;
 export async function save() {
-  if (!S.G?.my) return;
+  /* half a match isn't a save. It has its own little notebook, below */
+  if (!S.G?.my || S.live) return;
   if (busy) {
     again = true;
     return busy;
@@ -119,6 +123,17 @@ export async function save() {
   })();
   cloudSoon();
   return busy;
+}
+/* a match in progress: how it was set up and what you did, which is all it takes to get back to the same minute */
+const LIVE = 'live';
+export const jot = o => put(LIVE, { ...o, cid: S.G.cid, day: S.G.day, me: S.G.me, at: Date.now() });
+export const rip = () => del(LIVE);
+export async function jotted() {
+  const o = await get(LIVE),
+    G = S.G;
+  if (!o || !G || o.cid !== G.cid || o.day !== G.day || o.me !== G.me) return null;
+  const m = G.cp[o.id]?.m[o.k];
+  return m && m[3] < 0 && m[0] === G.day ? o : null;
 }
 export const careers = async () => ((await get('list')) || []).slice().sort((a, b) => b.at - a.at);
 export async function load(c) {

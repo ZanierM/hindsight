@@ -1,5 +1,5 @@
 // Picking teams, and playing the hundreds of matches you're not at.
-import { S, R, ri, rf, chance, gau, clamp, pick, PI, POS, suits, C, F, age, quals, fitNow, hash, habit } from './core.js';
+import { S, R, ri, chance, gau, clamp, PI, POS, suits, jobLevel, C, age, fitNow, hash, habit, isMe } from './core.js';
 const s = (p, x, y) => ({ p: PI[p], x, y });
 export const SHAPES = [
   {
@@ -145,9 +145,16 @@ const WO = [0.005, 0.06, 0.02, 0.06, 0.055, 0.105, 0.165, 0.155, 0.155, 0.21],
 export const eff = (i, sp) => {
   const P = S.G.P,
     f = P.fit[i];
-  return (
-    (P.ab[i] / 10) * suits(i, sp) * (f >= 88 ? 1 : 1 - (88 - f) * 0.0021) + (P.form[i] - 65) * 0.035 + (P.mor[i] - 65) * 0.018
-  );
+  return jobLevel(i, sp) * (f >= 88 ? 1 : 1 - (88 - f) * 0.0021) + (P.form[i] - 65) * 0.035 + (P.mor[i] - 65) * 0.018;
+};
+/* just back: how many more days before he's ready for ninety minutes. The longer he was out, the longer it takes */
+export const easing = (i, d = S.G.day) => {
+  const P = S.G.P,
+    back = P.inj[i];
+  if (!back || back > d || d - back > 16) return 0;
+  const h = HURT[P.why[i]] || HURT[0],
+    w = clamp(((h[1] + h[2]) / 2) * 0.22, 2, 16);
+  return Math.max(0, w - (d - back));
 };
 /* the best eleven for a shape: hardest places first, then a pass of swaps */
 /* not enough fit men? the walking wounded are asked nicely, and the banned ones wear a hat */
@@ -172,7 +179,12 @@ export function pickXI(c, sh, o = {}) {
     const f = P.fit[i];
     let v = eff(i, sl[k].p);
     if (o.rest) v -= Math.max(0, 80 - f) * 0.22;
-    if (f < 62) v -= (62 - f) * 0.3;
+    if (f < 68) v -= (68 - f) * 0.35;
+    /* a man on his first day back starts on the bench, unless there's nobody else within a street of him */
+    if (!o.any && easing(i)) v -= 5 + Math.min(4, easing(i) * 0.6);
+    /* and nobody does a job he can't do while somebody who can is sitting down */
+    const u = suits(i, sl[k].p);
+    if (u < 0.9) v -= 3 + (0.9 - u) * 45;
     return v + (i === o.keep?.[k] ? 0.6 : 0);
   };
   const ord = [
@@ -244,7 +256,10 @@ export function pickXI(c, sh, o = {}) {
 export function bench(c, xi, n = 7) {
   const P = S.G.P,
     on = new Set(xi),
-    r = S.G.sq[c].filter(i => !on.has(i) && fitNow(i)).sort((a, b) => P.ab[b] - P.ab[a]),
+    /* legs come into it: a man who can't run isn't much of a substitute */
+    r = S.G.sq[c]
+      .filter(i => !on.has(i) && fitNow(i))
+      .sort((a, b) => P.ab[b] - Math.max(0, 66 - P.fit[b]) * 8 - P.ab[a] + Math.max(0, 66 - P.fit[a]) * 8),
     g = r.find(i => P.p1[i] === 0),
     o = g != null ? [g] : [];
   const need = [2, 5, 9, 1, 8, 3, 7, 4, 6];
@@ -259,6 +274,21 @@ export function bench(c, xi, n = 7) {
   }
   return o;
 }
+/* the shape that suits the squad best with everybody fit: what Pat would play if you let him */
+export const bestShape = c => {
+  let b = null;
+  for (let f = 0; f < SHAPES.length; f++) {
+    const xi = pickXI(c, f, { any: 1 }),
+      x = power(xi, SHAPES[f].s),
+      v =
+        x.o +
+        x.d -
+        [0, 0, 0.6, 1.2, 1.4, 2, 1, 1.4][f] -
+        xi.filter((i, k) => k && i >= 0 && suits(i, SHAPES[f].s[k].p) < 0.93).length * 0.8;
+    if (!b || v > b.v) b = { f, v };
+  }
+  return b.f;
+};
 export const STY = { ment: 0, press: 0, line: 0, direct: 0, width: 0, tempo: 0 };
 export const styleOf = c => {
   const q = C(c);
@@ -284,6 +314,24 @@ export const MU = 1.36,
   HA = 0.115;
 /* being miles better is worth less than it looks: the other lot sit in. Matched to the full engine, gap by gap */
 const gap = x => (Math.abs(x) < 4 ? x : Math.sign(x) * (4 + (Math.abs(x) - 4) * 0.56));
+/* some countries like goals and some like a nice nil-nil. Against the Premier League, from last season's averages */
+export const TEMPO = {
+  ENG1: 0.97,
+  ENG2: 0.84,
+  ENG3: 0.86,
+  ENG4: 0.88,
+  ENG5: 0.93,
+  ESP1: 0.84,
+  ITA1: 0.83,
+  FRA1: 0.93,
+  GER1: 1.0,
+  POR1: 0.88,
+  NED1: 1.02,
+  BRA1: 0.85,
+  ARG1: 0.78,
+  USA1: 1.0
+};
+export const tempo = (id, a) => TEMPO[id] ?? (/^(UCL|UEL|UECL)$/.test(id) ? 1.03 : (TEMPO[C(a).lg] ?? 0.94));
 export const goalsFor = (A, B, home) => MU * Math.exp(KA * gap(A.o - B.d) + (home > 0 ? HA : home < 0 ? -HA * 0.75 : 0));
 export function pois(l) {
   const L = Math.exp(-l);
@@ -315,12 +363,27 @@ export function quick(a, b, o = {}) {
     A = power(xa, SHAPES[sa.sh].s),
     B = power(xb, SHAPES[sb.sh].s),
     op = (sa.ment + sb.ment) * 0.05;
-  let la = goalsFor(A, B, o.neutral ? 0 : 1) * Math.exp(gau(0, 0.16) + op),
-    lb = goalsFor(B, A, o.neutral ? 0 : -1) * Math.exp(gau(0, 0.16) + op),
+  /* a side that's clicking, or one that isn't. It doesn't show on paper, only in the table */
+  for (const [X, c] of [
+    [A, a],
+    [B, b]
+  ]) {
+    const z = isMe(c) ? 0 : C(c).bz || 0;
+    X.o += z;
+    X.d += z;
+  }
+  const tp = tempo(o.id, a);
+  let la = goalsFor(A, B, o.neutral ? 0 : 1) * Math.exp(gau(0, 0.16) + op) * tp,
+    lb = goalsFor(B, A, o.neutral ? 0 : -1) * Math.exp(gau(0, 0.16) + op) * tp,
     h = pois(la),
     w = pois(lb),
     pens = null,
     et = false;
+  /* one goal in it near the end: the side that's losing throws everybody forward, and the side that's winning stops playing */
+  if (Math.abs(h - w) === 1 && chance(0.065)) {
+    if (chance(0.5)) h > w ? w++ : h++;
+    else h > w ? h-- : w--;
+  }
   if (o.ko && h + (o.agg?.[0] || 0) === w + (o.agg?.[1] || 0)) {
     et = true;
     h += pois(la * 0.3);
@@ -329,7 +392,7 @@ export function quick(a, b, o = {}) {
   }
   const ev = [];
   const side = (c, xi, sl, n, x, k) => {
-    const wg = xi.map((i, j) => (i < 0 ? 0 : WG[sl[j].p] * Math.exp((P.ab[i] / 10 - 70) * 0.035) * (habit(i) === 3 ? 1.35 : 1))),
+    const wg = xi.map((i, j) => (i < 0 ? 0 : WG[sl[j].p] * Math.exp((P.ab[i] / 10 - 70) * 0.027) * (habit(i) === 3 ? 1.25 : 1))),
       wa = xi.map((i, j) => (i < 0 ? 0 : WA[sl[j].p] * Math.exp((P.ab[i] / 10 - 70) * 0.03))),
       got = {},
       as = {};
@@ -369,15 +432,15 @@ export function quick(a, b, o = {}) {
           10
         );
       stamp(i, m, rt, x === 0 && j < 6 ? 1 : 0);
-      if (chance(0.125)) {
+      if (chance(0.172)) {
         P.yel[i]++;
         if (P.yel[i] % 5 === 0) P.ban[i] += 1;
       }
-      if (chance(0.0038)) {
+      if (chance(0.0064)) {
         P.red[i]++;
         P.ban[i] += ri(1, 3);
       }
-      if (chance(0.0105 + (P.fit[i] < 70 ? 0.008 : 0))) hurt(i);
+      if (chance(0.029 * frail(i))) hurt(i);
     }
   };
   o.lv = (A.o + B.o) / 2;
@@ -431,24 +494,65 @@ export function stamp(i, m, rt, cs) {
   P.form[i] = clamp(Math.round(P.form[i] * 0.72 + rt * 10 * 0.28), 20, 99);
   P.fit[i] = Math.max(25, P.fit[i] - Math.round((m / 90) * (25 + (age(i) > 31 ? 4 : 0) + hash(i, 1) * 5)));
 }
+/* how easily he breaks: how he's made, how old he is, whether he's tired and whether he's only just back */
+export const frail = i => {
+  const P = S.G.P,
+    a = age(i);
+  return (
+    (0.55 + hash(i, 206) * 0.9) *
+    (a > 31 ? 1.25 : a < 21 ? 1.1 : 1) *
+    (P.fit[i] < 70 ? 1.6 : P.fit[i] < 78 ? 1.2 : 1) *
+    (easing(i) ? 1.7 : 1)
+  );
+};
+// ---------- the medical
+/* it's the same knee that gets hurt later: how he's made, and how old it is */
+const made = i => (0.55 + hash(i, 206) * 0.9) * (age(i) > 31 ? 1.25 : 1);
+export function medical(i) {
+  const G = S.G,
+    n = G.P.inj[i] - G.day,
+    m = made(i),
+    y = Math.floor(age(i));
+  if (n > 45)
+    return { k: 2, t: `He's out for another ${Math.round(n / 7)} weeks. He didn't mention it. He said he was “a bit stiff”.` };
+  if (m > 1.66)
+    return {
+      k: 2,
+      t: `I've seen the scan. He's ${y}, and the left knee is older than that. He'll miss a lot of football, and I won't put my name on the form.`
+    };
+  if (n > 14) return { k: 1, t: `He's out for ${Math.round(n / 7)} more weeks. It'll mend. You'll be paying for him to watch.` };
+  if (m > 1.35)
+    return {
+      k: 1,
+      t:
+        y > 31
+          ? `Nothing's broken. Nothing's new, either. Expect him to miss about half as many again as the average man.`
+          : `He breaks easily. Not badly, but often. I counted the scars and then I stopped.`
+    };
+  return { k: 0, t: '' };
+}
 // what's wrong with him: [name, fewest days, most days, how common]
 export const HURT = [
-  ['a dead leg', 3, 8, 5],
-  ['a tight hamstring', 7, 18, 5],
+  ['a dead leg', 3, 8, 11],
+  ['a tight hamstring', 7, 18, 8],
   ['a twisted ankle', 10, 28, 5],
   ['a pulled hamstring', 18, 42, 5],
   ['a calf strain', 12, 30, 4],
   ['a groin strain', 12, 30, 3],
   ['a knock to the knee', 8, 24, 4],
-  ['bruised ribs', 5, 14, 2],
+  ['bruised ribs', 5, 14, 3],
   ['a broken toe', 20, 35, 1],
   ['a torn thigh muscle', 35, 70, 2],
   ['ankle ligaments', 40, 85, 1.6],
   ['a broken foot', 60, 100, 0.8],
   ['knee ligaments', 85, 160, 0.7],
   ['a ruptured knee ligament', 190, 290, 0.45],
-  ['a virus', 3, 9, 3]
+  ['a virus', 3, 9, 5],
+  ['a stiff back', 3, 10, 6],
+  ['a bang on the ankle', 2, 7, 7]
 ];
+/* the ones you get on a Tuesday with nobody near you */
+export const SOFT = [0, 1, 2, 3, 4, 5, 13, 14, 15, 14, 1, 0];
 export function hurt(i, w) {
   const P = S.G.P,
     k = w ?? wpick(HURT.map(h => h[3])),

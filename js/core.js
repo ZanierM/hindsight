@@ -1,5 +1,9 @@
 // The world's bookkeeping: days, dice, names, people and clubs. No page code in here, so it also runs in a worker and in tests.
-export const D0 = Date.UTC(2026, 6, 1),
+export let D0 = Date.UTC(2026, 6, 1);
+/* some stories start in another summer */
+export const setEpoch = y => {
+    D0 = Date.UTC(y || 2026, 6, 1);
+  },
   START = 180; // day 0 is 1 July 2026; the game opens on day 180, Monday 28 December
 export const POS = ['GK', 'RB', 'CB', 'LB', 'DM', 'CM', 'AM', 'RW', 'LW', 'ST'],
   PI = Object.fromEntries(POS.map((p, i) => [p, i]));
@@ -107,7 +111,11 @@ export const PF = {
   since: Uint16Array,
   last: Uint16Array,
   role: Uint8Array,
-  lst: Uint8Array
+  lst: Uint8Array,
+  /* last season: matches, average, goals, and how good the league was */
+  lap: Uint8Array,
+  lrt: Uint8Array,
+  lgl: Uint8Array
 };
 export const F = { REAL: 1, EST: 2, GONE: 4, WANTS: 8, YOUTH: 16, UNHAPPY: 32 };
 export const newPeople = () => Object.fromEntries(Object.entries(PF).map(([k, T]) => [k, new T(CAP)]));
@@ -139,7 +147,7 @@ export const poss = i => {
 };
 export const squad = c => S.G.sq[c],
   onLoan = i => S.G.P.par[i] >= 0,
-  fitNow = i => S.G.P.inj[i] <= S.G.day && S.G.P.ban[i] === 0;
+  fitNow = i => S.G.P.inj[i] <= S.G.day && S.G.P.ban[i] === 0 && !(S.G.unreg?.length && S.G.unreg.includes(i));
 export const C = c => S.G.clubs[c],
   L = id => S.G.lg[id],
   myL = () => L(C(S.G.me).lg),
@@ -172,7 +180,7 @@ export const suits = (i, sp) => {
 };
 
 // what he's like: eighteen qualities, worked out from his level, his job, his age, his build and a few habits of his own
-const T0 = {
+export const T0 = {
   //     pac sta str air tkl pos pas vis tch cro fin lng ner wrk mov ldr sav cla
   GK: [-22, -6, 0, 0, -34, -4, -12, -18, -24, -34, -44, -34, 1, -4, -34, 0, 3, 1],
   RB: [5, 4, -3, -5, 2, 1, 0, -4, 0, 3, -22, -13, -1, 3, -3, -3, -60, -60],
@@ -184,6 +192,55 @@ const T0 = {
   RW: [8, 1, -7, -13, -13, -12, 1, 2, 6, 5, 2, 2, 0, 0, 5, -4, -60, -60],
   LW: [8, 1, -7, -13, -13, -12, 1, 2, 6, 5, 2, 2, 0, 0, 5, -4, -60, -60],
   ST: [3, -2, 3, 3, -22, -20, -6, -4, 1, -11, 7, 1, 3, -2, 7, -1, -60, -60]
+};
+/* how much each quality counts in each job, and so what a man loses when he's asked to do somebody else's. A number ten who's told to
+   sit in front of the back four can still pass. He can't tackle, he isn't where he should be, and it isn't his fault */
+const JOB = {
+  GK: { sav: 50, cla: 20, pos: 15, ner: 10, pas: 5 },
+  RB: { pac: 14, sta: 10, tkl: 17, pos: 17, cro: 10, pas: 10, wrk: 10, tch: 7, air: 5 },
+  CB: { tkl: 20, pos: 22, air: 17, str: 13, pac: 8, ner: 5, pas: 8, wrk: 3, ldr: 4 },
+  DM: { tkl: 20, pos: 20, pas: 15, wrk: 10, sta: 8, str: 8, vis: 6, tch: 6, air: 4, ner: 3 },
+  CM: { pas: 18, vis: 10, tch: 12, wrk: 10, sta: 10, tkl: 10, pos: 10, mov: 7, lng: 5, str: 4, fin: 4 },
+  AM: { pas: 15, vis: 17, tch: 17, mov: 13, fin: 12, lng: 9, ner: 5, pac: 7, wrk: 5 },
+  RW: { pac: 20, tch: 18, cro: 13, mov: 13, fin: 12, vis: 8, pas: 8, wrk: 5, lng: 3 },
+  ST: { fin: 28, mov: 20, ner: 8, pac: 13, str: 8, air: 9, tch: 9, pas: 5 }
+};
+JOB.LB = JOB.RB;
+JOB.LW = JOB.RW;
+const AK = [
+    'pac',
+    'sta',
+    'str',
+    'air',
+    'tkl',
+    'pos',
+    'pas',
+    'vis',
+    'tch',
+    'cro',
+    'fin',
+    'lng',
+    'ner',
+    'wrk',
+    'mov',
+    'ldr',
+    'sav',
+    'cla'
+  ],
+  LOSS = POS.map(a =>
+    POS.map(b => {
+      let v = 0;
+      for (const k in JOB[b]) v += (JOB[b][k] / 100) * (T0[a][AK.indexOf(k)] - T0[b][AK.indexOf(k)]);
+      return Math.min(0, v);
+    })
+  );
+/* his level in that job, as opposed to his own */
+export const jobLevel = (i, sp) => {
+  const P = S.G.P,
+    a = P.p1[i],
+    ab = P.ab[i] / 10;
+  if (a === sp) return ab;
+  return (ab + LOSS[a][sp] * (P.p2[i] === sp || P.p3[i] === sp ? 0.25 : 1)) * suits(i, sp);
 };
 export const ATN = [
   'Pace',
@@ -268,6 +325,9 @@ export function quals(i, o = buf) {
     o[15] -= (22 - y) * 3;
   }
   o[15] += y > 28 ? 4 : 0;
+  /* what he's been working on */
+  const z = S.G.kq?.[i];
+  if (z) for (const k in z) o[k] += z[k];
   for (let k = 0; k < 18; k++) o[k] = clamp(o[k], 4, 99);
   return o;
 }

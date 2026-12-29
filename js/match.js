@@ -23,6 +23,65 @@ export const AT = {
   sav: 16,
   cla: 17
 };
+/* habits: what each man tends to do, nought being nothing in particular. The order is roles.js's order */
+export const NB = 16;
+const PRS = 0,
+  MRK = 1,
+  TCK = 2,
+  RSK = 3,
+  SHT = 4,
+  CRS = 5,
+  DRB = 6,
+  OVL = 7,
+  HLD = 8,
+  FWD = 9,
+  CUT = 10,
+  DEF = 11,
+  MAG = 12,
+  TGT = 13,
+  SWP = 14,
+  CVR = 15;
+/* the plan's settings, all nought until somebody touches them. cmp how tight without the ball, trg when to press (0 when it's on,
+   1 a bad touch, 2 out wide, 3 a pass backwards), ctr what to do when we win it, cps what to do when we lose it, bld which way to build,
+   off the offside trap, wst how long a throw-in takes */
+const TAC0 = {
+  line: 0,
+  press: 0,
+  width: 0,
+  tempo: 0,
+  direct: 0,
+  ment: 0,
+  cmp: 0,
+  trg: 0,
+  ctr: 0,
+  cps: 0,
+  bld: 0,
+  off: 0,
+  wst: 0
+};
+/* set pieces, as places in the team (nought to ten; minus one means whoever's best). cd where the corner goes: 0 anywhere, 1 near post,
+   2 far post, 3 on the goalkeeper, 4 short. dm how we defend them: 0 a bit of both, 1 man for man, 2 zones. dp men on the posts, du men left
+   up the pitch. fs a free kick in range: 1 always shoot, -1 always cross. fd where a free kick goes. th throw-ins: 1 quick, 2 long.
+   sa and sd how well it's been practised, attacking and defending */
+export const SP0 = {
+  ct: -1,
+  cd: 0,
+  near: -1,
+  far: -1,
+  keep: -1,
+  edge: -1,
+  dm: 0,
+  dp: 0,
+  du: 1,
+  ft: -1,
+  fs: 0,
+  fd: 0,
+  pt: -1,
+  th: 0,
+  tt: -1,
+  sa: 0,
+  sd: 0
+};
 export const EV = {
   PASS: 1,
   CARRY: 2,
@@ -65,10 +124,17 @@ for (let x = 0; x <= 106; x++)
 const threat = (x, y) => TH[clamp((x + 0.5) | 0, 0, 106) * 70 + clamp((y + 0.5) | 0, 0, 69)];
 const hyp = (a, b) => Math.sqrt(a * a + b * b);
 /* no shape is simply better than another: what's left over after the football is taken off here */
-export const HC = [-0.05, -0.055, 0.025, 0.055, -0.07, -0.015, 0.035, -0.015];
+export const HC = [-0.087, -0.057, 0.024, 0.005, -0.091, 0.004, 0.041, 0.064];
 export const K = {
+  /* nobody wide */
+  nw: 0.2,
+  /* breaking: how much sooner they look forward, how much they like the ball in behind, how far they run; and what closing down costs the legs */
+  bf_: 0.28,
+  bt: 0.0004,
+  br: 0.022,
+  pf: 0.8,
   xg: 0.34,
-  lb: -0.05,
+  lb: -0.03,
   sn: -0.026,
   one: 0.17,
   li: 0,
@@ -81,18 +147,18 @@ export const K = {
   shot: 0.0012,
   fm: 0.15,
   tl: 0.3,
-  tm: 0.16,
+  tm: 0.2,
   hi: 0.022,
   run: 13,
   pr: 0.002,
   pt: 0.0068,
-  dq: 0.2,
+  dq: 0.15,
   l1: 8,
   l2: 5,
   p2: 8,
-  md: 0.2,
-  tp: 0.03,
-  tq: 0.34,
+  md: 0.235,
+  tp: 0.012,
+  tq: 0.39,
   wi: 1.6,
   wo: 1.2,
   wc: 0.016,
@@ -124,7 +190,7 @@ export const K = {
   a2: 0.3,
   w0: 0.52,
   lw: 0.2,
-  ds: 0.12,
+  ds: 0.16,
   dt: 0.14,
   wz: 0.075,
   lg: 0.21,
@@ -238,7 +304,34 @@ export function newMatch(home, away, seed, o = {}) {
     nextTire: 300,
     fitk: new Float32Array(22).fill(1),
     yel: new Uint8Array(22),
-    boost: [0, 0]
+    /* how easily each of them breaks, one being normal */
+    frag: new Float32Array(22).fill(1),
+    /* how easily each of them gets booked */
+    hot: new Float32Array(22).fill(1),
+    /* what a side finds, or doesn't, when it's behind */
+    grit: [0, 0],
+    /* a country's taste for goals, as a nudge on every shot */
+    lb: o.tempo ? Math.log(o.tempo) * 1.12 : 0,
+    boost: [0, 0],
+    /* how good their lungs are, one being ordinary and less being better */
+    eng: [1, 1],
+    be: new Float32Array(22 * NB),
+    fe: new Float32Array(22),
+    we: new Float32Array(22),
+    /* what each side's got out of the back line and the goalkeeper: cover, a sweeper */
+    cv: [0, 0],
+    sw: [0, 0],
+    /* flanks with nobody on them, and how clever the back line is */
+    na: [0, 0],
+    od: [0, 0],
+    /* the last time the ball changed hands, and whether the last pass went backwards */
+    turn: -99,
+    bk: 0,
+    /* set pieces: who does what, and how well they've been taught it */
+    sp: [SP0, SP0],
+    /* a plan in the drawer, for when it's needed */
+    dr: [null, null],
+    was: ['', '']
   };
   M.ref = o.ref || 0;
   if (!M.ref) {
@@ -256,9 +349,38 @@ export function newMatch(home, away, seed, o = {}) {
   M.add = [60 + rnd(M) * 150, 150 + rnd(M) * 240];
   return M;
 }
+/* where everybody ends up when we've got it, habits included: fe how far on, we how wide. A winger who comes inside is a striker, and
+   gets marked like one. l and r are one if there's nobody out there on that side */
+export function lay(sh, be) {
+  const fe = new Float32Array(11),
+    we = new Float32Array(11);
+  let q = 0,
+    l = 1,
+    r = 1;
+  for (let i = 0; i < 11; i++) {
+    const b = i * NB,
+      c = be[b + CUT],
+      y = sh[i * 4 + 1] + sh[i * 4 + 3];
+    fe[i] = sh[i * 4] + sh[i * 4 + 2] + 0.075 * be[b + FWD] - (be[b + HLD] > 0 ? 0.075 * be[b + HLD] : 0) + 0.1 * be[b + OVL];
+    we[i] = Math.abs(y) * (c > 0 ? 1 - 0.24 * c : 1);
+    if (!i) continue;
+    if (fe[i] >= 0.86 && we[i] < 0.45) q++;
+    /* a flank with nobody on it is a flank nobody has to defend, so they all stand in the middle */
+    if (fe[i] >= 0.38 && we[i] >= 0.6) y < 0 ? (l = 0) : (r = 0);
+  }
+  /* two of them share the marking. Three of them are standing on each other's feet */
+  return { fe, we, l, r, na: l + r, nst: q > 2 ? 0.55 : q > 1 ? K.a2 : 1 };
+}
 export function setSide(M, k, T, only) {
   // new shape or tactics; `only` limits it to some slots
-  M.tac[k] = { line: 0, press: 0, width: 0, tempo: 0, direct: 0, ment: 0, ...T.tac };
+  M.tac[k] = { ...TAC0, ...T.tac };
+  if (T.sp) M.sp[k] = T.sp;
+  if (T.be) M.be.set(T.be, k * 11 * NB);
+  M.cv[k] = M.sw[k] = 0;
+  for (let i = 0; i < 11; i++) {
+    M.cv[k] += M.be[(k * 11 + i) * NB + CVR];
+    M.sw[k] += M.be[(k * 11 + i) * NB + SWP];
+  }
   for (let i = 0; i < 11; i++) {
     const p = k * 11 + i,
       s = T.shape[i];
@@ -268,9 +390,11 @@ export function setSide(M, k, T, only) {
     M.sh[p * 4 + 3] = s.ay || 0;
     if (T.at && (!only || only.includes(i))) for (let a = 0; a < NA; a++) M.base[p * NA + a] = T.at[i][a];
   }
-  let q = 0;
-  for (let i = 1; i < 11; i++) if (T.shape[i].x + (T.shape[i].ax || 0) >= 0.86 && Math.abs(T.shape[i].y) < 0.45) q++;
-  M.nst[k] = q > 1 ? K.a2 : 1;
+  const y = lay(M.sh.subarray(k * 44, k * 44 + 44), M.be.subarray(k * 11 * NB, (k + 1) * 11 * NB));
+  M.fe.set(y.fe, k * 11);
+  M.we.set(y.we, k * 11);
+  M.na[k] = y.na;
+  M.nst[k] = y.nst;
   M.hc[k] = HC[T.tac.sh] || 0;
 }
 export function putOn(M, p, at, fit) {
@@ -285,18 +409,47 @@ export function clone(M) {
   const c = {
     ...M,
     g: [...M.g],
+    cv: [...M.cv],
+    na: [...M.na],
+    od: [...M.od],
+    sw: [...M.sw],
+    sp: [...M.sp],
+    dr: [...M.dr],
+    was: [...M.was],
     add: [...M.add],
     boost: [...M.boost],
+    eng: [...M.eng],
+    grit: [...M.grit],
     tac: [{ ...M.tac[0] }, { ...M.tac[1] }],
     nst: [...M.nst],
     hc: [...M.hc],
     q: [...M.q],
+    live: 0,
     ex: M.ex ? { ...M.ex, was: { ...M.ex.was } } : null,
     ev: [],
     xgl: [],
     fr: null
   };
-  for (const k of ['px', 'py', 'on', 'fit', 'base', 'sk', 'sh', 'ps', 'ts', 'drift', 'fitk', 'yel']) c[k] = M[k].slice();
+  for (const k of [
+    'px',
+    'py',
+    'on',
+    'fit',
+    'base',
+    'sk',
+    'sh',
+    'ps',
+    'ts',
+    'drift',
+    'fitk',
+    'yel',
+    'frag',
+    'hot',
+    'be',
+    'fe',
+    'we'
+  ])
+    c[k] = M[k].slice();
   return c;
 }
 
@@ -305,13 +458,24 @@ export function tire(M) {
   for (let p = 0; p < 22; p++) {
     const f = M.fit[p],
       low = Math.max(0, 86 - f) / 100,
-      h = (p < 11 ? M.hx : -M.hx * 0.6) + M.boost[p < 11 ? 0 : 1] + M.hc[p < 11 ? 0 : 1],
+      s = p < 11 ? 0 : 1,
+      h = (s ? -M.hx * 0.6 : M.hx) + M.boost[s] + M.hc[s] + (M.g[s] < M.g[1 - s] ? M.grit[s] : 0),
       b = p * NA,
       k = M.fitk[p];
     for (let a = 0; a < NA; a++) {
       const legs = a < 3 || a === tkl || a === mov || a === wrk ? 25 : a === air || a === fin || a === pos || a === tch ? 17 : 11;
       M.sk[b + a] = ((M.base[b + a] - legs * low - M.ref) / K.sk) * k + h;
     }
+  }
+  for (let k = 0; k < 2; k++) {
+    let v = 0,
+      n = 0;
+    for (let p = k * 11 + 1; p < k * 11 + 11; p++)
+      if (M.on[p] && M.sh[p * 4] < 0.16) {
+        v += M.sk[p * NA + pos];
+        n++;
+      }
+    M.od[k] = n ? v / n : -0.5;
   }
   /* who's better on the ball, and off it: the side that is sees more of it. A man short costs you too */
   for (let k = 0; k < 2; k++) {
@@ -369,7 +533,7 @@ function spot(M, p, k, inp, X) {
     x = M.sh[s],
     y = M.sh[s + 1];
   if (i === 0) {
-    L = inp ? clamp(0.2 * X, 4, 19) : clamp(0.14 * X + T.line * 1.5, 2.2, 13);
+    L = inp ? clamp(0.2 * X, 4, 19) : clamp(0.14 * X + T.line * 1.5 + 4.5 * M.sw[k] * clamp((X - 40) / 30, 0, 1), 2.2, 17);
     tX = L;
     tY = 34 + (Y - 34) * (inp ? 0.1 : 0.16);
   } else {
@@ -380,18 +544,43 @@ function spot(M, p, k, inp, X) {
       sh = 0.15;
       x += M.sh[s + 2];
       y += M.sh[s + 3];
+      const b = p * NB,
+        be = M.be,
+        v = be[b + OVL],
+        c = be[b + CUT];
+      if (v) {
+        x += 0.1 * v * (X > 34 ? 1 : 0.4);
+        if (v > 0) y += (y < 0 ? -0.07 : 0.07) * v;
+      }
+      if (be[b + FWD]) x += 0.075 * be[b + FWD] * (X > 45 ? 1 : 0.35);
+      if (be[b + HLD] > 0) x -= 0.075 * be[b + HLD];
+      if (c) y *= c > 0 ? 1 - 0.24 * c * clamp((X - 40) / 30, 0, 1) : 1 - 0.06 * c;
+      /* we've just won it, and they were all somewhere else */
+      if (T.ctr > 0 && M.t - M.turn < 9 && x > 0.4) x += K.br * T.ctr;
     } else {
       L = clamp(0.51 * X + 1.5 + K.lo * T.line + K.mo * T.ment, 8.5, 53 + K.lo * T.line);
       len = 34.5 - 1.5 * T.line;
       wd = 43 + K.wo * T.width;
       sh = 0.44;
+      if (T.cmp) {
+        len *= 1 - 0.05 * T.cmp;
+        wd *= 1 - 0.055 * T.cmp;
+        sh += 0.035 * T.cmp;
+      }
+      if (T.off) L += 0.9;
+      const d = M.be[p * NB + DEF];
+      if (d) x -= d > 0 ? 0.13 * d * clamp(x, 0, 1) : 0.1 * d * clamp(x, 0, 1);
+      /* get back behind the ball first, and worry about it afterwards */
+      if (T.cps < 0 && M.t - M.turn < 10) L += 2.2 * T.cps;
     }
     x = clamp(x, -0.12, 1.28);
     y = clamp(y, -1.12, 1.12);
     tX = L + x * len;
     tY = 34 + (y * wd) / 2 + (Y - 34) * sh;
-    tX += M.drift[p * 2];
-    tY += M.drift[p * 2 + 1];
+    const ro = M.be[p * NB + HLD],
+      df = ro < 0 ? 1 - 0.8 * ro : 1 - 0.4 * ro;
+    tX += M.drift[p * 2] * df;
+    tY += M.drift[p * 2 + 1] * df;
     if (inp && X > 66) {
       /* the box fills up: the far winger comes in, a midfielder or two arrive late, and the striker has to share */
       const g = clamp((X - 66) / K.bx, 0, 1),
@@ -440,6 +629,22 @@ const lastLine = (M, k) => {
   return b;
 };
 
+/* how much they want it back right now: the plan, and whether it's the moment they've been told to wait for */
+function eager(M, k) {
+  const T = M.tac[k];
+  let p = T.press;
+  if (T.trg) {
+    const on =
+      T.trg === 1
+        ? M.sk[M.h * NA + tch] < -0.12 || (M.last >= 0 && M.loose)
+        : T.trg === 2
+          ? Math.abs(M.by - 34) > 19
+          : M.bk === 1;
+    p += on ? 1.15 : -0.55;
+  }
+  if (T.cps > 0 && M.t - M.turn < 4 + 0.5 * T.cps) p += 0.55 * T.cps;
+  return p < -2.5 ? -2.5 : p > 3 ? 3 : p;
+}
 function move(M, dt) {
   if (dt <= 0) return;
   const run = Math.min(dt, 9);
@@ -451,19 +656,22 @@ function move(M, dt) {
       T = M.tac[k],
       line = lastLine(M, 1 - k),
       dir = k ? -1 : 1,
-      X = k ? PL - M.bx : M.bx;
+      X = k ? PL - M.bx : M.bx,
+      ep = inp ? 0 : eager(M, k),
+      swarm = !inp && T.cps > 0 && M.t - M.turn < 4 + 0.5 * T.cps;
     let p1 = -1,
       p2 = -1,
       d1 = 1e9,
       d2 = 1e9;
     if (!inp) {
-      const lim = 66 + (T.press > 0 ? K.l1 : K.l2) * T.press;
-      if (X < lim)
+      const lim = swarm ? 70 + 5 * T.cps : 66 + (ep > 0 ? K.l1 : K.l2) * ep;
+      if (X < lim && !(T.cps < 0 && X > 52 && M.t - M.turn < 6))
         for (let i = b + 1; i < b + 11; i++)
           if (M.on[i]) {
             const dx = M.px[i] - M.bx,
               dy = M.py[i] - M.by,
-              d = dx * dx + dy * dy;
+              /* the ones who like it get there first */
+              d = (dx * dx + dy * dy) * (1 - 0.4 * clamp(M.be[i * NB + PRS], -1.2, 1.2));
             if (d < d1) {
               d2 = d1;
               p2 = p1;
@@ -500,7 +708,7 @@ function move(M, dt) {
         if (p === p1) {
           x = M.bx + (k ? 1.1 : -1.1);
           y = M.by;
-        } else if (p === p2 && X < 32 + K.p2 * T.press) {
+        } else if (p === p2 && ((swarm && T.cps > 1) || X < 32 + K.p2 * (ep + 0.8 * M.be[p * NB + PRS]))) {
           x = M.bx + (k ? 3.2 : -3.2);
           y = M.by + (y > M.by ? 2.2 : -2.2);
         } else {
@@ -517,7 +725,9 @@ function move(M, dt) {
             }
           }
           if (bi >= 0) {
-            let g = (0.44 + 0.12 * sk[p * NA + pos]) * (X < 24 ? 1.75 : X < 45 ? 1.3 : 1);
+            let g =
+              (0.44 + 0.12 * sk[p * NA + pos] + 0.13 * M.be[p * NB + MRK] - (T.off ? 0.03 : 0)) *
+              (X < 24 ? 1.75 : X < 45 ? 1.3 : 1);
             g = g < 0 ? 0 : g > 0.95 ? 0.95 : g;
             x += (px[bi] + sx - x) * g;
             y += (py[bi] + (34 - py[bi]) * 0.05 - y) * g;
@@ -543,13 +753,28 @@ function pass_time(M, dt, dead) {
   M.ts[M.k * NT + TS.time] += dt;
   const T = M.tac;
   for (let k = 0; k < 2; k++) {
-    const w = dt * (0.0092 + (M.k === k ? 0 : K.pt * (1 + 1.25 * T[k].press)) + 0.001 * T[k].tempo + 0.0006 * T[k].ment);
+    const w =
+      dt *
+      M.eng[k] *
+      (0.0092 +
+        (M.k === k ? 0 : K.pt * (1 + K.pf * T[k].press + 0.38 * T[k].cps - (T[k].trg ? 0.12 : 0))) +
+        0.0007 * T[k].tempo +
+        0.0006 * T[k].ment +
+        (T[k].ctr > 0 ? 0.0005 * T[k].ctr : 0));
     for (let i = k * 11; i < k * 11 + 11; i++)
       if (M.on[i])
         M.fit[i] = Math.max(
           20,
           M.fit[i] -
-            w * (i === k * 11 ? 0.2 : 1) * (1.18 - 0.0062 * (M.base[i * NA + sta] - 50) + 0.1 * Math.abs(M.sh[i * 4 + 2]))
+            w *
+              (i === k * 11 ? 0.2 : 1) *
+              (1.18 -
+                0.0062 * (M.base[i * NA + sta] - 50) +
+                0.1 * Math.abs(M.sh[i * 4 + 2]) +
+                M.be[i * NB + PRS] * 0.07 +
+                M.be[i * NB + FWD] * 0.05 +
+                M.be[i * NB + OVL] * 0.07 +
+                M.be[i * NB + DEF] * 0.05)
         );
   }
   if (M.t > M.nextTire) {
@@ -585,6 +810,8 @@ function frame(M, e, dt, a, b, x) {
 function give(M, p, x, y, keep) {
   const k = p < 11 ? 0 : 1;
   if (k !== M.k) {
+    M.turn = M.t;
+    M.bk = 0;
     M.run = rnd(M);
     M.chain = 0;
     M.poss = 0;
@@ -631,23 +858,48 @@ const best = (M, k, f) => {
 function restart(M, kind, k, x, y) {
   // throw, goal kick, free kick, corner
   M.chain = 0;
+  /* the ball's dead and somebody's holding the back of his leg. Tired legs and old injuries go first */
+  if (rnd(M) < 0.0034) {
+    const w = i =>
+      M.on[i] ? M.frag[i] * (M.fit[i] < 74 ? 1 + (74 - M.fit[i]) * 0.05 : 1) * (i % 11 ? 1 : 0.3) * (M.fitk[i] < 1 ? 0 : 1) : 0;
+    let t = 0;
+    for (let i = 0; i < 22; i++) t += w(i);
+    let r = rnd(M) * t;
+    for (let i = 0; i < 22; i++)
+      if ((r -= w(i)) < 0) {
+        hurt(M, i);
+        break;
+      }
+  }
   if (kind === EV.GK) {
     const g = k * 11;
     M.k = k;
     move(M, 9);
     give(M, g, k ? 99.5 : 5.5, 34 + (rnd(M) - 0.5) * 8);
-    pass_time(M, 1, 27);
+    pass_time(M, 1, 27 + dawdle(M, k, 11));
     frame(M, EV.GK);
   } else if (kind === EV.THROW) {
     M.k = k;
-    const p = nearest(M, k, x, y);
-    move(M, 6);
+    const S = M.sp[k],
+      long = S.th === 2 && (k ? PL - x : x) > 77,
+      p = long && fitFor(M, k, S.tt) ? k * 11 + S.tt : nearest(M, k, x, y);
+    if (long) {
+      /* everybody up. It's a corner with worse manners */
+      move(M, 8);
+      crowd(M, k, p);
+      give(M, p, clamp(x, 1, 104), y < 34 ? 0.6 : 67.4);
+      pass_time(M, 1.5, 24 + dawdle(M, k, 6));
+      frame(M, EV.THROW);
+      delivery(M, p, 0.6 + 0.05 * M.sk[p * NA + str], 2);
+      return;
+    }
+    move(M, S.th === 1 ? 3.2 : 6);
     M.bx = x;
     M.by = y;
     const q = nearest(M, k, x + (k ? -3 : 3), y < 34 ? y + 7 : y - 7);
     give(M, q, clamp(M.px[q] * 0.4 + x * 0.6, 1, 104), y < 34 ? 6 : 62);
     M.last = p;
-    pass_time(M, 1.5, 15);
+    pass_time(M, 1.5, (S.th === 1 ? 8 : 15) + dawdle(M, k, 8));
     frame(M, EV.THROW);
   } else if (kind === EV.FK) {
     M.k = k;
@@ -657,17 +909,19 @@ function restart(M, kind, k, x, y) {
     const X = k ? PL - x : x,
       Y = k ? PW - y : y,
       dg = hyp(PL - X, Y - 34);
-    pass_time(M, 1, 31);
-    if (dg < 29 && Math.abs(Y - 34) < 17 && rnd(M) < 0.62) {
-      const p = best(M, k, i => M.sk[i * NA + lng] * 1.2 + M.sk[i * NA + cro] * 0.5);
+    const S = M.sp[k];
+    pass_time(M, 1, 31 + dawdle(M, k, 9));
+    if (dg < 29 && Math.abs(Y - 34) < 17 && rnd(M) < (S.fs > 0 ? 0.92 : S.fs < 0 ? 0.24 : 0.62)) {
+      const p = fitFor(M, k, S.ft) ? k * 11 + S.ft : best(M, k, i => M.sk[i * NA + lng] * 1.2 + M.sk[i * NA + cro] * 0.5);
       give(M, p, x, y);
       frame(M, EV.FK);
       shoot(M, p, X, Y, { fk: 1 });
     } else if (X > 70 && dg < 46) {
-      const p = best(M, k, i => M.sk[i * NA + cro]);
+      const p = fitFor(M, k, S.ct) ? k * 11 + S.ct : best(M, k, i => M.sk[i * NA + cro]);
+      crowd(M, k, p);
       give(M, p, x, y);
       frame(M, EV.FK);
-      delivery(M, p, 0.9, 1);
+      delivery(M, p, 0.9, 1, S.fd);
     } else {
       const p = nearest(M, k, x, y, X < 20);
       give(M, p, x, y);
@@ -679,31 +933,157 @@ function restart(M, kind, k, x, y) {
     log(M, EV.CORNER, k * 11, -1);
     M.bx = k ? 0.5 : 104.5;
     M.by = y < 34 ? 0.5 : 67.5;
-    const p = best(M, k, i => M.sk[i * NA + cro] + (M.sh[i * 4] < 0.1 ? -2 : 0));
-    for (const s of [k, 1 - k])
-      for (let i = 1; i < 11; i++) {
-        const q = s * 11 + i;
-        if (!M.on[q] || q === p) continue;
-        const far = ((i * 7919) % 100) / 100,
-          wide = ((i * 5407) % 100) / 100,
-          stay = s === k ? M.sh[q * 4] < 0.2 && M.sk[q * NA + air] < 0.1 && i < 5 : M.sh[q * 4] > 0.95;
-        const x0 = stay ? (s === k ? 58 : 70) : 105 - 3.5 - far * 9.5 - (s === k ? 0.8 : 0);
-        M.px[q] = k ? PL - x0 : x0;
-        M.py[q] = 34 + (wide - 0.5) * 15;
-      }
-    M.px[k * 11] = k ? 88 : 17;
-    M.px[(1 - k) * 11] = k ? 1.2 : 103.8;
-    M.py[(1 - k) * 11] = 34;
+    const S = M.sp[k],
+      p = fitFor(M, k, S.ct) ? k * 11 + S.ct : best(M, k, i => M.sk[i * NA + cro] + (M.sh[i * 4] < 0.1 ? -2 : 0));
+    crowd(M, k, p);
     give(M, p, M.bx, M.by);
-    pass_time(M, 1, 31);
+    pass_time(M, 1, 31 + dawdle(M, k, 12));
     frame(M, EV.CORNER);
-    delivery(M, p, 1, 1);
+    if (S.cd === 4) {
+      /* short. Half of the ground groans */
+      let q = -1;
+      for (let i = k * 11 + 1; i < k * 11 + 11; i++)
+        if (M.on[i] && i !== p && (q < 0 || M.sk[i * NA + tch] + M.sk[i * NA + cro] > M.sk[q * NA + tch] + M.sk[q * NA + cro]))
+          q = i;
+      const x2 = k ? 15 + rnd(M) * 5 : 90 - rnd(M) * 5,
+        y2 = M.by < 34 ? 9 : 59;
+      M.short = M.t + 31;
+      M.last = p;
+      /* two of them come out to him, and the rest of the box waits */
+      for (let n = 0; n < 2; n++) {
+        let w = -1,
+          wd = 1e9;
+        for (let i = (1 - k) * 11 + 1; i < (1 - k) * 11 + 11; i++)
+          if (M.on[i]) {
+            const d = (M.px[i] - x2) ** 2 + (M.py[i] - y2) ** 2;
+            if (d < wd && d > (n ? 9 : 0)) {
+              wd = d;
+              w = i;
+            }
+          }
+        if (w >= 0) {
+          M.px[w] = x2 + (k ? -1.2 : 1.2) * (n ? 2.6 : 1);
+          M.py[w] = y2 + (y2 < 34 ? 1.3 : -1.3) * (n ? 3 : 1);
+        }
+      }
+      /* the surprise has gone, and so have half of the big men */
+      pushOut(M, 0.66);
+      goalside(M, k, [p, q], x2, y2);
+      /* one in five of them is read by somebody who's seen it in training */
+      if (rnd(M) < 0.2) {
+        const w = nearest(M, 1 - k, x2, y2);
+        give(M, w, x2, y2);
+        pass_time(M, 2.2);
+        frame(M, EV.LOST, 2.2, w, p);
+        return;
+      }
+      give(M, q, x2, y2);
+      pass_time(M, 2.2);
+      frame(M, EV.PASS, 2.2, p, q);
+      return;
+    }
+    delivery(M, p, 1, 1, S.cd);
   }
 }
-function delivery(M, p, q, set) {
+/* is the man they've picked for this still on the pitch? */
+const fitFor = (M, k, i) => i > 0 && i < 11 && M.on[k * 11 + i] === 1;
+/* in front, not long left, and suddenly nobody can find the ball. The referee puts some of it back on and now and then he shows a card */
+function dawdle(M, k, s) {
+  const w = M.tac[k].wst;
+  if (!w || M.g[k] <= M.g[1 - k]) return 0;
+  const x = s * w * (M.half > 1 ? 1 : 0.5);
+  M.add[M.half > 1 ? 1 : 0] += x * 0.5;
+  if (rnd(M) < 0.006 * w) {
+    const p = k * 11 + 1 + Math.floor(rnd(M) * 10);
+    if (M.on[p]) card(M, p, false);
+  }
+  return x;
+}
+/* it's been headed out, and they all come out after it with one arm up */
+function pushOut(M, f = 0.62) {
+  for (let i = 0; i < 22; i++) {
+    if (!M.on[i] || i === M.h || i % 11 === 0) continue;
+    const s = i < 11 ? 0 : 1;
+    spot(M, i, s, s === M.k);
+    M.px[i] += (tX - M.px[i]) * f;
+    M.py[i] += (tY - M.py[i]) * f;
+  }
+}
+/* everybody finds his man and stands between him and the goal */
+function goalside(M, k, skip, bx, by) {
+  const o = (1 - k) * 11,
+    busy = new Set();
+  for (let i = k * 11 + 1; i < k * 11 + 11; i++) {
+    if (!M.on[i] || skip.includes(i) || (k ? PL - M.px[i] : M.px[i]) < 84) continue;
+    let w = -1,
+      wd = 1e9;
+    for (let j = o + 1; j < o + 11; j++) {
+      if (!M.on[j] || busy.has(j) || (k ? PL - M.px[j] : M.px[j]) < 82 || hyp(M.px[j] - bx, M.py[j] - by) < 7) continue;
+      const d = (M.px[j] - M.px[i]) ** 2 + (M.py[j] - M.py[i]) ** 2;
+      if (d < wd) {
+        wd = d;
+        w = j;
+      }
+    }
+    if (w < 0) return;
+    busy.add(w);
+    M.px[w] = M.px[i] + (k ? -1 : 1) * (0.7 + rnd(M) * 0.9);
+    M.py[w] = M.py[i] + (34 - M.py[i]) * 0.08 + (rnd(M) - 0.5) * 1.6;
+  }
+}
+/* everybody in the box, or on their way out of it */
+function crowd(M, k, p) {
+  const S = M.sp[k],
+    D = M.sp[1 - k],
+    ns = M.by < 34 ? -1 : 1;
+  let up = 0;
+  for (const s of [k, 1 - k])
+    for (let i = 1; i < 11; i++) {
+      const q = s * 11 + i;
+      if (!M.on[q] || q === p) continue;
+      const far = ((i * 7919) % 100) / 100,
+        wide = ((i * 5407) % 100) / 100;
+      let stay = s === k ? M.sh[q * 4] < 0.2 && M.sk[q * NA + air] < 0.1 && i < 5 : false,
+        x0,
+        y0 = 34 + (wide - 0.5) * 15;
+      if (s === k) {
+        if (i === S.near || i === S.far || i === S.keep) stay = false;
+        x0 = stay ? 58 : i === S.edge ? 85 : 105 - 3.5 - far * 9.5 - 0.8;
+        if (i === S.near) {
+          x0 = 100.4;
+          y0 = 34 + ns * 4.6;
+        } else if (i === S.far) {
+          x0 = 98.6;
+          y0 = 34 - ns * 6;
+        } else if (i === S.keep) {
+          x0 = 102.6;
+          y0 = 34;
+        } else if (i === S.edge) y0 = 34 + ns * 6;
+      } else {
+        /* the ones furthest forward are the ones who stay there */
+        if (M.sh[q * 4] > 0.6 && up < D.du) {
+          stay = true;
+          up++;
+        }
+        x0 = stay ? 62 - up * 3 : 105 - 3.5 - far * 9.5;
+        if (stay) y0 = 34 + (up === 1 ? 6 : up === 2 ? -10 : 18);
+      }
+      M.px[q] = k ? PL - x0 : x0;
+      M.py[q] = y0;
+    }
+  goalside(M, k, [p], M.bx, M.by);
+  M.px[k * 11] = k ? 88 : 17;
+  M.px[(1 - k) * 11] = k ? 1.2 : 103.8;
+  M.py[(1 - k) * 11] = 34;
+}
+/* set: 0 open play, 1 a corner or a free kick, 2 a long throw. to: where he's aiming, as above */
+function delivery(M, p, q, set, to = 0) {
   // a ball swung into the box
   const k = M.k,
-    o = 1 - k;
+    o = 1 - k,
+    S = M.sp[k],
+    D = M.sp[o],
+    aim = to === 1 ? S.near : to === 2 ? S.far : to === 3 ? S.keep : -1;
   M.ps[p * NS + ST.pass]++;
   M.ts[k * NT + TS.pass]++;
   let a = -1,
@@ -714,7 +1094,7 @@ function delivery(M, p, q, set) {
         Y = Math.abs(M.py[i] - 34);
       if (X > 86 && Y < 13) {
         const v = set
-          ? M.sk[i * NA + air] * K.ca + gauss(M) * 0.9
+          ? M.sk[i * NA + air] * K.ca + gauss(M) * 0.9 + (aim > 0 && i === k * 11 + aim ? 1.5 : 0)
           : M.sk[i * NA + air] * 0.8 + M.sk[i * NA + mov] * 0.5 + gauss(M) * 0.9;
         if (v > av) {
           av = v;
@@ -736,19 +1116,41 @@ function delivery(M, p, q, set) {
     gk = o * 11,
     z =
       -0.72 +
+      /* everybody in the middle, so nobody's near the man crossing it */
+      (set ? 0 : 0.09 * M.tac[o].cmp) -
+      /* a short corner gives everybody in the box time to find somebody */
+      (M.t - (M.short ?? -99) < 9 ? 0.62 : 0) +
       (set ? K.hz : 0) +
       0.42 * M.sk[p * NA + cro] +
       0.3 * (M.sk[a * NA + mov] - M.sk[d * NA + pos]) -
-      0.22 * M.sk[gk * NA + cla] +
-      (q - 1) * 1.2;
+      (to === 3 ? 0.5 : 0.22) * M.sk[gk * NA + cla] +
+      (q - 1) * 1.2 +
+      (set
+        ? /* near post is easy to find, far post is hard to find, and he'll have practised one of them */
+          (to === 1 ? 0 : to === 2 ? -0.12 : to === 3 ? -0.62 : 0) +
+          (aim > 0 && a === k * 11 + aim ? 0.08 : 0) +
+          2 * (S.sa - D.sd) +
+          0.075 * D.dp +
+          0.075 * (D.du - 1) -
+          (D.dm === 2 ? (to === 1 || to === 3 ? 0.14 : -0.1) : 0)
+        : 0);
   if (rnd(M) < sig(z)) {
-    const win = sig(0.05 + 0.85 * (M.sk[a * NA + air] - M.sk[d * NA + air]) + 0.15 * (M.sk[a * NA + str] - M.sk[d * NA + str]));
+    /* man for man it's his head against yours. In zones he's got a run-up, and there are more of you */
+    const dm = set ? D.dm : 0,
+      win = sig(
+        0.05 +
+          (to === 2 && set ? 0.12 : 0) +
+          (set ? 0.8 * (S.sa - D.sd) : 0) +
+          (dm === 1 ? 1 : dm === 2 ? 0.6 : 0.85) * (M.sk[a * NA + air] - M.sk[d * NA + air]) +
+          0.15 * (M.sk[a * NA + str] - M.sk[d * NA + str])
+      );
     M.ps[p * NS + ST.ok]++;
     M.ts[k * NT + TS.ok]++;
     if (rnd(M) < win + 0.12) {
       M.ps[a * NS + ST.air]++;
       M.ps[d * NS + ST.airl]++;
-      const x = clamp(X, 90, 101),
+      /* right on top of the goalkeeper there's nowhere to swing your head */
+      const x = clamp(X, 90, set && to === 3 ? 97.5 : 101),
         y = clamp(k ? PW - M.py[a] : M.py[a], 25, 43);
       M.last = p;
       M.k = k;
@@ -759,7 +1161,7 @@ function delivery(M, p, q, set) {
       M.py[a] = M.by;
       pass_time(M, dt);
       frame(M, EV.CROSS, dt, p, a);
-      shoot(M, a, x, y, { head: rnd(M) < 0.78, by: p, d });
+      shoot(M, a, x, y, { head: rnd(M) < 0.78, by: p, d, set, post: set ? D.dp : 0 });
       return;
     }
     M.ps[d * NS + ST.air]++;
@@ -776,12 +1178,21 @@ function delivery(M, p, q, set) {
     M.by = M.by < 34 ? 10 : 58;
     frame(M, EV.CLEAR, dt, p, d);
     restart(M, EV.CORNER, k, 0, M.by);
+  } else if (set && rnd(M) < 0.07 * D.du) {
+    /* cleared, and there's somebody up there who's been waiting for it */
+    let w = -1;
+    for (let i = o * 11 + 1; i < o * 11 + 11; i++) if (M.on[i] && (w < 0 || (k ? M.px[i] > M.px[w] : M.px[i] < M.px[w]))) w = i;
+    log(M, EV.CLEAR, d, p);
+    give(M, w, M.px[w], M.py[w]);
+    M.turn = M.t;
+    frame(M, EV.CLEAR, dt, d, w);
   } else {
     const x = k ? 22 + rnd(M) * 16 : 83 - rnd(M) * 16,
       y = 12 + rnd(M) * 44,
       w = rnd(M) < 0.56 ? nearest(M, o, x, y) : nearest(M, k, x, y);
     log(M, EV.CLEAR, d, p);
     give(M, w, x, y);
+    if (set) pushOut(M);
     frame(M, EV.CLEAR, dt, d, w);
   }
 }
@@ -809,7 +1220,8 @@ function shoot(M, p, X, Y, c = {}) {
           if (Math.abs(wy - at) < 1.6) bl++;
         }
       }
-    x *= Math.pow(0.8, Math.min(bl, 4));
+    x *= Math.pow(0.8, Math.min(bl, 4)) * (1 - 0.07 * (c.post || 0));
+    if (hyp(PL - X, Y - 34) > 25 && M.sw[o] > 0) x *= 1 + 0.6 * M.sw[o];
     c.bl = bl;
   }
   const xg = clamp(x, 0.008, 0.93);
@@ -843,9 +1255,10 @@ function shoot(M, p, X, Y, c = {}) {
       : long || c.fk
         ? 0.7 * M.sk[b + lng] + 0.3 * M.sk[b + fin]
         : 0.75 * M.sk[b + fin] + 0.25 * M.sk[b + ner],
-    lo = Math.log(xg / (1 - xg)) + K.fin * 1.3 * skill - K.fin * 1.3 * M.sk[gk * NA + sav] + K.lb,
+    lo = Math.log(xg / (1 - xg)) + K.fin * 1.3 * skill - K.fin * 1.3 * M.sk[gk * NA + sav] + K.lb + M.lb,
     pg = sig(lo),
     r = rnd(M);
+  M.pgl?.push([k, pg]);
   M.bx = k ? PL - X : X;
   M.by = k ? PW - Y : Y;
   const inf = { xg, X, Y, ...c };
@@ -950,11 +1363,12 @@ function foul(M, d, a, x, y) {
     box = X > 88.5 && Y < 20.2;
   log(M, EV.FOUL, d, a);
   frame(M, EV.FOUL, 0.6, d, a);
-  if (rnd(M) < (0.205 + (X > 75 ? 0.05 : 0) + 0.02 * M.tac[1 - k].press) * (M.yel[d] ? 0.14 : 1)) card(M, d, rnd(M) < 0.01);
-  else if (rnd(M) < 0.006) hurt(M, a);
+  if (rnd(M) < (0.168 + (X > 75 ? 0.05 : 0) + 0.02 * M.tac[1 - k].press) * (M.yel[d] ? 0.2 : 1) * M.hot[d])
+    card(M, d, rnd(M) < 0.022);
+  if (rnd(M) < 0.007 * M.frag[a]) hurt(M, a);
   if (box) {
     log(M, EV.PEN, a, d);
-    const p = best(M, k, i => M.sk[i * NA + fin] * 0.7 + M.sk[i * NA + ner]);
+    const p = fitFor(M, k, M.sp[k].pt) ? k * 11 + M.sp[k].pt : best(M, k, i => M.sk[i * NA + fin] * 0.7 + M.sk[i * NA + ner]);
     M.last = -1;
     give(M, p, k ? 11 : 94, 34);
     M.last = -1;
@@ -1007,9 +1421,38 @@ export function hush(M) {
   for (const a in x.was) M.tac[x.k][a] = x.was[a];
   tire(M);
 }
+/* the plan you left in the drawer: for when you're in front, for when you're behind, and for when there are ten of you */
+function drawer(M) {
+  if (M.t < (M.dt || 0)) return;
+  M.dt = M.t + 45;
+  for (let k = 0; k < 2; k++) {
+    const d = M.dr[k];
+    if (!d) continue;
+    let n = 0;
+    for (let i = 0; i < 11; i++) n += M.on[k * 11 + i];
+    const w =
+      n < 11 && d.ten
+        ? 'ten'
+        : M.half > 1 && M.t > d.at
+          ? M.g[k] > M.g[1 - k]
+            ? 'lead'
+            : M.g[k] < M.g[1 - k]
+              ? 'trail'
+              : 'level'
+          : '';
+    if (!w || w === M.was[k]) continue;
+    const T = w === 'level' ? (M.was[k] ? d.base : null) : d[w];
+    if (T) {
+      setSide(M, k, T);
+      tire(M);
+    }
+    if (T || M.was[k]) M.was[k] = w;
+  }
+}
 export function step(M) {
   if (M.over || endCheck(M)) return;
   if (M.ex && M.t > M.ex.t) hush(M);
+  if (!M.live && (M.dr[0] || M.dr[1])) drawer(M);
   const k = M.k,
     o = 1 - k,
     h = M.h,
@@ -1033,7 +1476,12 @@ export function step(M) {
       }
     }
   nd = Math.sqrt(nd);
-  const pr = clamp((3.6 - nd) / 3.6, 0, 1) * (1 + 0.12 * D.press);
+  const ep = eager(M, o),
+    be = M.be,
+    hb = h * NB,
+    pr = clamp((3.6 - nd) / 3.6, 0, 1) * (1 + 0.12 * ep),
+    /* won it a moment ago */
+    brk = T.ctr && M.t - M.turn < 9 && X > 18 ? T.ctr : 0;
   if (X > 88 && Math.abs(Y - 34) < 20) {
     if (!M.inbox) {
       M.ts[k * NT + TS.box]++;
@@ -1047,12 +1495,20 @@ export function step(M) {
     }
   } else if (X < 60) M.third = 0;
   // somebody gets a foot in
-  if (ni >= 0 && nd < 2.6 && !isG && rnd(M) < 0.225 + K.pr * D.press + 0.03 * sk[ni * NA + wrk]) {
+  if (
+    ni >= 0 &&
+    nd < 2.6 &&
+    !isG &&
+    rnd(M) < 0.225 + K.pr * ep + 0.03 * sk[ni * NA + wrk] + 0.045 * be[ni * NB + TCK] + 0.02 * be[ni * NB + PRS]
+  ) {
     const w = sig(
         -0.18 + 0.62 * (0.75 * sk[ni * NA + tkl] + 0.25 * sk[ni * NA + str]) - 0.62 * (0.72 * sk[b + tch] + 0.28 * sk[b + str])
       ),
       r = rnd(M);
-    if (r < (0.092 + 0.025 * D.press - 0.02 * sk[ni * NA + tkl]) * (X > 87 ? 0.3 : 1) * (M.yel[ni] ? 0.6 : 1)) {
+    if (
+      r <
+      (0.092 + 0.025 * ep - 0.02 * sk[ni * NA + tkl] + 0.034 * be[ni * NB + TCK]) * (X > 87 ? 0.3 : 1) * (M.yel[ni] ? 0.6 : 1)
+    ) {
       pass_time(M, 1.2);
       foul(M, ni, h, M.bx, M.by);
       return;
@@ -1086,7 +1542,7 @@ export function step(M) {
   }
   const cq = clamp(M.q[k] - M.q[o], -1, 1),
     keep = 0.0105 - K.keep * T.ment + K.dk * (T.direct < 0 ? 1 : 0) + (cq > 0 ? K.kq : K.kn) * cq,
-    risk = 1 - K.risk * T.ment + K.rq * cq,
+    risk = (1 - K.risk * T.ment + K.rq * cq) * (1 - 0.26 * be[hb + RSK]) * (1 - 0.14 * brk),
     tg = 0.3 - 0.045 * sk[b + vis] - 0.035 * sk[b + ner] + 0.1 * pr;
   let U = -9,
     act = 0,
@@ -1111,11 +1567,21 @@ export function step(M) {
     let x = xgAt(X, Y) * clamp(0.62 + 0.15 * Math.min(nd, 4.5), 0.62, 1.25);
     if (dg > 19) x *= 1 + 0.16 * sk[b + lng];
     else x *= 1 + 0.06 * sk[b + fin];
-    cons(x * (dg > 18 ? 0.8 : 1) + (dg > 18 ? K.fo + K.shot * T.ment : K.sn) + K.sq * Math.max(0, cq), 4, -1, 0, 0, x);
+    cons(
+      x * (dg > 18 ? 0.8 : 1) +
+        (dg > 18 ? K.fo + K.shot * T.ment : K.sn) +
+        K.sq * Math.max(0, cq) +
+        (dg > 18 ? 0.0036 : 0.006) * be[hb + SHT],
+      4,
+      -1,
+      0,
+      0,
+      x
+    );
   }
   // find a man
   const line = fx(lastLine(M, o)),
-    slow = 1 + 0.1 * T.tempo;
+    slow = 1 + 0.1 * T.tempo + 0.06 * brk;
   const px = M.px,
     py = M.py,
     on = M.on,
@@ -1128,11 +1594,14 @@ export function step(M) {
       2.02 +
       0.46 * sk[b + pas] -
       1.05 * pr * (1 - 0.16 * sk[b + tch]) -
-      K.tp * Math.abs(T.tempo) +
+      K.tp * Math.abs(T.tempo) * (1 - 2.4 * sk[b + pas]) +
       K.ds * Math.max(0, -T.direct) +
       K.wz * T.width +
-      K.cl * cq * (X > 70 ? K.cz : 1),
-    fw = 0.00016 * (1 + 0.5 * T.direct + K.fm * T.ment);
+      K.cl * cq * (X > 70 ? K.cz : 1) -
+      K.nw * M.na[k] * (X > 52 ? 1 : 0.4),
+    fw = 0.00016 * Math.max(0.1, 1 + 0.5 * T.direct + K.fm * T.ment + 0.5 * be[hb + RSK] + K.bf_ * brk),
+    /* which way they've been told to take it */
+    zb = T.bld && X < 70 ? T.bld : 0;
   for (let j = k * 11; j < k * 11 + 11; j++) {
     if (j === h || on[j] === 0) continue;
     let x = k ? PL - px[j] : px[j],
@@ -1142,8 +1611,8 @@ export function step(M) {
       d2 = dx * dx + dy * dy;
     if (d2 < 16 || d2 > 2700 || dx < -34) continue;
     const d = Math.sqrt(d2),
-      f = shp[j * 4] + shp[j * 4 + 2],
-      wy_ = Math.abs(shp[j * 4 + 1]);
+      f = M.fe[j],
+      wy_ = M.we[j];
     if (dx > -4) x = Math.min(x + Math.min(3, d * 0.09), 103);
     let op = 36,
       ln = 9;
@@ -1175,13 +1644,21 @@ export function step(M) {
     const deep = x > 84;
     let z =
       bp +
-      (d > 20 ? 0.16 * sk[b + vis] + K.lg * Math.max(0, T.direct) + K.po * Math.max(0, D.press) : 0) -
+      (d > 20
+        ? (D.cmp && Math.abs(y - 34) > 17 ? 0.17 * D.cmp : 0) +
+          0.16 * sk[b + vis] +
+          K.lg * Math.max(0, T.direct) +
+          K.po * Math.max(0, ep) +
+          (be[j * NB + TGT] ? be[j * NB + TGT] * (0.34 + 0.24 * sk[j * NA + str] + 0.2 * sk[j * NA + air]) : 0)
+        : 0) -
       (d > 11 ? 0.058 * (d - 11) : 0) +
       (deep ? 0.4 : 0.26) * (op - 3) +
       (deep ? 0.6 : 0.44) * (ln - 1.6 + (d > 24 ? 0.55 : 0)) -
       (deep && y > 14 && y < 54 ? 0.86 : x > 72 ? 0.2 : 0) +
       0.14 * sk[j * NA + tch] -
-      (dx > 12 ? 0.28 : 0);
+      (dx > 12 ? 0.28 : 0) +
+      /* told to try things, and good enough to */
+      (dx > 6 ? 0.2 * be[hb + RSK] * sk[b + vis] : 0);
     if (j === k * 11) z += 0.5;
     else if (x > 80) z += f >= 0.86 && wy_ < 0.45 ? -K.at * M.nst[k] : f > 0.62 ? (wy_ < 0.45 ? K.am : K.lw) : K.la;
     const p = 1 / (1 + Math.exp(-z));
@@ -1193,6 +1670,14 @@ export function step(M) {
     if (d > 26) u += K.di * T.direct;
     else if (d < 14) u -= 0.0012 * T.direct;
     if (j === k * 11) u -= X > 35 ? 0.02 : 0.003;
+    /* give it to him. He knows what to do with it */
+    else {
+      u += 0.0014 * be[j * NB + MAG];
+      if (zb) {
+        const wy0 = Math.abs(y - 34);
+        if (zb === 1 ? wy0 < 14 : zb === 2 ? wy0 > 18 : zb === 3 ? y < 23 : y > 45) u += 0.0021;
+      }
+    }
     u += (u < 0 ? -u : u) * gauss(M) * tg + gauss(M) * 0.0032;
     if (u > U) {
       U = u;
@@ -1211,26 +1696,51 @@ export function step(M) {
           K.thru +
             K.dt * Math.max(0, T.direct) +
             K.tq * T.tempo +
-            K.tl * D.line +
-            K.tm * D.ment +
-            K.prT * Math.max(0, D.press) * (X < 62 ? 1 : 0.3) +
+            D.line * (K.tl + 0.22 * (sk[j * NA + pac] - sk[q * NA + pac])) +
+            K.tm * D.ment -
+            /* they've all gone home, so there's no behind to put it in */
+            (D.cps < 0 && M.t - M.turn < 10 ? 0.9 : 0) +
+            K.prT * Math.max(0, ep) * (X < 62 ? 1 : 0.3) +
             K.hi * Math.max(0, 80 - line) +
             0.42 * sk[b + vis] +
+            0.1 * be[j * NB + FWD] * (1 + 0.5 * sk[j * NA + mov]) -
+            0.38 * M.cv[o] -
+            0.3 * M.sw[o] * (line < 66 ? 1 : 0.3) -
+            (D.off ? 0.6 + 0.9 * M.od[o] : 0) +
             0.18 * sk[b + pas] +
             0.46 * (sk[j * NA + pac] - sk[q * NA + pac]) +
-            0.24 * (sk[j * NA + mov] - sk[q * NA + pos]) -
+            0.24 * (sk[j * NA + mov] - sk[q * NA + pos]) +
+            /* get too close to a man and he only has to turn once */
+            0.2 * be[q * NB + MRK] -
             0.85 * pr -
             0.018 * Math.max(0, d - 18) +
             (f >= 0.86 && wy_ < 0.45 ? -K.at * M.nst[k] : wy_ > 0.45 ? K.lw : K.am) * 0.5
         );
-      cons(pt * (threat(rx, ry) + 0.04) - (1 - pt) * 0.006 * risk + 0.0012 * T.direct, 10, j, rx, ry, pt);
+      cons(
+        pt * (threat(rx, ry) + 0.04) -
+          (1 - pt) * 0.006 * risk +
+          0.0012 * T.direct +
+          0.0011 * be[hb + RSK] +
+          0.0012 * be[j * NB + FWD] +
+          K.bt * brk,
+        10,
+        j,
+        rx,
+        ry,
+        pt
+      );
     }
   }
   // go yourself
   {
-    const wing = shp[h * 4] > 0.45 && Math.abs(shp[h * 4 + 1]) > 0.45;
+    const cut = be[hb + CUT],
+      run_ = be[hb + DRB],
+      wing = M.fe[h] > 0.5 && M.we[h] > 0.45;
     let gx = X + (wing && X > 74 ? 5 : 7),
-      gy = Y + (34 - Y) * (X > 74 ? (wing ? K.ci : 0.25) : 0.06) + gauss(M) * 2.5,
+      gy =
+        Y +
+        (34 - Y) * (X > 74 ? (wing ? clamp(K.ci + 0.3 * cut, 0.12, 0.92) : 0.25) : 0.06 + 0.09 * Math.max(0, cut)) +
+        gauss(M) * 2.5,
       fr = 99,
       fi = -1;
     for (let i = o * 11 + 1; i < o * 11 + 11; i++)
@@ -1250,14 +1760,22 @@ export function step(M) {
       if (fr > 6.5) {
         const q = 0.965 - 0.03 * pr,
           m = Math.min(fr - 3, 10);
-        cons(q * (threat(X + m, gy) + keep) - 0.003 + (X > 40 ? 0.0008 : 0), 2, -1, X + m, gy, q);
+        cons(q * (threat(X + m, gy) + keep) - 0.003 + (X > 40 ? 0.0008 : 0) + 0.0012 * run_ + 0.0012 * brk, 2, -1, X + m, gy, q);
       } else {
         const q = sig(
           0.2 +
             0.55 * (sk[b + tch] * 0.7 + sk[b + pac] * 0.3) -
-            0.55 * (sk[fi * NA + tkl] * 0.55 + sk[fi * NA + pos] * 0.2 + sk[fi * NA + pac] * 0.25)
+            0.55 * (sk[fi * NA + tkl] * 0.55 + sk[fi * NA + pos] * 0.2 + sk[fi * NA + pac] * 0.25) +
+            0.13 * be[fi * NB + MRK]
         );
-        cons(q * (threat(gx, gy) + keep + 0.013) - (1 - q) * risk * (threat(PL - X, PW - Y) + 0.009), 3, fi, gx, gy, q);
+        cons(
+          q * (threat(gx, gy) + keep + 0.013) - (1 - q) * risk * (threat(PL - X, PW - Y) + 0.009) + 0.0045 * run_,
+          3,
+          fi,
+          gx,
+          gy,
+          q
+        );
       }
     }
   }
@@ -1265,7 +1783,15 @@ export function step(M) {
   if (X > 74 && Math.abs(Y - 34) > 13.5) {
     let n = 0;
     for (let i = k * 11 + 1; i < k * 11 + 11; i++) if (M.on[i] && i !== h && fx(M.px[i]) > 86 && Math.abs(M.py[i] - 34) < 14) n++;
-    if (n) cons(0.021 + 0.01 * Math.min(n, 3) + 0.008 * sk[b + cro] + K.wc * T.width - 0.01 * pr, 9, -1, 0, 0, 0.3);
+    if (n)
+      cons(
+        0.021 + 0.01 * Math.min(n, 3) + 0.008 * sk[b + cro] + K.wc * T.width - 0.01 * pr + 0.011 * be[hb + CRS],
+        9,
+        -1,
+        0,
+        0,
+        0.3
+      );
   }
   // hoof it
   if (X < 26 && pr > 0.35) cons(0.0015 + 0.002 * T.direct, 24, -1, 0, 0, 0.3);
@@ -1283,7 +1809,14 @@ export function step(M) {
   if (act === 24) {
     const x = X + 35 + rnd(M) * 22,
       y = 10 + rnd(M) * 48,
-      w = rnd(M) < 0.4 ? nearest(M, k, fx(x), fy(y)) : nearest(M, o, fx(x), fy(y));
+      big = best(M, k, i => be[i * NB + TGT] * 9 + (i === h ? -99 : 0)),
+      tg_ = be[big * NB + TGT] > 0.4,
+      w =
+        rnd(M) < (tg_ ? 0.4 + 0.1 * (1 + M.sk[big * NA + air]) : 0.4)
+          ? tg_
+            ? big
+            : nearest(M, k, fx(x), fy(y))
+          : nearest(M, o, fx(x), fy(y));
     M.bx = fx(x);
     M.by = fy(y);
     move(M, 3);
@@ -1358,13 +1891,15 @@ export function step(M) {
     const wx = fx(ax),
       wy = fy(ay);
     M.last = h;
+    M.bk = ax < X - 3 ? 1 : 0;
+    M.loose = P < 0.7 ? 1 : 0;
     give(M, who, wx, wy);
     if (act === 10) {
       M.ps[h * NS + ST.key] += 0.3;
       const q = nearest(M, o, wx, wy);
       M.ps[q * NS + ST.beaten]++;
       log(M, EV.THRU, h, who);
-      if (ax > 80 && rnd(M) < 0.62) M.oneon = who;
+      if (ax > 80 && rnd(M) < (D.off ? 0.8 : 0.62)) M.oneon = who;
     }
     move(M, dt);
     M.px[who] = wx;
@@ -1372,6 +1907,15 @@ export function step(M) {
     pass_time(M, dt);
     frame(M, act === 10 ? EV.THRU : EV.PASS, dt, h, who);
   } else {
+    /* a flag. The whole back line has its arm up already */
+    if (act === 10 && D.off && rnd(M) < 0.5) {
+      move(M, 1.6);
+      pass_time(M, 1.6);
+      M.bx = fx(clamp(ax - 6, 30, 98));
+      M.by = fy(clamp(ay, 4, 64));
+      restart(M, EV.FK, o, M.bx, M.by);
+      return;
+    }
     // cut out, or off the pitch
     const s = 0.45 + rnd(M) * 0.55,
       x = X + (ax - X) * s + gauss(M) * 2,
@@ -1423,61 +1967,114 @@ export function extra(M) {
   kickoff(M, 0);
 }
 /* a longer look: who tends to score, which side they come down, when it goes wrong */
+/* how many a side scores from these shots: the chance of none, one, two... */
+const DA = new Float64Array(16),
+  DB = new Float64Array(16);
+function tot(D, l, k) {
+  D.fill(0);
+  D[0] = 1;
+  for (const x of l) if (x[0] === k) for (let i = 15; i >= 0; i--) D[i] = D[i] * (1 - x[1]) + (i ? D[i - 1] * x[1] : 0);
+}
+/* the rest of this match, played n times from where it stands now. A shot is counted for what it was worth and not for whether it
+   went in, which says the same thing on average and wobbles far less: a fifth of the matches for the same certainty.
+   pt, wp and dp hold one answer for each match (points, chance of a win, chance of a draw), so two runs can be compared pair by pair */
 export function study(M, n, seed, k = 0) {
-  const r = {
-    w: 0,
-    d: 0,
-    l: 0,
-    gf: 0,
-    ga: 0,
-    n,
-    sc: new Float32Array(22),
-    as: new Float32Array(22),
-    xf: 0,
-    xa: 0,
-    lf: 0,
-    mf: 0,
-    rf: 0,
-    la: 0,
-    ma: 0,
-    ra: 0,
-    late: 0,
-    pos: 0,
-    sco: {},
-    bt: new Float32Array(22)
-  };
+  const o = 1 - k,
+    r = {
+      n,
+      w: 0,
+      d: 0,
+      l: 0,
+      gf: 0,
+      ga: 0,
+      pt: new Float32Array(n),
+      wp: new Float32Array(n),
+      dp: new Float32Array(n),
+      sc: new Float32Array(22),
+      as: new Float32Array(22),
+      xf: 0,
+      xa: 0,
+      sf: 0,
+      sa: 0,
+      lf: 0,
+      mf: 0,
+      rf: 0,
+      la: 0,
+      ma: 0,
+      ra: 0,
+      late: 0,
+      pos: 0,
+      set: 0,
+      seta: 0,
+      sco: new Float32Array(49),
+      bt: new Float32Array(22),
+      leg: new Float32Array(22)
+    },
+    g0 = [M.g[k], M.g[o]],
+    t0 = Float32Array.from(M.ts),
+    p0 = Float32Array.from(M.ps);
   for (let i = 0; i < n; i++) {
     const c = clone(M);
     c.s = (seed + i * 7919) | 0;
     c.quiet = 1;
+    c.pgl = [];
     finish(c);
-    const a = c.g[k],
-      b = c.g[1 - k],
-      o = 1 - k;
-    r.gf += a;
-    r.ga += b;
-    if (a > b) r.w++;
-    else if (a < b) r.l++;
-    else r.d++;
-    const key = Math.min(a, 6) + '-' + Math.min(b, 6);
-    r.sco[key] = (r.sco[key] || 0) + 1;
+    tot(DA, c.pgl, k);
+    tot(DB, c.pgl, o);
+    let w = 0,
+      d = 0;
+    for (let a = 0; a < 16; a++)
+      if (DA[a] > 1e-9)
+        for (let b = 0; b < 16; b++) {
+          const q = DA[a] * DB[b],
+            x = g0[0] + a,
+            y = g0[1] + b;
+          if (x > y) w += q;
+          else if (x === y) d += q;
+          r.sco[Math.min(6, x) * 7 + Math.min(6, y)] += q;
+        }
+    r.w += w;
+    r.d += d;
+    r.l += 1 - w - d;
+    r.wp[i] = w;
+    r.dp[i] = d;
+    r.pt[i] = 3 * w + d;
     for (let p = 0; p < 22; p++) {
-      r.sc[p] += c.ps[p * NS + ST.goal];
-      r.as[p] += c.ps[p * NS + ST.asst];
-      r.bt[p] += c.ps[p * NS + ST.beaten] + c.ps[p * NS + ST.lost] * 0.3;
+      const b = p * NS;
+      r.sc[p] += c.ps[b + ST.goal] - p0[b + ST.goal];
+      r.as[p] += c.ps[b + ST.asst] - p0[b + ST.asst];
+      r.bt[p] += c.ps[b + ST.beaten] - p0[b + ST.beaten] + (c.ps[b + ST.lost] - p0[b + ST.lost]) * 0.3;
+      r.leg[p] += c.fit[p];
     }
-    r.xf += c.ts[k * NT + 2];
-    r.xa += c.ts[o * NT + 2];
-    r.lf += c.ts[k * NT + 9];
-    r.mf += c.ts[k * NT + 10];
-    r.rf += c.ts[k * NT + 11];
-    r.la += c.ts[o * NT + 9];
-    r.ma += c.ts[o * NT + 10];
-    r.ra += c.ts[o * NT + 11];
-    r.pos += c.ts[k * NT + 7] / (c.ts[7] + c.ts[NT + 7]);
-    for (const e of c.ev) if (e[1] === EV.GOAL && (e[2] < 11 ? 0 : 1) === o && e[0] > 4500) r.late++;
+    const T = (s, q) => c.ts[s * NT + q] - t0[s * NT + q];
+    r.gf += T(k, 2) * 0 + c.pgl.reduce((s, x) => s + (x[0] === k ? x[1] : 0), 0);
+    r.ga += c.pgl.reduce((s, x) => s + (x[0] === o ? x[1] : 0), 0);
+    r.xf += T(k, 2);
+    r.xa += T(o, 2);
+    r.sf += T(k, 0);
+    r.sa += T(o, 0);
+    r.lf += T(k, 9);
+    r.mf += T(k, 10);
+    r.rf += T(k, 11);
+    r.la += T(o, 9);
+    r.ma += T(o, 10);
+    r.ra += T(o, 11);
+    r.pos += T(k, 7) / (T(k, 7) + T(o, 7) || 1);
+    for (const e of c.ev) if (e[1] === EV.GOAL && (e[2] < 11 ? 0 : 1) === o && e[0] > 4500 && c.half === 2) r.late++;
   }
   return r;
+}
+/* what's different this time: a new side, one new man, or a bit of belief */
+export function apply(M, a) {
+  for (const x of a || []) {
+    if (x.side) setSide(M, x.k, x.side, x.only);
+    if (x.on) putOn(M, x.on.p, x.on.at, x.on.fit);
+    if (x.boost) {
+      M.boost[x.k] += x.boost;
+      tire(M);
+    }
+  }
+  return M;
 }
 export function many(M, n, seed, tweak) {
   const r = { w: 0, d: 0, l: 0, gf: 0, ga: 0, n };

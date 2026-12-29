@@ -18,7 +18,8 @@ import {
   month,
   year,
   LDAY,
-  LMON
+  LMON,
+  money
 } from './core.js';
 import * as G_ from './game.js';
 import * as W from './life.js';
@@ -50,8 +51,9 @@ import {
 } from './ui.js';
 import { fit, onFit } from './fit.js';
 import * as Sc from './screens.js';
+import * as PS from './past.js';
 import { load } from './shirt.js';
-import { matchday, prep, now } from './matchday.js';
+import { matchday, prep, now, note } from './matchday.js';
 const V = Sc.V;
 let data = null,
   busy = false;
@@ -132,6 +134,9 @@ act.resume = async cid => {
     if (open_()) shut();
     enter();
     if (c.far) Save.save();
+    /* you left in the middle of a match. It's still going */
+    const m = G_.matchToday();
+    if (m && (await Save.jotted())) matchday(m, after);
   } catch (e) {
     console.warn(e);
     toast("That career didn't open. Check your connection and try again.");
@@ -161,7 +166,7 @@ act.new = () => {
   const leaf = (d, t, x) =>
     `<button class="when" data-a="from:${d}"><span class="cal"><b>${LDAY[dow(d)]}</b><strong>${dom(d)}</strong><span>${LMON[month(d) - 1]}</span></span><span><b>${t}</b><small>${x}</small></span></button>`;
   slip(
-    `<h2>When do you start?</h2>${leaf(0, 'Start of the season', "Real squads and fixtures, nothing played. Everybody's on nought, the transfer window is open and none of it is your fault yet.")}${leaf(START, 'Mid-season', 'The real results so far, and half a season left to save or ruin.')}`
+    `<h2>When do you start?</h2>${leaf(0, 'Start of the season', "Real squads and fixtures, nothing played. Everybody's on nought, the transfer window is open and none of it is your fault yet.")}${leaf(START, 'Mid-season', 'The real results so far, and half a season left to save or ruin.')}<button class="when" data-a="olds"><span class="cal"><b>Once</b><strong>?</strong><span>A while ago</span></span><span><b>A different summer</b><small>One famous mess, as it really was. The club and its players are real, and so are the divisions. Everybody else is made up.</small></span></button>`
   );
 };
 async function open_world(t0) {
@@ -183,6 +188,60 @@ async function open_world(t0) {
     busy = false;
   }
 }
+act.olds = async () => {
+  if (busy) return;
+  const [w] = await files();
+  slip(
+    `<h2>A different summer</h2>${PS.list(w)
+      .map(
+        o =>
+          `<button class="row" style="grid-template-columns:1fr" data-a="past:${o.id}"><span><b>${esc(o.t)}</b><small>${esc(o.sub)}</small></span></button>`
+      )
+      .join('')}<p class="soft">Italy's two divisions are right. Abroad, it's whoever was in.</p>`
+  );
+};
+act.past = async id => {
+  if (busy) return;
+  const [w] = await files(),
+    o = PS.list(w).find(x => x.id === id);
+  let keep = '';
+  try {
+    keep = localStorage.getItem('hind.name') || '';
+  } catch {}
+  nm ||= keep;
+  slip(
+    `<h2>${esc(o.t)}</h2><p class="body">${esc(o.open).replace(/\n\n/g, '<br><br>')}</p>${o.note ? `<p class="soft">${esc(o.note)}</p>` : ''}<label for="nm" style="display:block;margin:14px 0 6px">Sign here</label><input class="inp" id="nm" maxlength="24" value="${esc(nm)}" autocomplete="off"><div class="btns"><button class="btn" data-a="pastgo:${id}">Take the job</button></div>`
+  );
+  $('#nm').oninput = e => {
+    nm = e.target.value;
+  };
+};
+act.pastgo = async id => {
+  if (busy) return;
+  const n = nm.trim();
+  if (!n) {
+    $('#nm').focus();
+    return toast('You have to sign it. The chair is watching.');
+  }
+  busy = true;
+  try {
+    localStorage.setItem('hind.name', n);
+  } catch {}
+  try {
+    const [w, p, m] = await files(),
+      o = PS.list(w).find(x => x.id === id);
+    await wait(20);
+    G_.start(w, p, m, { club: PS.dress(Object.fromEntries(w), o).me, name: n, t0: 0, past: o });
+    shut();
+    enter();
+    Save.save();
+  } catch (e) {
+    console.error(e);
+    toast("It didn't load. Try again.");
+  } finally {
+    busy = false;
+  }
+};
 act.from = async d => {
   if (busy) return;
   shut();
@@ -247,7 +306,10 @@ function vacancies() {
     add(big(T), c => `Big ground, big history, ${L(c.lg).name}. ${G_.ord(Z.place(c.id))}. Sense of humour useful.`);
     const best = T.filter(top).sort((a, b) => row(b).pts / row(b).p - row(a).pts / row(a).p)[0];
     add(best, c => `${row(c).pts} points from ${row(c).p}. You can only make it worse.`);
-    add(s('Toronto') || s('Vancouver'), c => 'A short season in the spring, then a proper one from July. Bring boots, and a shovel.');
+    add(
+      s('Toronto') || s('Vancouver'),
+      c => 'A short season in the spring, then a proper one from July. Bring boots, and a shovel.'
+    );
     add(small(), tiny);
   }
   $('#dock').hidden = true;
@@ -329,6 +391,7 @@ act.sign1 = async c => {
 // ---------- in you come
 function enter() {
   G_.mendOld();
+  if (S.G.done) return Sc.lastPage();
   colours(S.G.me);
   $('#dock').hidden = false;
   V.tab = 'desk';
@@ -364,9 +427,31 @@ act.tab = k => {
   Sc.refresh();
   toTop();
 };
+/* you can still ignore them. You just can't say you didn't see them */
+const nag = l => {
+  slip(
+    `<h2>Before you blow that</h2><p class="body">${l.length === 1 ? 'One thing on your desk wants an answer.' : `${l.length} things on your desk want an answer.`} Pat is standing in front of the whistle.</p>${l
+      .slice(0, 6)
+      .map(m => {
+        const by = G_.dueBy(m);
+        return `<button class="row" style="grid-template-columns:1fr auto;text-align:left" data-a="mail:${m.id}"><span><b>${esc(m.t)}</b><small>${esc(G_.who(m.from))}</small></span><small>${by == null ? '' : by <= S.G.day + 1 ? '<b class="bad">Runs out tomorrow</b>' : `by ${fmt(by)}`}</small></button>`;
+      })
+      .join(
+        ''
+      )}<div class="btns"><button class="btn alt" data-a="blow">Leave ${l.length === 1 ? 'it' : 'them'} and blow it anyway</button></div>`
+  );
+};
+act.blow = () => {
+  G_.putOff();
+  shut();
+  act.go();
+};
 act.go = async () => {
-  if (busy) return;
+  /* the days don't move while there's a match on */
+  if (busy || S.live || now()) return;
   away();
+  const w = G_.waiting();
+  if (w.length) return nag(w);
   busy = true;
   whistle();
   const G = S.G;
@@ -422,10 +507,11 @@ function sackedPage() {
   G.over = 0;
   $('#dock').hidden = true;
   colours(-1);
-  page().innerHTML = `<div class="title" style="background-position:50% 58%"><div><h1>Sacked</h1><p class="tag">${esc(C(f.c).s)}. ${plural(f.p, 'match', 'matches')}, ${f.w} won, ${f.dr} drawn, ${f.p - f.w - f.dr} best not discussed.</p></div><div class="btns"><p style="font-size:18px;line-height:1.4;text-shadow:0 1px 6px #000;margin-bottom:10px">${esc(f.by)} thanked you for your hard work and asked for the car keys. Pat has put your things in a box.</p><button class="btn alt" data-a="home">Go home</button></div></div>`;
+  page().innerHTML = `<div class="title" style="background-position:50% 58%"><div><h1>${{ expired: 'Time’s up', resigned: 'Gone' }[f.how] || 'Sacked'}</h1><p class="tag">${esc(C(f.c).s)}. ${plural(f.p, 'match', 'matches')}, ${f.w} won, ${f.dr} drawn, ${f.p - f.w - f.dr} best not discussed.</p></div><div class="btns"><p style="font-size:18px;line-height:1.4;text-shadow:0 1px 6px #000;margin-bottom:10px">${f.how === 'resigned' ? `You left the letter on ${esc(f.by)}’s chair. The good chair. Pat is standing in the car park with your box and nothing to say.` : f.how === 'expired' ? `Your contract ended at midnight. ${esc(f.by)} has sent a card. Everybody’s signed it, one of them twice.` : `${esc(f.by)} thanked you for your hard work and asked for the car keys.${f.off > 1000 ? ` There’s ${money(f.off)} in your account, for not coming in.` : ''} Pat has put your things in a box.`}</p><button class="btn alt" data-a="home">Go home</button></div></div>`;
   Save.save();
 }
 act.home = () => enter();
+Sc.onOut(() => sackedPage());
 /* folded, unfolded or turned round in the middle of something: lay the same page out again */
 page().addEventListener('scroll', () => page().classList.toggle('atop', page().scrollTop < 8), { passive: true });
 page().classList.add('atop');
@@ -448,7 +534,7 @@ act.opts = () => {
 };
 act.credits = () =>
   slip(
-    `<h2>Who made what</h2><p class="body">Clubs and players are real, and so are this season's fixtures. Start mid-season and the results up to 27 December 2026 are real too. Everything after that is made up, and so is every manager, chair, agent, journalist and member of staff. Sheila insists she isn\'t.</p><p class="body">Kits are plain colours, not the real designs. The men on the pitch are nobody in particular.</p><h3 class="sub">Thanks</h3><p>${THANKS}</p><div class="btns"><button class="btn alt sm" data-a="opts">Back</button></div>`
+    `<h2>Who made what</h2><p class="body">Clubs and players are real, and so are this season's fixtures. Start mid-season and the results up to 27 December 2026 are real too. Everything after that is made up, and so is every manager, chair, agent, journalist and member of staff. Sheila insists she isn\'t.</p><p class="body">Turin in 2006 has the real squad and the real two divisions, looked up on Wikipedia. How good they all were is our opinion.</p><p class="body">Kits are plain colours, not the real designs. The men on the pitch are nobody in particular.</p><p class="body">What sort of men they are is made up as well: their tempers, their nerves and what they think of you. None of it is a view about the real person.</p><h3 class="sub">Thanks</h3><p>${THANKS}</p><div class="btns"><button class="btn alt sm" data-a="opts">Back</button></div>`
   );
 act.mute = () => {
   S.mute = !S.mute;
@@ -515,5 +601,7 @@ const boot = async d => {
 hot?.snapshot?.(() => ({ on: (!$('#tb') && S.G?.my && S.G.cid) || '' }));
 hot?.ready ? hot.ready(boot) : boot(hot?.data ?? {});
 document.addEventListener('visibilitychange', () => {
-  if (document.hidden && S.G?.my) Save.save().then(() => Save.cloudSoon(true));
+  if (!document.hidden || !S.G?.my) return;
+  note();
+  Save.save().then(() => Save.cloudSoon(true));
 });

@@ -22,16 +22,22 @@ import {
   seasonOf,
   seasonName,
   money,
-  Cap
+  Cap,
+  jobLevel,
+  quals
 } from './core.js';
 import { SHAPES, pickXI, power, styleOf, avgRat } from './squad.js';
 import * as LV from './live.js';
+import * as RV from './rivals.js';
 import * as E from './match.js';
 import * as Z from './season.js';
 import * as W from './life.js';
 import * as G_ from './game.js';
 import * as H from './hind.js';
 import * as Save from './save.js';
+import { report, facts } from './paper.js';
+import * as LG from './ledger.js';
+import * as RM from './room.js';
 import {
   $,
   $$,
@@ -56,7 +62,10 @@ import {
 } from './ui.js';
 import { kitOf, hex, rgb, lum, contrast } from './shirt.js';
 import { compName, V as SV, sgn2, refresh } from './screens.js';
-import { dials } from './chalk.js';
+import { dials, askRows, patDo } from './chalk.js';
+import * as PA from './pat.js';
+import * as FOE from './foe.js';
+import { rolesFor, roleOf, ROLES, plain } from './roles.js';
 import { Flat } from './flat.js';
 import { crowdOn, crowdOff, swell, thump } from './sound.js';
 import { fit } from './fit.js';
@@ -66,12 +75,16 @@ const { EV } = E,
 let st = null;
 export const now = () => st;
 // ---------- the dress rehearsal
-const maxQ = () => 3 + (S.G.nish || 0);
+/* one night of matches, then a few questions. Changing the team yourself and asking for the whole night again costs a question too,
+   and what he's got wrong about the other lot he gets wrong every time, so asking twice doesn't get you closer */
+const maxQ = () => 3 + (S.G.nish || 0),
+  left = r => maxQ() - r.asks.length - (r.again || 0);
 let ask = null;
 export function prep() {
   const G = S.G,
     n = Z.nextFor(G.me);
   if (!n) return;
+  if (!st) G_.mend();
   const m = n.m,
     o = C(isMe(m[1]) ? m[2] : m[1]),
     P = G.P,
@@ -82,20 +95,63 @@ export function prep() {
     h = isMe(m[1]);
   if (!G.reh || G.reh.id !== n.id || G.reh.k !== n.k) G.reh = { id: n.id, k: n.k, asks: [] };
   slip(
-    `<div class="from"><b>${esc(compName(n.id, m))}</b><span style="margin-right:42px">${fmt(m[0])}</span></div><div class="card-top" style="margin-top:4px">${blank(o.kit, 330, 0)}<div><h2>${h ? '' : 'at '}${esc(o.s)}</h2><p>${o.mgr ? `${esc(o.mgr.n)}, ${esc(o.mgr.tag)}<br>` : ''}Usually a ${SHAPES[styleOf(o.id).sh].n}</p><p style="margin-top:7px">${dots(o.id)}</p></div></div><p><b>Watch:</b> ${k3.map(i => `<button data-a="man:${i}" style="text-decoration:underline;text-underline-offset:3px;padding:7px 0">${esc(last(i))}</button>`).join(', ')}</p><div class="lap" style="margin-top:16px" id="lap">${lap()}</div><div class="btns"><button class="btn alt sm" data-a="toboard">Go to the chalkboard</button></div>`
+    `<div class="from"><b>${esc(compName(n.id, m))}</b><span style="margin-right:42px">${fmt(m[0])}</span></div><div class="card-top" style="margin-top:4px">${blank(o.kit, 330, 0)}<div><h2>${h ? '' : 'at '}${esc(o.s)}</h2><p>${o.mgr ? `${esc(o.mgr.n)}, ${esc(o.mgr.tag)}${RV.idea(o.mgr) ? ` who ${RV.idea(o.mgr).t}` : ''}<br>` : ''}Usually a ${SHAPES[styleOf(o.id).sh].n}</p><p style="margin-top:7px">${dots(o.id)}</p></div></div>${between(o, n)}<p><b>Watch:</b> ${k3.map(i => `<button data-a="man:${i}" style="text-decoration:underline;text-underline-offset:3px;padding:11px 0">${esc(last(i))}</button>`).join(', ')}</p>${noticed(o)}<div id="pw">${worries(n)}</div><div class="lap" style="margin-top:16px" id="lap">${lap()}</div><div class="btns"><button class="btn alt sm" data-a="toboard">Go to the chalkboard</button></div>`
   );
 }
+/* what their manager will have seen, because anybody could have */
+const noticed = o => {
+  const l = FOE.seen();
+  return o.mgr && l.length
+    ? `<p style="margin-top:9px"><b>${esc(last_(o.mgr.n))} has been to watch us.</b> He'll have noticed ${l.map(x => esc(x.t)).join(l.length > 2 ? ', ' : ' and ')}. ${['He misses a lot.', 'He sees most things.', "He doesn't miss much."][FOE.brain(o.id) > 13 ? 2 : FOE.brain(o.id) > 8 ? 1 : 0]}</p>`
+    : '';
+};
+const last_ = n => n.split(' ').slice(1).join(' ') || n;
+const worries = n =>
+  PA.before(n)
+    .slice(0, 2)
+    .map(
+      (x, k) =>
+        `<div class="fret"><p><b>Pat:</b> “${esc(x.t)}”</p>${x.do ? `<button class="chip" data-a="fret:${k}">${esc(x.do.l)}</button>` : ''}</div>`
+    )
+    .join('');
+act.fret = k => {
+  const n = Z.nextFor(S.G.me),
+    y = PA.before(n)[+k]?.do;
+  patDo(y);
+  const e = $('#pw');
+  if (e) e.innerHTML = worries(n);
+  relap();
+};
 act.toboard = () => {
   shut();
   SV.team = 'board';
   act.tab('team');
 };
+/* a sum in progress: how many are done, out of how many */
+export const track = (id, n = H.REH) =>
+  `<div class="prog" id="${id}" role="progressbar" aria-valuemin="0" aria-valuemax="${n}" aria-valuenow="0"><i></i><span>0 of ${n}</span></div>`;
+export const ticker = (id, word = '') => {
+  let lastT = 0;
+  return (d, n) => {
+    const e = document.getElementById(id),
+      now = performance.now();
+    if (!e || (d < n && now - lastT < 60)) return;
+    lastT = now;
+    e.firstChild.style.transform = `scaleX(${n ? d / n : 1})`;
+    e.setAttribute('aria-valuenow', d);
+    e.lastChild.textContent = word ? word : `${d} of ${n}`;
+  };
+};
+/* somewhere between this and that, nineteen times in twenty */
+const span = (w, s) => `${Math.max(0, Math.round((w - 1.96 * s) * 100))} to ${Math.min(100, Math.round((w + 1.96 * s) * 100))}%`,
+  one = x => x.toFixed(1);
+const wdl = r =>
+  `<div class="wdl" style="grid-template-columns:${[r.w, r.d, r.l].map(x => `minmax(38px,${Math.max(x, 0.01)}fr)`).join(' ')}"><i>${pct(r.w)}</i><i>${pct(r.d)}</i><i>${pct(r.l)}</i></div><p style="display:flex;justify-content:space-between;font-size:13px"><span>We win</span><span>Draw</span><span>They win</span></p>`;
 function lap() {
   const r = S.G.reh;
-  if (!r || r.w == null)
-    return `<h3>Dress rehearsal</h3><p style="margin:5px 0 11px">Nish can play this match ${260} times tonight and tell you how it goes. He can only guess at the other lot, give or take ${['quite a lot', 'a fair bit', 'a bit', 'very little'][S.G.nish || 0]}.</p><button class="btn sm" data-a="reh">Run it</button>`;
-  const P = S.G.P,
-    w = r.w,
+  if (!r || r.w == null || !r.top?.map)
+    return `<h3>Dress rehearsal</h3><p style="margin:5px 0 11px">Nish can play this match ${H.REH} times tonight and tell you how it goes. He can only guess at the other lot, give or take ${['quite a lot', 'a fair bit', 'a bit', 'very little'][S.G.nish || 0]}.</p><button class="btn sm" data-a="reh">Run it</button>`;
+  const w = r.w,
     line =
       w > 0.62
         ? "We win most of them. I've checked the plugs."
@@ -105,21 +161,40 @@ function lap() {
             ? "It's a coin with three sides."
             : w > 0.16
               ? "We win some of them. I've saved the videos."
-              : "I've seen the future and I'd like a lie down.";
+              : "I've seen the future and I'd like a lie down.",
+    old = r.key && r.key !== H.sheet(),
+    k = left(r);
   const side = Math.max(r.la, r.ma, r.ra),
     sd = side === r.la ? 'their left' : side === r.ra ? 'their right' : 'the middle',
-    av = SHAPES[S.G.tac.sh].s;
-  return `<h3>${r.n} matches later</h3><div class="wdl" style="grid-template-columns:${[r.w, r.d, r.l].map(x => `minmax(38px,${Math.max(x, 0.01)}fr)`).join(' ')}"><i>${pct(r.w)}</i><i>${pct(r.d)}</i><i>${pct(r.l)}</i></div><p style="display:flex;justify-content:space-between;font-size:13px"><span>We win</span><span>Draw</span><span>They win</span></p><p style="margin-top:8px;color:#dce8f1">${line}</p><p style="margin-top:6px">Most common score, us first: ${r.top.replace('-', '–')}. ${r.danger.i >= 0 ? `${esc(last(r.danger.i))} scores in about ${Math.round((1 - Math.exp(-r.danger.sc)) * 100)}% of them. ` : ''}They come down ${sd}${side > 0.4 ? ` a lot (${pct(side)})` : ''}. ${r.weak.i >= 0 ? `${esc(last(r.weak.i))} has the hardest night.` : ''}</p>
-  <div class="ans"><p style="margin-bottom:8px">${r.asks.length < maxQ() ? `Ask him “what if”. ${plural(maxQ() - r.asks.length, 'question')} left.` : `That\'s all ${['three', 'four', 'five', 'six'][S.G.nish || 0]} laptops asleep.`}</p>${r.asks.map((a, k) => `<div style="margin-bottom:10px"><b style="color:#fff">${esc(a.l)}</b><p>${pct(a.a)} to win becomes <b style="color:${a.b > a.a + 0.008 ? '#7fe0a6' : a.b < a.a - 0.008 ? '#ff9f94' : '#fff'}">${pct(a.b)}</b>. ${esc(a.t)}</p>${a.done ? '<p>Done.</p>' : `<button class="chip" data-a="doit:${k}" style="margin-top:6px">Do it</button>`}</div>`).join('')}${
-    ask
-      ? '<div class="spin"></div>'
-      : r.asks.length < maxQ()
-        ? `<div class="chips">${qs()
-            .map((q, k) => `<button class="chip" data-a="askn:${k}">${esc(q.l)}</button>`)
-            .join('')}</div>`
-        : ''
+    ls = i => esc(last(i));
+  const say = [
+    r.danger.i >= 0
+      ? `<b>Watch ${ls(r.danger.i)}.</b> He scores in ${Math.round((1 - Math.exp(-r.danger.sc)) * 100)}% of them.`
+      : '',
+    `They come down ${sd}${side > 0.4 ? ` a lot (${pct(side)})` : ''}.`,
+    r.weak.i >= 0 ? `${ls(r.weak.i)} has the hardest night of ours.` : '',
+    r.soft?.i >= 0 ? `Theirs is ${ls(r.soft.i)}: he gets beaten more than anybody they've got.` : ''
+  ].filter(Boolean);
+  return `<h3>${r.n} matches later</h3>${wdl(r)}<p class="soft" style="margin-top:6px;font-size:13.5px">Win: ${span(w, r.sw)}. That's the wobble in the sum. What he's guessed wrong about them comes on top.</p><p style="margin-top:8px;color:#dce8f1">${line}</p>
+  <div class="nums"><div><b>${one(r.gf)}–${one(r.ga)}</b><small>Goals, us first</small></div><div><b>${Math.round(r.sf)}–${Math.round(r.sa)}</b><small>Shots</small></div><div><b>${pct(r.pos)}</b><small>Of the ball</small></div></div><p style="margin-top:8px">Most likely: ${r.top.map(x => `${x[0].replace('-', '–')} <span class="soft">(${pct(x[1])})</span>`).join(', ')}.</p><p style="margin-top:6px">${say.join(' ')}</p>
+  ${old ? `<div class="ans"><p style="margin-bottom:8px;color:#fff">You've changed the team since he ran this.</p>${ask ? track('rp') : k > 0 ? `<button class="chip" data-a="reh">Run it again. That's one of your ${plural(k, 'question')}</button>` : "<p>And that's all the laptops asleep.</p>"}</div>` : ''}
+  <div class="ans">${r.asks.map((a, q) => askRow(a, q)).join('')}<p style="margin-bottom:8px">${k > 0 ? `Ask him “what if”. ${plural(k, 'question')} left.` : `That's all ${['three', 'four', 'five', 'six'][S.G.nish || 0]} laptops asleep.`}</p>${
+    old
+      ? ''
+      : ask
+        ? track('rp')
+        : k > 0
+          ? `<div class="chips">${qs()
+              .map((q, k) => `<button class="chip" data-a="askn:${k}">${esc(q.l)}</button>`)
+              .join('')}</div>`
+          : ''
   }</div>`;
 }
+const askRow = (a, k) => {
+  const d = a.b - a.a,
+    c = !a.r ? '#fff' : a.r.sure ? (a.r.d > 0 ? '#7fe0a6' : '#ff9f94') : '#fff';
+  return `<div style="margin-bottom:12px"><b style="color:#fff">${esc(a.l)}</b><p>${pct(a.a)} to win becomes <b style="color:${c}">${pct(a.b)}</b>${a.s ? `, and it's ${one(a.s.gf)}–${one(a.s.ga)} on average` : ''}. ${esc(a.t)}${a.y ? ` ${esc(a.y)}` : ''}</p>${a.done ? '<p>Done.</p>' : `<button class="chip" data-a="doit:${k}" style="margin-top:6px">Do it</button>`}</div>`;
+};
 function qs() {
   const G = S.G,
     t = G.tac,
@@ -130,8 +205,8 @@ function qs() {
     if (!had.has(l)) q.push({ l, ...x });
   };
   const up = (k, l, m) => {
-    if ((t[k] || 0) < 2) add(l, { t: { [k]: (t[k] || 0) + 1 } });
-    if ((t[k] || 0) > -2 && m) add(m, { t: { [k]: (t[k] || 0) - 1 } });
+    if ((t[k] || 0) < 2) add(l, { t: { [k]: (t[k] || 0) + 1 }, y: k + '+' });
+    if ((t[k] || 0) > -2 && m) add(m, { t: { [k]: (t[k] || 0) - 1 }, y: k + '-' });
   };
   const alt = SHAPES.map((s, f) => {
     if (f === t.sh) return null;
@@ -142,25 +217,55 @@ function qs() {
     .filter(Boolean)
     .sort((a, b) => b.v - a.v)
     .slice(0, 2);
-  for (const a of alt) add(`We play ${SHAPES[a.f].n}`, { t: { sh: a.f, move: {}, arrow: {} }, xi: a.xi });
-  up('ment', 'We attack more', 'We play it safe');
-  up('press', 'We press higher');
-  up('line', 'We push up', 'We drop off');
-  up('direct', 'We go long');
   const w = G.reh?.weak;
+  /* the man with the hardest night, and whoever could have it instead */
   if (w?.i >= 0) {
     const j = G.xi.indexOf(w.i),
       sl = SHAPES[t.sh].s;
     if (j > 0) {
       const c = G.sub
-        .filter(i => P.p1[i])
-        .map(i => [i, (P.ab[i] / 10) * suits(i, sl[j].p)])
+        .filter(i => P.p1[i] && P.inj[i] <= G.day && !P.ban[i])
+        .map(i => [i, jobLevel(i, sl[j].p)])
         .sort((a, b) => b[1] - a[1])[0];
-      if (c && c[1] > P.ab[w.i] / 10 - 7) add(`${last(c[0])} plays, not ${last(w.i)}`, { swap: [w.i, c[0]] });
+      if (c && c[1] > P.ab[w.i] / 10 - 7) add(`${last(c[0])} plays, not ${last(w.i)}`, { swap: [w.i, c[0]], y: 'swap' });
     }
   }
-  return q.slice(0, 7);
+  /* the team Pat would have put out, if you've been fiddling */
+  if (!G.pat) {
+    const xi = pickXI(G.me, t.sh, { rest: 1 });
+    if (xi.some(i => !G.xi.includes(i))) add("Pat's team plays, not yours", { xi, y: 'pat' });
+  }
+  /* whatever Pat's fretting about, Nish can check */
+  for (const x of PA.before(Z.nextFor(G.me))) {
+    const y = x.do;
+    if (!y || y.wk || y.swap) continue;
+    const n = PA.doing(t, y);
+    add(y.l, { t: Object.fromEntries(['ins', 'ro', 'sp', ...LV.KEYS].map(k => [k, n[k]])), y: 'pat' });
+  }
+  for (const a of alt)
+    add(`We play ${SHAPES[a.f].n}`, { t: { sh: a.f, move: {}, arrow: {}, ro: {}, ins: {}, out: null }, xi: a.xi, y: 'shape' });
+  up('ment', 'We attack more', 'We play it safe');
+  up('press', 'We press higher');
+  up('line', 'We push up', 'We drop off');
+  up('ctr', 'We break quicker');
+  up('cmp', 'We stay tighter');
+  up('direct', 'We go long');
+  return q.slice(0, 9);
 }
+/* what there is between you: the map, the last few years, the other fella */
+const between = (o, n) => {
+  const d = n.id !== 'FRI' && RV.derby(S.G.me, o.id),
+    v = o.mgr && RV.met(o.mgr.n),
+    l = [
+      d === 1
+        ? "It's the derby. Nobody will ask you about anything else."
+        : d === 2
+          ? "It's become one of those. There's no reason for it on a map."
+          : '',
+      v ? `You've met ${v.p === 1 ? 'once' : v.p === 2 ? 'twice' : `${v.p} times`}: won ${v.w}, drawn ${v.d}, lost ${v.l}.` : ''
+    ].filter(Boolean);
+  return l.length ? `<p>${l.join(' ')}</p>` : '';
+};
 const relap = () => {
   const e = $('#lap');
   if (e) e.innerHTML = lap();
@@ -168,51 +273,132 @@ const relap = () => {
 act.reh = async () => {
   const G = S.G,
     n = Z.nextFor(G.me),
-    e = $('#lap');
-  if (!e) return;
-  e.innerHTML =
-    '<h3>Playing it</h3><p style="margin:8px 0 14px">Three fans have come on. Nish has put his hood up.</p><div class="spin"></div>';
+    e = $('#lap'),
+    was = G.reh;
+  if (!e || ask) return;
+  if (was?.w != null && left(was) <= 0) return;
+  ask = 1;
+  e.innerHTML = `<h3>Playing it</h3><p style="margin:8px 0 14px">${pick(['Three fans have come on. Nish has put his hood up.', "He's put the big light off, for the laptops.", "It smells of warm dust in there. He says that's normal."])}</p>${track('rp')}`;
   try {
-    const r = await H.rehearse(n);
-    G.reh = { id: n.id, k: n.k, asks: [], ...r };
+    const r = await H.rehearse(n, ticker('rp'));
+    if (S.G !== G) return;
+    G.reh = {
+      id: n.id,
+      k: n.k,
+      asks: was?.id === n.id && was.k === n.k ? was.asks || [] : [],
+      again: (was?.again || 0) + (was?.w != null ? 1 : 0),
+      ...r
+    };
   } catch (x) {
     console.error(x);
     toast('One of the laptops has gone to sleep. Try again.');
+  } finally {
+    ask = null;
   }
   relap();
   Save.save();
+};
+/* why it might be, in football and not in sums */
+const WHY = {
+  /* one man for another: the thing that's different about them and pulls the same way as the sum */
+  swap: (r, q, x) => {
+    if (!x.maybe) return '';
+    const G = S.G,
+      P = G.P,
+      [o, n] = q.swap,
+      j = G.xi.indexOf(o);
+    if (j < 0) return '';
+    const sp = SHAPES[G.tac.sh].s[j].p,
+      up = x.d > 0,
+      a = quals(o),
+      b = quals(n),
+      N = last(n),
+      O = last(o),
+      l = [],
+      say = (d, w, good, bad) => {
+        if (d > 0 === up && Math.abs(d) >= w) l.push([Math.abs(d) / w, up ? good : bad]);
+      };
+    say(P.fit[n] - P.fit[o], 8, `${N} has the fresher legs.`, `${N} isn't as fresh.`);
+    say(
+      suits(n, sp) - suits(o, sp),
+      0.05,
+      `It's ${N}'s position. It isn't really ${O}'s.`,
+      `${N} would be playing somewhere he doesn't.`
+    );
+    say(jobLevel(n, sp) - jobLevel(o, sp), 1, `${N} is simply better at it.`, `${N} isn't as good at it as ${O}.`);
+    for (const [k, w] of [
+      [0, 'quicker'],
+      [6, 'the better passer'],
+      [10, 'the better finisher'],
+      [3, 'better in the air']
+    ]) {
+      const d = b[k] - a[k];
+      if (k === 10 && sp < 6) continue;
+      say(d, 4, `${N} is ${w}.`, `${O} is ${w}.`);
+    }
+    return l.sort((p, q) => q[0] - p[0])[0]?.[1] || '';
+  },
+  'ment+': r => (r.ga > r.was.ga + 0.12 ? 'More of ours up there, and more grass behind them.' : ''),
+  'ment-': r => (r.gf < r.was.gf - 0.12 ? "They get less, and so do we. We'd be in for a quiet one." : ''),
+  'press+': r => (r.pos > r.was.pos + 0.015 ? 'We get it back sooner. It costs legs, and he can see them going.' : ''),
+  'line+': r =>
+    r.sa < r.was.sa - 0.4
+      ? 'They play further from our goal.'
+      : r.ga > r.was.ga + 0.08
+        ? 'The space behind is where it hurts.'
+        : '',
+  'line-': r => (r.sa > r.was.sa + 0.4 ? 'They get more shots, from further out.' : ''),
+  'direct+': r => (r.pos < r.was.pos - 0.015 ? 'We see less of the ball that way.' : ''),
+  shape: r =>
+    r.gf > r.was.gf + 0.1
+      ? 'We make more in that shape.'
+      : r.ga < r.was.ga - 0.1
+        ? "It's harder to get through."
+        : r.pos > r.was.pos + 0.02
+          ? 'We keep it better, for what that brings.'
+          : ''
 };
 act.askn = async k => {
   const G = S.G,
     q = qs()[+k],
     n = Z.nextFor(G.me);
-  if (ask || !q) return;
+  if (ask || !q || left(G.reh) <= 0) return;
   ask = 1;
   relap();
   try {
-    const [a, b] = await H.whatIf(n, q),
-      d = b.w - a.w;
-    G.reh.asks.push({
+    const r = await H.whatIf(n, q, ticker('rp')),
+      R0 = G.reh;
+    if (S.G !== G || !R0?.asks) return;
+    R0.asks.push({
       l: q.l,
-      a: a.w,
-      b: b.w,
+      a: r.wa,
+      b: r.wb,
       q,
-      t:
-        d > 0.07
-          ? pick(['Do it. Please do it.', "I ran it twice because I didn't believe me."])
-          : d > 0.02
-            ? pick(['Better. A bit better.', 'I like it. The laptop likes it.'])
-            : d > -0.02
-              ? pick(['Makes no difference. Nothing does, sometimes.', "Same. It's weirdly comforting."])
-              : d > -0.07
-                ? pick(['Worse, but not embarrassing.', "I wouldn't."])
-                : pick(["I've closed that laptop.", 'No. Oh no.'])
+      r: { d: r.d, se: r.se, sure: r.sure, maybe: r.maybe, none: r.none },
+      s: r.sum,
+      y: WHY[q.y]?.({ ...r.sum, was: R0 }, q, r) || '',
+      t: r.none
+        ? pick(['Makes no difference, and he can prove it.', "Same. It's weirdly comforting."])
+        : !r.maybe
+          ? pick(["He can't tell those two apart.", "That's inside the wobble, so call it the same."])
+          : !r.sure
+            ? r.d > 0
+              ? pick(['Probably better. He said probably twice.', "He'd lean that way. He is leaning."])
+              : pick(['Probably worse.', "He wouldn't, but he wouldn't stop you."])
+            : r.d > 0.15
+              ? pick(['Do it. Please do it.', "I ran it twice because I didn't believe me."])
+              : r.d > 0
+                ? pick(['Better. A bit better.', 'I like it. The laptop likes it.'])
+                : r.d > -0.15
+                  ? pick(['Worse, but not embarrassing.', "I wouldn't."])
+                  : pick(["I've closed that laptop.", 'No. Oh no.'])
     });
   } catch (x) {
     console.error(x);
     toast('That one crashed. Ask again.');
+  } finally {
+    ask = null;
   }
-  ask = null;
   relap();
   Save.save();
 };
@@ -220,27 +406,32 @@ act.doit = k => {
   const G = S.G,
     a = G.reh.asks[+k],
     q = a.q;
+  if (a.done) return;
   if (q.swap) {
     const [x, y] = q.swap,
       j = G.xi.indexOf(x);
-    if (j >= 0) {
-      G.xi[j] = y;
-      G.sub = G.sub.filter(i => i !== y);
-      G.sub.unshift(x);
-    }
+    if (j < 0 || G.xi.includes(y)) return toast("The team's changed since. Ask him again.");
+    G.xi[j] = y;
+    G.sub = G.sub.filter(i => i !== y);
+    G.sub.unshift(x);
+    G.sub.length = Math.min(9, G.sub.length);
   }
-  if (q.t) {
-    G.tac = { ...G.tac, ...q.t };
-    if (q.xi) {
-      G.xi = [...q.xi];
-      G.coh[q.t.sh] ??= 25;
-      G.sub = G.sub.filter(i => !G.xi.includes(i));
-    }
+  if (q.t) G.tac = { ...G.tac, ...q.t };
+  if (q.xi) {
+    G.xi = [...q.xi];
+    if (q.t?.sh != null) G.coh[q.t.sh] ??= 25;
+    G.sub = G.sub.filter(i => !G.xi.includes(i));
   }
   G.pat = 0;
   G_.mend();
   a.done = 1;
+  /* he's already played that one, so tonight's answer is that answer */
+  if (a.s && a.s.key === H.sheet()) {
+    H.took(a.s.key);
+    G.reh = { ...G.reh, ...a.s };
+  }
   relap();
+  Save.save();
   toast('Done. Nish has gone very pink.');
 };
 // ---------- kits that don't clash
@@ -255,16 +446,27 @@ export function clash(h, a) {
   return `p ${o} ${far(o, B.a) > 90 ? B.a : 'k'} ${lum(o) > 0.4 ? 'k' : 'w'} ${o}`;
 }
 // ---------- out you go
+let opening = 0;
 export async function matchday(fx, done) {
+  /* two blasts of the whistle are still one match */
+  if (opening || st) return;
+  opening = 1;
+  /* the lights went out halfway through this one */
+  const cut = await Save.jotted().then(
+    o => (o && o.id === fx.id && o.k === fx.k ? o : null),
+    () => null
+  );
+  opening = 0;
   const G = S.G,
-    ch = G_.mend(),
+    ch = cut ? [] : G_.mend(),
     m = fx.m,
     me = isMe(m[1]) ? 0 : 1,
     h = C(m[1]),
     a = C(m[2]),
     P = G.P,
     tired = G.xi.filter(i => i >= 0 && P.fit[i] < 72);
-  st = { fx, done, me, h, a, op: me ? h : a, kits: [h.kit, clash(h.kit, a.kit)], speed: 1, pics: [], ch };
+  st = { fx, done, me, h, a, op: me ? h : a, kits: [h.kit, clash(h.kit, a.kit)], speed: 1, pics: [], ch, cut };
+  if (cut) G.xi = [...cut.xi];
   $('#dock').hidden = true;
   $('#toast').innerHTML = '';
   const ov = $('#over');
@@ -294,7 +496,7 @@ export async function matchday(fx, done) {
             .join(', ')
         )}`
       : ''
-  }</p><div style="columns:2;column-gap:14px">${xi.map(row).join('')}</div></div><div><p style="margin:10px 0 12px;font-size:15px;color:#e2ddd2">${esc(patSays(tired, G.cp[fx.id].t === 'F'))}</p><div class="btns" style="margin:0"><button class="btn" data-a="kick">Send them out</button><div class="btns two" style="margin:0"><button class="btn dark sm" data-a="mdback">Change the team</button><button class="btn dark sm" data-a="mdprep">Dress rehearsal</button></div></div></div></div></div>`;
+  }</p><div style="columns:2;column-gap:14px">${xi.map(row).join('')}</div></div><div><p style="margin:10px 0 12px;font-size:15px;color:#e2ddd2">${cut ? `It was ${cut.sc[0]}–${cut.sc[1]}${cut.half ? ' at half-time' : `, ${esc(cut.min)} minutes gone,`} when the lights went out. Pat has kept everybody warm.` : esc(patSays(tired, G.cp[fx.id].t === 'F'))}</p><div class="btns" style="margin:0"><button class="btn" data-a="kick">${cut ? 'Carry on from there' : 'Send them out'}</button>${cut ? '' : '<div class="btns two" style="margin:0"><button class="btn dark sm" data-a="mdback">Change the team</button><button class="btn dark sm" data-a="mdprep">Dress rehearsal</button></div>'}</div></div></div></div>`;
 }
 const patSays = (t, fr) =>
   fr
@@ -325,20 +527,47 @@ function close() {
   el()?.remove();
   $('#dock').hidden = false;
   st = null;
+  S.live = 0;
 }
+/* where we'd got to, in case the lights go out */
+export const note = () => {
+  if (!st?.v || st.over || !S.live) return;
+  st.noted = performance.now();
+  const v = st.v;
+  Save.jot({
+    ...st.set,
+    tape: v.tape,
+    n: v.n,
+    sc: [...v.M.g],
+    min: LV.minute(),
+    half: st.half ? 1 : 0,
+    talked: st.talked || null
+  });
+};
 const SHOW = ['', 'chances', 'goals only', 'nothing, skip'];
 act.kick = async () => {
   const G = S.G,
-    { fx, me } = st;
-  const tac = { ...G.tac };
+    { fx, me, cut } = st;
+  if (st.v) return;
+  const tac = cut ? cut.tac : { ...G.tac },
+    xi = cut ? [...cut.xi] : [...G.xi],
+    sub = cut ? [...cut.sub] : [...G.sub];
   whistle(1);
-  const v = LV.make(fx.id, fx.k, [...G.xi], tac, [...G.sub]);
-  const lift = (G.lift || 0) + (G_.coh() - 55) * 0.0007 + (G.fan - 55) * 0.0003 * (me ? 0.4 : 1);
+  if (cut) G.seed = cut.gs;
+  const gs = G.seed;
+  S.live = 1;
+  const v = LV.make(fx.id, fx.k, xi, tac, sub);
+  const lift = cut ? cut.lift : (G.lift || 0) + (G.fan - 55) * 0.0003 * (me ? 0.4 : 1) + RM.together();
   v.M.boost[me] += lift;
   E.tire(v.M);
+  st.set = { id: fx.id, k: fx.k, gs, xi: [...xi], sub: [...sub], tac, lift };
   st.M0 = E.clone(v.M);
-  st.snaps = [{ t: 0, M: st.M0 }];
+  st.snaps = [{ t: 0, M: st.M0, g: 1 }];
   st.v = v;
+  st.pre = H.plans(v, st.M0, lift);
+  /* what he'd have said at kick-off, for when he's asked at half-time */
+  st.k0 = H.stands(st.M0, me, v.dec, 300).catch(() => null);
+  if (cut) rewind(cut);
   st.fav = 0.5;
   const p = [power(v.xi[me], SHAPES[tac.sh].s), power(v.xi[1 - me], SHAPES[v.T[1 - me].sh].s)];
   st.fav = clamp(0.5 + (p[0].o + p[0].d - (p[1].o + p[1].d)) * 0.028 + (me ? -0.05 : 0.05), 0.05, 0.95);
@@ -346,7 +575,7 @@ act.kick = async () => {
     const q = kitOf(k);
     return hex(q.a);
   };
-  el().innerHTML = `<div class="view" data-a="skiphl"><canvas id="v3"></canvas><div class="sb"><span class="n" style="--c:${kc(st.kits[0])}">${esc(st.h.k)}</span><span class="s" id="sc" style="grid-column:span 2">0–0</span><span class="n aw" style="--c:${kc(st.kits[1])}">${esc(st.a.k)}</span><span class="ck" id="ck1">0'</span></div><div class="say" id="say"></div></div><div class="pan"><canvas class="mom" id="mom" width="720" height="76"></canvas><div class="ctl"><button data-a="shouts">Shout<small id="vo">3 left</small></button><button data-a="subs">Change a man<small id="su">${v.max} left</small></button><button data-a="tacs">Change the plan<small id="tn">${SHAPES[tac.sh].n}</small></button><button data-a="speed" id="sp">Showing<small>${SHOW[st.speed]}</small></button></div></div>`;
+  el().innerHTML = `<div class="view" data-a="skiphl"><canvas id="v3"></canvas><div class="sb"><span class="n" style="--c:${kc(st.kits[0])}">${esc(st.h.k)}</span><span class="s" id="sc" style="grid-column:span 2">0–0</span><span class="n aw" style="--c:${kc(st.kits[1])}">${esc(st.a.k)}</span><span class="ck" id="ck1">0'</span></div><div class="say" id="say"></div></div><div class="pan"><div class="tip" id="tip" role="status"></div><canvas class="mom" id="mom" width="720" height="76"></canvas><div class="ctl"><button data-a="shouts">Shout<small id="vo">3 left</small></button><button data-a="subs">Change a man<small id="su">${v.max} left</small></button><button data-a="tacs">Change the plan<small id="tn">${SHAPES[tac.sh].n}</small></button><button data-a="speed" id="sp">Showing<small>${SHOW[st.speed]}</small></button></div></div>`;
   crowdOn(clamp(st.h.cap / 50000, 0.25, 1));
   const cv = $('#v3');
   const evening = dow(fx.m[0]) !== 6 || month(fx.m[0]) > 9 || month(fx.m[0]) < 3;
@@ -383,18 +612,90 @@ act.kick = async () => {
     st.view = new Flat(cv, o);
   }
   if (!st) return;
-  st.view.drift(v.M.fr[0], 0, 1);
+  st.lost = o.lost;
+  st.view.drift(v.M.fr.at(cut ? -1 : 0), 0, 1);
+  scoreUp();
   await wait(st.view.isGL ? 700 : 250);
+  if (!st) return;
+  if (cut?.half) await half();
   loop();
 };
+/* the same match, the same calls at the same moments, with nobody watching */
+function rewind(o) {
+  const v = st.v,
+    M = v.M,
+    tape = o.tape || [];
+  let k = 0,
+    g = 0;
+  for (let q = 0; q < 4000; q++) {
+    while (k < tape.length && tape[k][0] <= v.n) LV.redo(tape[k++]);
+    if (M.over && o.n > v.n && LV.needMore() === 'et') {
+      LV.extraTime();
+      continue;
+    }
+    if (v.n >= o.n || M.over) break;
+    v.stop = Math.min(o.n, tape[k]?.[0] ?? o.n);
+    const r = LV.go(150, 0);
+    if (r.k === 'hl' && r.goal) st.snaps.push({ t: M.t, M: E.clone(M), g: 1 });
+    else if (Math.floor(M.t / 300) !== g) {
+      g = Math.floor(M.t / 300);
+      st.snaps.push({ t: M.t, M: E.clone(M) });
+    }
+  }
+  v.stop = null;
+  st.lastS = g;
+  st.t = M.t;
+  st.talked = o.talked;
+  v.say.length = 0;
+}
 const free = () =>
   new Promise(r => {
+    let n = 0;
     const f = () => {
       if (!st) return;
-      if (!open_() && !st.hold) return r();
+      if (open_()) n = 0;
+      else if (!st.hold) return r();
+      else if (++n > 11) {
+        /* everybody's waiting and there's nothing on the screen to press. Whatever lost the whistle, find it again */
+        n = 0;
+        if (st.half) st.show();
+        else st.hold = 0;
+      }
       setTimeout(f, 120);
     };
     f();
+  });
+/* whatever you'd opened is shut: back to the talk if it's half-time, back to the football if it isn't */
+const resume = () => {
+  if (!st) return;
+  note();
+  if (st.half) setTimeout(() => st?.half && !open_() && st.show(), still ? 20 : 290);
+  else st.hold = 0;
+};
+/* the camera can fall over. The match can't */
+const film = (f, ms = 40000) =>
+  new Promise(y => {
+    let t = 0,
+      over = 0;
+    const end = v => {
+        if (over) return;
+        over = 1;
+        clearInterval(iv);
+        y(v);
+      },
+      iv = setInterval(() => {
+        if (!st) end(null);
+        else if (!document.hidden && (t += 500) > ms) end(null);
+      }, 500);
+    Promise.resolve()
+      .then(f)
+      .then(end, e => {
+        console.warn('camera:', e);
+        try {
+          if (st?.view?.isGL) st.lost();
+        } catch {}
+        end(null);
+      });
   });
 const sayIt = (t, big) => {
   const e = $('#say');
@@ -475,71 +776,105 @@ async function clockTo(t, ms, h = st.v.M.half) {
   });
 }
 async function loop() {
+  let bad = 0;
+  while (st) {
+    try {
+      if (await turn()) return;
+    } catch (e) {
+      console.error(e);
+      if (!st || st.over) return;
+      /* once is bad luck. After that, get to the end and read about it */
+      if (++bad > 2) st.speed = 3;
+      st.fast = st.speed === 3;
+      st.hold = 0;
+      st.half = 0;
+      if (bad > 40) {
+        toast('The cameras have given up. Here is how it finished.');
+        while (LV.go(9999, 0).k !== 'ft');
+        return ft();
+      }
+      await wait(60);
+    }
+  }
+}
+/* one go of the clock. True when it's all over */
+async function turn() {
   const v = st.v,
     M = v.M,
     me = st.me;
-  while (st) {
-    await free();
-    if (!st) return;
-    const said = v.say.length;
-    const lv = st.speed === 3 ? 0 : st.speed === 2 ? 0 : 1;
-    const r = LV.go(150, lv);
-    if (st.fast) clock((st.t = M.t), M.half);
-    if (Math.floor(M.t / 300) !== st.lastS) {
-      st.lastS = Math.floor(M.t / 300);
-      st.snaps.push({ t: M.t, M: E.clone(M) });
+  await free();
+  if (!st) return true;
+  const said = v.say.length;
+  const lv = st.speed > 1 ? 0 : 1;
+  const r = LV.go(150, lv);
+  if (st.fast) clock((st.t = M.t), M.half);
+  if (Math.floor(M.t / 300) !== st.lastS) {
+    st.lastS = Math.floor(M.t / 300);
+    st.snaps.push({ t: M.t, M: E.clone(M) });
+  }
+  if (performance.now() - (st.noted || 0) > 2500) note();
+  (st.poss ||= []).push([M.t, M.ts[me * 13 + 7], M.ts[(1 - me) * 13 + 7]]);
+  /* he gives up after a few minutes, or when it's stopped being true */
+  if (st.tip && (M.t / 60 - st.tip.m > 5 || st.tip.h !== M.half)) {
+    st.tip = null;
+    tipUp();
+  }
+  if (v.who_ !== st.who_) {
+    st.who_ = v.who_;
+    st.view.names?.(v.xi);
+  }
+  if (r.k === 'tick') nudge();
+  const bits = v.say.slice(said).filter(x => !['goal', 'ogoal', 'chance', 'ochance'].includes(x[2]));
+  if (r.k === 'tick' || r.k === 'ht' || r.k === 'ft') {
+    if (bits.length && !st.fast) sayIt(bits.at(-1)[3]);
+    if (!st.fast) {
+      st.view.drift(M.fr.at(-1), bits.length ? 1500 : 480);
+      swell(clamp((v.mom.at(-1)?.[0] || 0) * 0.1, 0, 1));
+      /* the engine has already set its watch for the second half by the time it blows */
+      if (r.k === 'ht') await wait(300);
+      else await clockTo(M.t, bits.length ? 1500 : 480);
+      if (!st) return true;
     }
-    const bits = v.say.slice(said).filter(x => !['goal', 'ogoal', 'chance', 'ochance'].includes(x[2]));
-    if (r.k === 'tick' || r.k === 'ht' || r.k === 'ft') {
-      if (bits.length && !st.fast) sayIt(bits.at(-1)[3]);
-      if (!st.fast) {
-        st.view.drift(M.fr.at(-1), bits.length ? 1500 : 480);
-        swell(clamp((v.mom.at(-1)?.[0] || 0) * 0.1, 0, 1));
-        /* the engine has already set its watch for the second half by the time it blows */
-        if (r.k === 'ht') await wait(300);
-        else await clockTo(M.t, bits.length ? 1500 : 480);
+    scoreUp();
+    if (r.k === 'ht') {
+      await half(r.half === 4);
+      return !st;
+    }
+    if (r.k === 'ft') {
+      const n = LV.needMore();
+      whistle(3);
+      if (n === 'et') {
+        await wait(700);
+        LV.extraTime();
+        st.t = 5400;
+        sayIt('Level. Extra time. Pat has sat down on the grass.', 1);
+        await wait(st.fast ? 300 : 2600);
+        return !st;
       }
+      if (n === 'pens') await pens();
+      if (st) ft();
+      return true;
+    }
+  } else if (r.k === 'hl') {
+    if (r.goal) st.snaps.push({ t: M.t, M: E.clone(M), g: 1 });
+    if (st.speed === 3) {
       scoreUp();
-      if (r.k === 'ht') {
-        await half(r.half === 4);
-        if (!st) return;
-        continue;
-      }
-      if (r.k === 'ft') {
-        const n = LV.needMore();
-        whistle(3);
-        if (n === 'et') {
-          await wait(700);
-          LV.extraTime();
-          st.t = 5400;
-          sayIt('Level. Extra time. Pat has sat down on the grass.', 1);
-          await wait(st.fast ? 300 : 2600);
-          st.max = 1;
-          continue;
-        }
-        if (n === 'pens') {
-          await pens();
-        }
-        return ft();
-      }
-    } else if (r.k === 'hl') {
-      if (st.speed === 3) {
-        scoreUp();
-        if (r.goal) st.snaps.push({ t: M.t, M: E.clone(M) });
-        continue;
-      }
-      st.view.drift(M.fr[r.from], 420);
-      await clockTo(Math.max(0, r.t - 16), 420, r.half);
-      const f0 = M.fr[r.from].e,
-        lead = r.inf.pen
-          ? `Penalty to ${r.mine ? C(S.G.me).s : st.op.s}.`
-          : f0 === EV.CORNER
-            ? `Corner to ${r.mine ? C(S.G.me).s : st.op.s}.`
-            : f0 === EV.FK
-              ? `Free kick, ${r.mine ? C(S.G.me).s : st.op.s}.`
-              : '';
-      if (lead) sayIt(lead);
-      const ok = await st.view.play(M.fr, r.from, r.to, {
+      return false;
+    }
+    st.view.drift(M.fr[r.from], 420);
+    await clockTo(Math.max(0, r.t - 16), 420, r.half);
+    if (!st) return true;
+    const f0 = M.fr[r.from].e,
+      lead = r.inf.pen
+        ? `Penalty to ${r.mine ? C(S.G.me).s : st.op.s}.`
+        : f0 === EV.CORNER
+          ? `Corner to ${r.mine ? C(S.G.me).s : st.op.s}.`
+          : f0 === EV.FK
+            ? `Free kick, ${r.mine ? C(S.G.me).s : st.op.s}.`
+            : '';
+    if (lead) sayIt(lead);
+    const ok = await film(() =>
+      st.view.play(M.fr, r.from, r.to, {
         goal: r.goal,
         mine: r.mine,
         e: r.e,
@@ -547,48 +882,48 @@ async function loop() {
         by: r.by,
         p: r.p,
         clock: q => {
+          if (!st) return;
           st.t = q;
           clock(q, r.half);
         }
-      });
-      if (!st) return;
-      sayIt(r.text, r.goal);
-      scoreUp();
-      const homeG = r.p < 11 === true;
-      if (r.goal) {
-        swell(homeG ? 'goal' : 'groan');
-        try {
-          const b = await st.view.shot();
-          if (b) st.pics.push({ b, mine: r.mine, t: r.t, half: r.half, who: LV.pid(r.p), g: r.g });
-        } catch {}
-        st.snaps.push({ t: M.t, M: E.clone(M) });
-        await st.view.celebrate(r, 2300);
-        if (!st) return;
-        if (ok !== 'skip' && !still) {
-          await st.view.replay(M.fr, r.from, r.to, { goal: 1, inf: r.inf, e: r.e, by: r.by, p: r.p });
-        }
-      } else {
-        swell(homeG ? 'ooh' : 'groan');
-        if (!st.pics.length && r.inf.xg > 0.2)
-          try {
-            const b = await st.view.shot();
-            if (b) st.pics.push({ b, mine: r.mine, t: r.t, half: r.half, who: LV.pid(r.p), miss: 1, g: r.g });
-          } catch {}
-        await wait(1150);
-      }
-      st && (st.t = M.t);
-    } else if (r.k === 'inj') {
-      scoreUp();
-      st.view.drift(M.fr.at(-1), 300);
-      await hurtMan(r);
-    } else if (r.k === 'red') {
-      scoreUp();
+      })
+    );
+    if (!st) return true;
+    sayIt(r.text, r.goal);
+    scoreUp();
+    const homeG = r.p < 11 === true,
+      snapIt = async x => {
+        const b = await film(() => st.view.shot(), 6000);
+        if (b && st) st.pics.push({ b, mine: r.mine, t: r.t, half: r.half, who: LV.pid(r.p), g: r.g, ...x });
+      };
+    if (r.goal) {
+      swell(homeG ? 'goal' : 'groan');
+      await snapIt();
+      if (!st) return true;
+      await film(() => st.view.celebrate(r, 2300), 12000);
+      if (!st) return true;
+      if (ok !== 'skip' && !still && !st.fast)
+        await film(() => st.view.replay(M.fr, r.from, r.to, { goal: 1, inf: r.inf, e: r.e, by: r.by, p: r.p }));
+    } else {
+      swell(homeG ? 'ooh' : 'groan');
+      if (!st.pics.length && r.inf.xg > 0.2) await snapIt({ miss: 1 });
+      await wait(1150);
+    }
+    if (st) st.t = M.t;
+  } else if (r.k === 'inj') {
+    scoreUp();
+    st.view.drift(M.fr.at(-1), 300);
+    await hurtMan(r);
+  } else if (r.k === 'red') {
+    scoreUp();
+    if (!st.fast) {
       sayIt(`Red card! ${last(r.i)} is off.`, 1);
       swell('groan');
       await wait(2400);
-      if (r.p % 11 === 0 && LV.sideP(r.p) === me) toast('Your goalkeeper is off. Bring one on, or pray.');
     }
+    if (st && r.p % 11 === 0 && LV.sideP(r.p) === me) toast('Your goalkeeper is off. Bring one on, or pray.');
   }
+  return !st;
 }
 act.skiphl = () => {
   if (st?.view && !st.fast) st.view.skip();
@@ -603,113 +938,192 @@ act.speed = () => {
 act.shouts = () => {
   const v = st.v;
   slip(
-    `<h2>Shout something</h2><p class="body">${v.voice === 3 ? "You have three good ones in you. After that you're just a noise." : v.voice ? `${plural(v.voice, 'good one')} left. Then you're just a noise.` : 'Your voice has gone. You can still wave.'}</p>${v.voice ? LV.SHOUTS.map(x => `<button class="pick" data-a="yell:${x.k}"><span>${esc(x.l)}<br><small class="soft" style="font-weight:450">${esc(x.d)}. Lasts ten minutes</small></span></button>`).join('') : ''}`
+    `<h2>Shout something</h2><p class="body">${v.voice === 3 ? "You have three good ones in you. After that you're just a noise." : v.voice ? `${plural(v.voice, 'good one')} left. Then you're just a noise.` : 'Your voice has gone. You can still wave.'}</p>${v.voice ? LV.SHOUTS.map(x => `<button class="pick" data-a="yell:${x.k}"><span>${esc(x.l)}<br><small class="soft" style="font-weight:450">${esc(x.d)}. Lasts ten minutes</small></span></button>`).join('') : ''}`,
+    { done: resume }
   );
 };
 act.yell = k => {
-  LV.shout(k);
+  if (!st.v.voice) return;
+  LV.shout(k, view());
   shut();
   sayIt(st.v.say.at(-1)[3]);
   scoreUp();
 };
+const planned = () => {
+  const o = st?.T0;
+  if (!st) return;
+  st.T0 = null;
+  if (o) {
+    const n = st.v.T[st.me],
+      ch = [...LV.differs(o.T, n), ...(o.T.sh === n.sh ? LV.told(o.T, n, st.v.xi[st.me], n.sh) : [])];
+    if (ch.length) {
+      LV.mark(
+        ch.join(', ').replace(/^./, c => c.toUpperCase()),
+        o.M,
+        'plan',
+        {
+          a: dialsOf(o.T),
+          b: dialsOf(n),
+          ...view()
+        }
+      );
+      if (!st.half) sayIt('You draw something in the air. Pat draws it again, properly.');
+    }
+  }
+  scoreUp();
+  resume();
+};
+/* what anybody standing there could see: the score, the legs, how many are left, and who's quicker than whom */
+const view = () => {
+  const v = st.v,
+    M = v.M,
+    me = st.me,
+    q = (s, ps, a) => {
+      const sl = SHAPES[v.T[s].sh].s,
+        l = [...Array(11).keys()]
+          .filter(j => j && M.on[s * 11 + j] && ps.includes(sl[j].p))
+          .map(j => M.base[(s * 11 + j) * E.NA + a]);
+      return l.length ? l.reduce((x, y) => x + y, 0) / l.length : 60;
+    };
+  return {
+    d: M.g[me] - M.g[1 - me],
+    legs: Math.round(legs(me)),
+    men: [0, 1].map(k => [...Array(11).keys()].filter(j => M.on[(k ? 1 - me : me) * 11 + j]).length),
+    pace: Math.round(q(1 - me, [7, 8, 9], E.AT.pac) - q(me, [2], E.AT.pac)),
+    coh: Math.round(S.G.coh[v.T[me].sh] ?? 25)
+  };
+};
+const dialsOf = t => Object.fromEntries(['sh', ...LV.DIFF.map(x => x[0])].map(k => [k, t[k] || 0]));
 act.tacs = () => {
   const v = st.v,
     T = v.T[st.me];
   st.T0 ||= { T: { ...T }, M: LV.snap() };
   slip(
-    `<h2>Change the plan</h2><div class="chips run" style="margin:12px -18px 6px;padding:0 18px">${SHAPES.map((s, k) => `<button class="chip" data-a="lsh:${k}" aria-pressed="${k === T.sh}">${s.n}</button>`).join('')}</div>${dials(T, 'ldial')}<div class="btns"><button class="btn" data-a="shut">Back to the match</button></div>`,
-    {
-      keep: !!$('.slip .stops'),
-      done: () => {
-        const o = st?.T0;
-        if (!st) return;
-        st.T0 = null;
-        const n = st.v.T[st.me],
-          ch = [];
-        if (n.sh !== o.T.sh) ch.push(SHAPES[n.sh].n);
-        for (const [k, l] of [
-          ['ment', 'attack'],
-          ['press', 'pressing'],
-          ['line', 'line'],
-          ['direct', 'passing'],
-          ['width', 'width'],
-          ['tempo', 'tempo']
-        ])
-          if ((n[k] || 0) !== (o.T[k] || 0))
-            ch.push(
-              `${(n[k] || 0) > (o.T[k] || 0) ? 'more' : 'less'} ${l}`
-                .replace('more line', 'higher line')
-                .replace('less line', 'deeper line')
-                .replace('more passing', 'longer passing')
-                .replace('less passing', 'shorter passing')
-            );
-        if (ch.length) {
-          LV.mark(
-            ch.join(', ').replace(/^./, c => c.toUpperCase()),
-            o.M
-          );
-          sayIt('You draw something in the air. Pat draws it again, properly.');
-        }
-        scoreUp();
-      }
-    }
+    `<h2>Change the plan</h2><div class="chips run" style="margin:12px -18px 6px;padding:0 18px">${SHAPES.map((s, k) => `<button class="chip" data-a="lsh:${k}" aria-pressed="${k === T.sh}">${s.n}</button>`).join('')}</div><button class="lnk" data-a="tellm">Tell one of them something</button><div style="margin-top:8px">${dials(T, 'ldial')}</div><div class="btns"><button class="btn" data-a="shut">${st.half ? 'Back to half-time' : 'Back to the match'}</button></div>`,
+    { keep: !!$('.slip .stops'), done: planned }
   );
+};
+/* one man, and what you want him to do about it */
+let ear = -1;
+act.tellm = () => {
+  const v = st.v,
+    me = st.me,
+    T = v.T[me],
+    sl = SHAPES[T.sh].s;
+  ear = -1;
+  slip(
+    `<h2>Tell who?</h2>${v.xi[me]
+      .map((i, j) => {
+        if (i < 0 || !v.M.on[me * 11 + j]) return '';
+        const r = roleOf(T, j, sl[j].p),
+          n = Object.values(T.ins?.[j] || {}).filter(Boolean).length;
+        return `<button class="row pl" style="grid-template-columns:32px 1fr" data-a="ltell:${j}"><span class="pos">${POS[sl[j].p]}</span><span><b>${esc(name(i))}</b><small>${esc(ROLES[r].n)}${n ? `, and ${plural(n, 'thing')} you've told him` : ''}</small></span></button>`;
+      })
+      .join('')}<div class="btns"><button class="btn" data-a="tacs">Back to the plan</button></div>`,
+    { done: planned }
+  );
+};
+act.ltell = (j, keep) => {
+  const v = st.v,
+    T = v.T[st.me],
+    sp = SHAPES[T.sh].s[(ear = +j)].p,
+    r0 = roleOf(T, ear, sp);
+  slip(
+    `<h2>${esc(last(v.xi[st.me][ear]))}</h2><div class="chips" style="margin-top:10px">${rolesFor(sp)
+      .map(r => `<button class="chip" data-a="lrole:${r}" aria-pressed="${r === r0}">${esc(ROLES[r].n)}</button>`)
+      .join(
+        ''
+      )}</div><p class="soft" style="margin:9px 0 4px;font-size:14.5px">${esc(ROLES[r0].d)}</p>${askRows(T, ear, sp, 'lask')}<div class="btns two"><button class="btn alt" data-a="tellm">Somebody else</button><button class="btn" data-a="shut">${st.half ? 'Back to half-time' : 'Back to the match'}</button></div>`,
+    { keep: keep === 1, done: planned }
+  );
+};
+act.lrole = r => {
+  const T = st.v.T[st.me],
+    ro = { ...T.ro };
+  if (r === plain(SHAPES[T.sh].s[ear].p)) delete ro[ear];
+  else ro[ear] = r;
+  LV.retactic(st.me, { ro }, true);
+  act.ltell(ear, 1);
+};
+act.lask = (k, x) => {
+  const T = st.v.T[st.me],
+    o = { ...T.ins?.[ear], [k]: +x };
+  if (!+x) delete o[k];
+  LV.retactic(st.me, { ins: { ...T.ins, [ear]: o } }, true);
+  act.ltell(ear, 1);
+};
+// ---------- Pat, at your elbow
+function nudge() {
+  if (st.fast || st.half || st.tip) return;
+  const v = st.v,
+    m = v.M.t / 60;
+  if (m < (st.nx || 11) || v.M.half > 2) return;
+  const x = PA.during(v, st.poss || [], (st.had ||= {}));
+  if (!x) return;
+  st.had[x.k] = m;
+  st.nx = m + 7;
+  st.tip = { ...x, m, h: v.M.half };
+  tipUp();
+}
+function tipUp() {
+  const e = $('#tip'),
+    x = st?.tip;
+  if (!e) return;
+  $('#md')?.classList.toggle('tipped', !!x);
+  e.innerHTML = x
+    ? `<p><b>Pat:</b> “${esc(x.t)}”</p><div>${x.do ? `<button data-a="tipdo" class="p">${esc(x.do.l)}</button>` : ''}<button data-a="tipno" aria-label="Not now">Not now</button></div>`
+    : '';
+  $('#md')?.style.setProperty('--tip', (x ? e.offsetHeight : 0) + 'px');
+}
+act.hpdo = () => {
+  const y = st.hp?.do;
+  st.hp = null;
+  /* through the same door as any other change, so it comes back here afterwards */
+  if (y?.sub) {
+    act.off(y.sub[0]);
+    return act.onn(y.sub[1]);
+  }
+  st.tip = { do: y };
+  act.tipdo();
+  if (st.half) st.show();
+};
+act.tipno = () => {
+  st.tip = null;
+  tipUp();
+};
+act.tipdo = () => {
+  const y = st.tip?.do,
+    v = st.v,
+    me = st.me;
+  st.tip = null;
+  tipUp();
+  if (!y) return;
+  if (y.sub) {
+    outJ = y.sub[0];
+    return act.onn(y.sub[1]);
+  }
+  const T = v.T[me],
+    o = { T: { ...T }, M: LV.snap() },
+    n = PA.doing(T, y),
+    t = {};
+  for (const k of [...LV.KEYS, 'ins', 'ro']) if (JSON.stringify(n[k] || 0) !== JSON.stringify(T[k] || 0)) t[k] = n[k];
+  if (!Object.keys(t).length) return;
+  LV.retactic(me, t, true);
+  st.T0 = o;
+  planned();
 };
 act.ldial = (k, v) => {
   LV.retactic(st.me, { [k]: +v }, true);
   act.tacs();
 };
 act.lsh = f => {
-  f = +f;
-  const v = st.v,
-    me = st.me,
-    sl = SHAPES[f].s,
-    xi = v.xi[me],
-    P = S.G.P;
-  if (v.T[me].sh === f) return;
-  /* the same men, moved to where they fit best */ const old = [...xi],
-    pool = [...Array(10).keys()].map(k => k + 1),
-    to = {};
-  for (const k of pool) {
-    let b = -1,
-      bv = -1;
-    for (const j of pool)
-      if (!(j in to)) {
-        const s = old[j] < 0 ? 0 : (P.ab[old[j]] / 10) * suits(old[j], sl[k].p);
-        if (s > bv) {
-          bv = s;
-          b = j;
-        }
-      }
-    to[b] = k;
-  }
-  const M = v.M,
-    cp = (A, n) => {
-      const s = A.slice(me * 11 * n, (me * 11 + 11) * n);
-      for (const j in to) for (let q = 0; q < n; q++) A[(me * 11 + to[j]) * n + q] = s[j * n + q];
-    };
-  for (const [A, n] of [
-    [M.px, 1],
-    [M.py, 1],
-    [M.on, 1],
-    [M.fit, 1],
-    [M.fitk, 1],
-    [M.yel, 1],
-    [M.ps, E.NS]
-  ])
-    cp(A, n);
-  for (const j in to) {
-    xi[to[j]] = old[j];
-    if (v.who[old[j]]) v.who[old[j]].j = to[j];
-  }
-  LV.retactic(me, { sh: f, move: {}, arrow: {} }, true);
+  LV.reshape(+f);
   act.tacs();
 };
 let outJ = null;
 act.subs = () => {
   const v = st.v,
     me = st.me,
-    P = S.G.P,
     left = v.max - v.used[me];
   if (left <= 0) return toast('No changes left. This is your lot.');
   outJ = null;
@@ -722,7 +1136,8 @@ act.subs = () => {
         const [rt] = LV.rate(i);
         return `<button class="row pl" style="grid-template-columns:32px 1fr 62px 38px" data-a="off:${j}"><span class="pos">${POS[sl[j].p]}</span><span><b>${esc(name(i))}</b><small>${v.cards[i] === 'y' ? 'Booked. ' : ''}${v.M.fitk[p] < 1 ? '<span class="bad">Hurt</span>' : ''}</small></span><span>${bar(v.M.fit[p], 60, 74)}<small style="margin-top:2px">legs</small></span><b class="r num">${rt.toFixed(1)}</b></button>`;
       })
-      .join('')}`
+      .join('')}`,
+    { done: resume }
   );
 };
 act.off = j => {
@@ -732,64 +1147,76 @@ act.off = j => {
   outJ = +j;
   const i = v.xi[me][outJ],
     sp = SHAPES[v.T[me].sh].s[outJ].p;
-  const l = v.sub[me]
-    .filter(x => (outJ ? P.p1[x] : P.p1[x] === 0 || true))
-    .sort((a, b) => P.ab[b] * suits(b, sp) - P.ab[a] * suits(a, sp));
+  const l = [...v.sub[me]].sort((a, b) => jobLevel(b, sp) - jobLevel(a, sp));
   slip(
-    `<h2>${esc(last(i))} off. Who's on?</h2>${l.map(x => `<button class="row pl" style="grid-template-columns:34px 1fr 40px" data-a="onn:${x}"><span class="pos">${posS(x)}</span><span><b>${esc(name(x))}</b><small>${suits(x, sp) < 0.93 ? 'Out of position' : `Fresh. ${Math.floor(age(x))}`}</small></span><span class="lv r">${Math.round((P.ab[x] / 10) * suits(x, sp))}</span></button>`).join('')}<div class="btns"><button class="btn alt sm" data-a="subs">Somebody else comes off</button></div>`,
-    { keep: false }
+    `<h2>${esc(last(i))} off. Who's on?</h2>${l.map(x => `<button class="row pl" style="grid-template-columns:34px 1fr 40px" data-a="onn:${x}"><span class="pos">${posS(x)}</span><span><b>${esc(name(x))}</b><small>${suits(x, sp) < 0.93 ? 'Out of position' : `Fresh. ${Math.floor(age(x))}`}</small></span><span class="lv r">${Math.round(jobLevel(x, sp))}</span></button>`).join('')}<div class="btns"><button class="btn alt sm" data-a="subs">Somebody else comes off</button></div>`,
+    { keep: false, done: resume }
   );
 };
 act.onn = x => {
+  x = +x;
   const v = st.v,
     me = st.me,
+    P = S.G.P,
+    M = v.M,
+    p = me * 11 + outJ,
     out = v.xi[me][outJ],
-    b = LV.snap(),
-    t = v.M.t;
-  LV.swap(me, outJ, +x);
-  LV.mark(`${last(+x)} for ${last(out)}`, b);
-  if (t < 2700 && v.M.fitk[me * 11 + outJ] >= 1 && chance(0.6)) G_.remember(out, 'dropped');
+    sp = SHAPES[v.T[me].sh].s[outJ]?.p;
+  /* a double tap isn't two changes */
+  if (outJ == null || sp == null || !v.sub[me].includes(x) || v.used[me] >= v.max) return shut();
+  const b = LV.snap(),
+    /* what you could see from where you were standing */
+    info = {
+      o: out,
+      i: x,
+      legs: Math.round(M.fit[p]),
+      rt: out >= 0 ? LV.rate(out)[0] : 6,
+      y: v.cards[out] === 'y' ? 1 : 0,
+      hurt: M.fitk[p] < 1 ? 1 : 0,
+      lo: out >= 0 ? Math.round(jobLevel(out, sp)) : 0,
+      li: Math.round(jobLevel(x, sp)),
+      oop: suits(x, sp) < 0.93 ? 1 : 0,
+      sp,
+      d: M.g[me] - M.g[1 - me]
+    };
+  LV.swap(me, outJ, x);
+  LV.mark(`${last(x)} for ${last(out)}`, b, 'sub', info);
+  outJ = null;
   st.view.names?.(v.xi);
   shut();
-  sayIt(`${last(+x)} on for ${last(out)}.`);
+  if (!st.half) sayIt(`${last(x)} on for ${last(out)}.`);
   scoreUp();
-  st.hold = 0;
 };
 async function hurtMan(r) {
   const v = st.v,
     me = st.me,
     i = r.i;
   if (v.used[me] >= v.max || !v.sub[me].length) {
+    if (st.fast) return;
     sayIt(`${last(i)} is hurt, and there's nobody left. He's staying on one leg.`, 1);
     return wait(2000);
   }
-  if (st.fast) {
-    act_sub(r.p % 11);
-    return;
-  }
+  if (st.fast) return cover(r.p % 11);
   st.hold = 1;
   outJ = r.p % 11;
   act.off(outJ);
   $('.slip h2').textContent = `${last(i)} is hurt`;
   const b = $('.slip .btns');
   if (b) b.innerHTML = `<button class="btn alt sm" data-a="stay">Leave him on. He says he's fine</button>`;
-  slip.done = () => {
-    if (st) st.hold = 0;
-  };
   await free();
 }
 act.stay = () => {
   shut();
-  if (st) st.hold = 0;
   sayIt("He says he's fine. He is not fine.");
 };
-function act_sub(j) {
+/* you're not watching, so Pat does it: the best man for that job who's left */
+function cover(j) {
   const v = st.v,
     me = st.me,
     P = S.G.P,
     sp = SHAPES[v.T[me].sh].s[j].p,
-    c = v.sub[me].slice().sort((a, b) => P.ab[b] * suits(b, sp) - P.ab[a] * suits(a, sp))[0];
-  if (c != null) LV.swap(me, j, c);
+    c = [...v.sub[me]].sort((a, b) => jobLevel(b, sp) - jobLevel(a, sp))[0];
+  if (c != null) LV.swap(me, j, c, 1);
 }
 // ---------- half-time
 const STATS = [
@@ -817,102 +1244,160 @@ const statRows = () => {
     }).join('')
   );
 };
+/* half-time is somewhere you stay until you send them out. Whatever else you open, you come back here */
 async function half(et) {
-  if (et || (st.fast && st.speed === 3 && !st.askHalf)) {
-    st.askHalf = 0;
-    if (et) return;
-  }
+  if (et || st.fast) return;
   whistle(1);
   st.hold = 1;
+  st.half = 1;
+  st.sums = 2 + (S.G.nish || 0);
+  /* and Pat has had fifteen minutes to think about it as well */
+  st.tip = null;
+  tipUp();
+  st.hp = PA.during(st.v, st.poss || [], (st.had ||= {}));
+  if (st.hp) st.had[st.hp.k] = 45;
   $('#ck1').textContent = 'HT';
-  const v = st.v,
-    M = v.M,
-    me = st.me,
-    a = M.g[me],
-    b = M.g[1 - me];
-  st.talked = 0;
-  const body = () =>
-    `<h2>Half-time</h2><p style="font-size:20px;font-weight:700;margin:6px 0 4px">${esc(st.h.s)} ${M.g[0]}, ${esc(st.a.s)} ${M.g[1]}</p>${statRows()}<div id="htn" class="lap" style="margin:12px 0 4px"><p>Nish is counting.</p></div>${st.talked ? `<div class="said"><b>${esc(st.talked[0])}</b>${esc(st.talked[1])}</div>` : `<h3 class="sub">What do you say?</h3>${G_.TALKS.map(t => `<button class="pick" data-a="talkt:${t.k}"><span>${t.l}<br><small class="soft" style="font-weight:450">${t.d}</small></span></button>`).join('')}`}<div class="btns"><button class="btn" data-a="second">Second half</button><div class="btns two" style="margin:0"><button class="btn alt sm" data-a="htsub">Change a man</button><button class="btn alt sm" data-a="httac">Change the plan</button></div></div>`;
-  st.htBody = body;
-  const show = () => {
-    slip(body(), {
+  st.show = () => {
+    slip(halfPage(), {
       done: () => {
-        if (st && !st.sub) st.hold = 0;
+        if (!st) return;
+        st.half = 0;
+        st.hold = 0;
+        st.t = Math.max(st.t || 0, 2700);
       }
     });
     nishHalf();
   };
-  st.show = show;
-  show();
-  await free2();
+  note();
+  st.show();
+  await free();
+  if (st) note();
 }
-const free2 = () =>
-  new Promise(r => {
-    const f = () => {
-      if (!st) return;
-      if (!st.hold && !open_()) return r();
-      setTimeout(f, 120);
-    };
-    f();
-  });
+const halfPage = () => {
+  const M = st.v.M;
+  return `<h2>Half-time</h2><p style="font-size:20px;font-weight:700;margin:6px 0 4px">${esc(st.h.s)} ${M.g[0]}, ${esc(st.a.s)} ${M.g[1]}</p>${statRows()}<div id="htn" class="lap" style="margin:12px 0 4px">${st.htx || `<p style="margin-bottom:8px">Nish is counting.</p>${track('hp1', 1)}`}</div>${st.hp ? `<div class="fret"><p><b>Pat:</b> “${esc(st.hp.t)}”</p>${st.hp.do ? `<button class="chip" data-a="hpdo">${esc(st.hp.do.l)}</button>` : ''}</div>` : ''}${st.talked ? `<div class="said"><b>${esc(st.talked[0])}</b>${esc(st.talked[1])}</div>` : `<h3 class="sub">What do you say?</h3>${G_.TALKS.map(t => `<button class="pick" data-a="talkt:${t.k}"><span>${t.l}<br><small class="soft" style="font-weight:450">${t.d}</small></span></button>`).join('')}`}<div class="btns"><button class="btn" data-a="second">Second half</button><div class="btns two" style="margin:0"><button class="btn alt sm" data-a="subs">Change a man</button><button class="btn alt sm" data-a="tacs">Change the plan</button></div></div>`;
+};
+const pts = (a, b) => {
+  const d = Math.round((a - b) * 100);
+  return `${d > 0 ? '+' : d < 0 ? '−' : ''}${Math.abs(d)}`;
+};
+/* where we stand, and why it isn't what it was at kick-off. Every number comes from the same nights of matches */
 async function nishHalf() {
   const v = st.v,
-    me = st.me;
-  if (st.htx) {
-    const e = $('#htn');
-    if (e) e.innerHTML = st.htx;
-    if (st.htg === v.calls) return;
+    me = st.me,
+    s0 = st,
+    put = h => {
+      if (st !== s0) return;
+      st.htx = h;
+      const e = $('#htn');
+      if (e) e.innerHTML = h;
+    };
+  if (st.htg === v.calls || st.hsum) return;
+  if (st.h1 && st.sums <= 0) {
+    st.htg = v.calls;
+    return put(
+      `${st.ht0}<p style="margin-top:8px;color:#dce8f1">He'd do it again for what you've just changed, but the laptops have to go in the fridge.</p>`
+    );
   }
-  st.htg = v.calls;
+  const at = v.calls;
+  st.hsum = 1;
   try {
-    const l = await H.look([], [{ t: 2700, M: E.clone(v.M) }], me, 0);
-    const [, w, d] = l.line[0];
-    if (!st) return;
-    st.htx = `<p style="color:#dce8f1"><b>Nish:</b> as it stands we win ${pct(w)} of these and draw ${pct(d)}.</p>`;
-    const e = $('#htn');
-    if (e) e.innerHTML = st.htx;
-  } catch {
-    const e = $('#htn');
-    if (e) e.remove();
+    const M = E.clone(v.M);
+    if (!st.h1) {
+      const lvl = M.g[0] === M.g[1],
+        k0 = await st.k0,
+        n = lvl ? 1 : 2,
+        now = await H.stands(M, me, v.dec, 400, (d, t) => ticker('hp1')(d, t * n), 5),
+        flat = lvl ? now : await H.stands(H.even(M), me, v.dec, 400, (d, t) => ticker('hp1')(t + d, t * n), 5);
+      if (st !== s0) return;
+      st.h1 = now;
+      const goals = now.w - flat.w,
+        rest = k0 ? flat.w - k0.w : 0,
+        tired = legs(me) - legs(1 - me),
+        men = [0, 1].map(q => [...Array(11).keys()].filter(j => M.on[q * 11 + j]).length),
+        up = rest > 0,
+        /* a reason has to point the same way as the number */
+        cause =
+          men[me] !== men[1 - me] && men[me] > men[1 - me] === up
+            ? up
+              ? "they're a man short"
+              : "we're a man short"
+            : Math.abs(tired) > 2.5 && tired > 0 === up
+              ? up
+                ? 'our legs are better than theirs'
+                : 'their legs are better than ours'
+              : up
+                ? "there's only half the time left for them to be better than us in"
+                : "there's only half the time left to be better than them in",
+        why = [];
+      if (!lvl) why.push(`${M.g[me] > M.g[1 - me] ? 'Being in front' : 'Being behind'} is ${pts(goals, 0)} of it.`);
+      if (k0 && Math.abs(rest) >= 0.02)
+        why.push(`${lvl ? `It's moved ${pts(rest, 0)}` : `Take the goals away and it moves ${pts(rest, 0)}`}: ${cause}.`);
+      put(
+        `${wdl(now)}<p class="soft" style="margin-top:6px;font-size:13.5px">From here, over ${now.n} second halves. Win: ${span(now.w, now.sw)}.</p>${k0 ? `<p style="margin-top:7px;color:#dce8f1"><b>It was ${pct(k0.w)} at kick-off.</b> ${why.join(' ')}</p>` : ''}`
+      );
+      st.ht0 = st.htx;
+      st.htg = at;
+    } else {
+      st.sums--;
+      const e = $('#htn');
+      if (e) e.innerHTML = `<p style="margin-bottom:8px">Again, with that.</p>${track('hp1', 1)}`;
+      const now = await H.stands(M, me, v.dec, 400, ticker('hp1'), 5),
+        was = st.h1,
+        se = Math.hypot(now.sw, was.sw),
+        d = now.w - was.w;
+      if (st !== s0) return;
+      put(
+        `${wdl(now)}<p class="soft" style="margin-top:6px;font-size:13.5px">The same second halves, with your changes. Win: ${span(now.w, now.sw)}.</p><p style="margin-top:7px;color:#dce8f1"><b>It was ${pct(was.w)} before you changed anything.</b> ${Math.abs(d) < 1.96 * se ? "That's inside the wobble, so he won't say it's helped and he won't say it hasn't." : d > 0 ? 'He thinks that helps.' : "He thinks that's worse. He's looking at his shoes."}${st.sums ? '' : ' That was the last one. The laptops are smoking.'}</p>`
+      );
+      st.htg = at;
+    }
+  } catch (e) {
+    console.warn(e);
+    if (st === s0) {
+      st.htg = at;
+      put('<p>One of the laptops has gone. Nish says to trust your eyes.</p>');
+    }
+  } finally {
+    s0.hsum = 0;
   }
+  /* you changed something else while he was counting */
+  if (st === s0 && st.half && st.htg !== v.calls) nishHalf();
 }
+const legs = s => {
+  const M = st.v.M;
+  let a = 0,
+    n = 0;
+  for (let j = 1; j < 11; j++)
+    if (M.on[s * 11 + j]) {
+      a += M.fit[s * 11 + j];
+      n++;
+    }
+  return n ? a / n : 0;
+};
 act.talkt = k => {
+  if (st.talked) return;
   const v = st.v,
     me = st.me,
     d = v.M.g[me] - v.M.g[1 - me],
     b = LV.snap(),
-    [t, x] = G_.talk(k, d, st.fav);
-  v.M.boost[me] += x;
-  E.tire(v.M);
-  LV.mark(`Team talk: ${G_.TALKS.find(q => q.k === k).l.toLowerCase()}`, b);
-  st.talked = [G_.TALKS.find(q => q.k === k).l, t];
-  $('.slip .in').innerHTML = st.htBody();
-  nishHalf();
+    q = G_.TALKS.find(q => q.k === k),
+    /* the dressing room has made up its mind before you open your mouth, so there's no walking in twice */
+    [t, x, ok] = G_.talk(k, d, st.fav, hash(v.seed & 0xffff, v.n + k.length), v.xi[me]);
+  LV.lift(x);
+  LV.mark(`Team talk: ${q.l.toLowerCase()}`, b, 'talk', {
+    ...view(),
+    k,
+    ok: ok ? 1 : 0,
+    fit: G_.suitsTalk(k, d, st.fav) ? 1 : 0
+  });
+  st.talked = [q.l, t];
+  note();
+  st.show();
 };
 act.second = () => {
-  st.hold = 0;
-  shut();
   whistle();
-  st.t = 2700;
-};
-act.htsub = () => {
-  st.sub = 1;
-  act.subs();
-  slip.done = back2;
-};
-act.httac = () => {
-  st.sub = 1;
-  act.tacs();
-  const f = slip.done;
-  slip.done = () => {
-    f?.();
-    back2();
-  };
-};
-const back2 = () => {
-  if (!st) return;
-  st.sub = 0;
-  setTimeout(() => st?.show?.(), 300);
+  shut();
 };
 // ---------- twelve yards
 async function pens() {
@@ -954,23 +1439,24 @@ function ft() {
     v = st.v,
     me = st.me,
     day = G.day;
-  st.view.dispose();
+  st.over = 1;
   crowdOff();
+  try {
+    st.view.dispose();
+  } catch {}
   const f = LV.finish(),
     M = v.M,
     g = [M.g[me], M.g[1 - me]],
     pw = v.pens ? v.pens.a > v.pens.b === (me === 0) : null,
-    res = g[0] > g[1] ? 'W' : g[0] < g[1] ? 'L' : pw == null ? 'D' : pw ? 'W' : 'L';
-  st.res = res;
-  st.g = g;
-  st.f = f;
-  const goals = M.ev.filter(e => e[1] === EV.GOAL);
-  st.goals = goals.map(e => ({ s: e[2] < 11 ? 0 : 1, i: st.whoAt?.(e) ?? null, e }));
-  const mine = f.rs.filter(x => x.s === me);
-  st.mine = mine;
-  const w = mine.filter(x => x.a[E.ST.goal] > 0);
-  const fr = G.cp[v.id].t === 'F';
+    res = g[0] > g[1] ? 'W' : g[0] < g[1] ? 'L' : pw == null ? 'D' : pw ? 'W' : 'L',
+    fr = G.cp[v.id].t === 'F';
+  Object.assign(st, { res, g, f, day });
+  const mine = (st.mine = f.rs.filter(x => x.s === me)),
+    w = mine.filter(x => x.a[E.ST.goal] > 0);
   if (!fr && res === 'W' && g[0] - g[1] === 1 && w.length) G_.remember(w[0].i, 'hero');
+  /* taken off before half-time with nothing wrong with him. He'll have noticed */
+  for (const m of v.marks)
+    if (m.kind === 'sub' && m.t < 2700 && !m.x.hurt && m.x.o >= 0 && hash(m.x.o, day) < 0.6) G_.remember(m.x.o, 'dropped');
   const pic =
     st.pics.filter(p => p.mine && !p.miss).at(-1) || (res === 'L' ? st.pics.filter(p => !p.miss).at(-1) : null) || st.pics.at(-1);
   if (pic) {
@@ -985,40 +1471,91 @@ function ft() {
       if (!G.my.yrs?.some(y => y.pic === x.id)) Save.delPic(x.id);
     }
   }
-  const story = report(st, res, g, pw);
+  let story;
+  try {
+    const fa = facts(st);
+    st.gs = fa.gs;
+    st.dec = fa.dec;
+    story = report(st, res, g, pw);
+  } catch (e) {
+    /* the paper can have a blank page. The season can't */
+    console.error(e);
+    st.gs ||= [];
+    story = {
+      h: res === 'W' ? 'They won' : res === 'L' ? 'They lost' : 'They drew',
+      p: ['Our reporter was locked in the car park.'],
+      cap: ''
+    };
+  }
+  st.goals = st.gs.map(q => ({ s: q.s, i: q.i, e: q.e }));
   G.front = { d: day, h: story.h, p: story.p[0] };
   st.story = story;
-  st.hind = H.look(
-    v.marks,
-    st.snaps.filter((_, k, a) => a.length < 16 || k % 2 === 0 || k === a.length - 1),
-    me,
-    v.dec
-  ).catch(e => {
+  st.comp = compName(v.id, v.m);
+  st.min = x => LV.minute(x.t, x.half);
+  /* what he needs to know, from before the world moves on */
+  const B = LG.book(),
+    was = B.m.at(-1);
+  st.sh0 = st.set.tac.sh;
+  st.rest = was ? day - was.d : 9;
+  st.changed = was && was.c === G.me ? v.start[me].filter(i => !was.xi.includes(i)).length : 0;
+  if (!fr) LG.started(v.start[me]);
+  RM.played(st);
+  st.hind = reckon(st, fr).catch(e => {
     console.warn(e);
     return null;
   });
-  if (!fr) {
-    const s0 = st;
-    st.hind.then(r => r && S.G === G && tally(r, s0));
-  }
-  const worst = mine.filter(x => x.m > 60 && G.P.p1[x.i]).sort((a, b) => a.r - b.r)[0];
-  st.reg =
-    worst && worst.r < 6.5 && v.start[me].includes(worst.i)
-      ? H.regret(st.M0, me, v.start[me], G.sub, G.tac.sh, worst.i, v.ease[me]).catch(() => null)
-      : null;
-  const comp = v.m;
-  st.comp = compName(v.id, comp);
-  /* the world moves on a day before you've found your coat */ G_.wrapMatch();
+  S.live = 0;
+  Save.rip();
+  /* the world moves on a day before you've found your coat */
+  G_.wrapMatch();
   Save.save();
   el().innerHTML = `<div class="newspage back"><div class="mast">The Gazette</div><div class="rule"><span>${fmtL(day)}</span><span>Back page</span></div><h2>${esc(story.h)}</h2><div class="spread ${st.pic ? '' : 'nopic'}">${st.pic ? `<div class="g-pic"><img class="ph" src="${st.pic}" alt="${esc(story.cap)}"><p class="cap">${esc(story.cap)}</p></div>` : ''}<div class="g-tale"><p class="res" style="font-weight:800;font-stretch:76%;font-size:24px;line-height:1.05;margin:4px 0 8px">${esc(st.h.s)} ${M.g[0]}, ${esc(st.a.s)} ${M.g[1]}${v.pens ? ` <small>(${v.pens.a}–${v.pens.b} on penalties)</small>` : ''}</p><div class="txt">${story.p.map(p => `<p>${esc(p)}</p>`).join('')}</div></div><div class="g-marks"><h3 class="sub">Marks out of ten</h3>${mine
     .sort((a, b) => b.r - a.r)
     .map(
       x =>
-        `<button class="row" style="grid-template-columns:1fr auto 40px;min-height:42px;border-color:#c9c7c0" data-a="man:${x.i}"><b>${esc(name(x.i))}</b><small>${[x.a[E.ST.goal] ? plural(x.a[E.ST.goal], 'goal') : '', x.a[E.ST.asst] >= 1 ? plural(Math.round(x.a[E.ST.asst]), 'assist') : '', x.a[E.ST.red] ? 'sent off' : x.a[E.ST.yel] ? 'booked' : ''].filter(Boolean).join(', ')}</small><b class="r num">${x.r.toFixed(1)}</b></button>`
+        `<button class="row" style="grid-template-columns:1fr auto 40px;min-height:42px;border-color:#c9c7c0" data-a="man:${x.i}"><b>${esc(name(x.i))}</b><small>${[x.a[E.ST.goal] ? plural(x.a[E.ST.goal], 'goal') : '', x.a[E.ST.asst] >= 1 ? plural(Math.round(x.a[E.ST.asst]), 'assist') : '', x.a[E.ST.red] ? 'sent off' : x.a[E.ST.yel] ? 'booked' : '', v.who[x.i].on ? `on after ${v.who[x.i].on}` : ''].filter(Boolean).join(', ')}</small><b class="r num">${x.r.toFixed(1)}</b></button>`
     )
     .join(
       ''
     )}</div><div class="g-nums"><h3 class="sub">The numbers</h3>${statRows()}</div></div><div class="btns"><button class="btn" data-a="hindp">See it with hindsight</button><button class="btn alt" data-a="mddone">Back to the desk</button></div></div>`;
+}
+/* the laptops start as soon as the whistle goes, while you're reading the paper */
+async function reckon(s0, fr) {
+  const G = S.G,
+    { v, me } = s0,
+    sn = s0.snaps.filter((x, k, a) => x.g || a.length < 16 || k % 2 === 0 || k === a.length - 1),
+    worst = s0.mine.filter(x => x.m > 60 && G.P.p1[x.i]).sort((a, b) => a.r - b.r)[0],
+    ask = worst && worst.r < 6.3 && v.start[me].includes(worst.i),
+    /* who else could have had the shirt has to be settled today: tomorrow half of them are somewhere else */
+    buys = fr ? [] : H.signings(v, s0.M0),
+    alt = ask ? H.instead(v, s0.M0, worst.i) : null;
+  s0.prog = 0;
+  const r = await H.look(v.marks, sn, me, v.dec, s0.pre, x => {
+    s0.prog = x;
+    const e = $('#hpp');
+    if (e && st === s0) {
+      e.firstChild.style.transform = `scaleX(${x})`;
+      e.lastChild.textContent = `${Math.round(x * 100)}%`;
+    }
+  });
+  if (!fr && S.G === G) {
+    r.all = tally(r, s0);
+    Save.save();
+  } else r.all = LG.words(r, s0);
+  /* these two are extras, so nobody waits for them */
+  s0.more = (async () => {
+    if (v.foe?.did?.length) {
+      const M = H.theirs(v, s0.M0);
+      r.foe = { did: v.foe.did, n: v.foe.mgr, ...(await H.pair(M, s0.M0, me, v.dec, { seed: 41, max: 560 })) };
+    }
+    if (alt) r.rg = { ...alt, ...(await H.pair(s0.M0, alt.M, me, v.dec, { seed: 77, max: 560 })) };
+    for (const b of buys) {
+      const x = await H.pair(b.M, s0.M0, me, v.dec, { seed: 55, max: 560 });
+      if (S.G === G) LG.sign(b.i, x);
+    }
+    if (S.G === G) Save.save();
+  })().catch(e => console.warn(e));
+  return r;
 }
 act.mddone = () => {
   const d = st.done;
@@ -1028,13 +1565,13 @@ act.mddone = () => {
   d();
 };
 // ---------- hindsight
+const HC = x => (x.sure && !x.none ? (x.d > 0 ? '#7fe0a6' : '#ff9f94') : '#dce8f1');
 act.hindp = async () => {
-  const G = S.G,
+  const s0 = st,
     e = el();
-  e.innerHTML = `<div class="sheetpage walnut hindpage"><div class="lap" id="hp"><h3 style="font-size:26px">Hindsight</h3><p style="margin:8px 0 16px">Nish is playing the match again without you in it. It takes a moment. He's sorry.</p><div class="spin"></div></div></div>`;
-  const r = await st.hind,
-    rg = await st.reg;
-  if (!st) return;
+  e.innerHTML = `<div class="sheetpage walnut hindpage"><div class="lap" id="hp"><h3 style="font-size:26px">Hindsight</h3><p style="margin:8px 0 16px">Nish is playing the match again without you in it. ${st.v.marks.length + st.pre.length > 5 ? 'You did a lot, so it takes a moment.' : "It won't take long."} He's sorry.</p><div class="prog" id="hpp"><i style="transform:scaleX(${st.prog || 0})"></i><span>${Math.round((st.prog || 0) * 100)}%</span></div></div></div>`;
+  const r = await st.hind;
+  if (st !== s0) return;
   const p = $('#hp');
   if (!p) return;
   if (!r) {
@@ -1042,19 +1579,84 @@ act.hindp = async () => {
       '<h3>Hindsight</h3><p style="margin:10px 0">The laptops overheated. We\'ll never know.</p><div class="btns"><button class="btn" data-a="mddone">Back to the desk</button></div>';
     return;
   }
-  const fr = st.v.q.t === 'F';
-  const tot = r.out.reduce((a, x) => a + x.d, 0);
-  p.innerHTML = `<div class="h-l"><h3 style="font-size:26px">Hindsight</h3><p style="margin-top:6px">Our chance of winning, minute by minute.</p><canvas id="wl" width="700" height="${fit.two ? 430 : 300}" style="width:100%;margin:8px 0 2px;display:block"></canvas>${r.out.length ? `<p style="margin:8px 0 2px;color:#fff;font-size:17px">${!r.out.some(x => x.sure) ? `Nothing you did today can be told apart from luck. ${r.out.length > 1 ? 'He tried each of them.' : 'He did try.'}` : tot > 0.15 ? `Your decisions were worth ${sgn2(tot)} points today. You were a genius.` : tot > 0.03 ? `Your decisions helped: ${sgn2(tot)} points.` : tot > -0.03 ? 'Your decisions made no difference. It was a lovely coat, though.' : tot > -0.15 ? `Your decisions cost ${Math.abs(tot).toFixed(2)} points. Sorry.` : `Your decisions cost ${Math.abs(tot).toFixed(2)} points. Pat would like to say he said so.`}</p>` : '<p style="margin:8px 0;color:#fff">You made no changes. Nish respects that. He also has nothing to do now.</p>'}</div><div class="h-r">${r.out.map(x => `<div style="border-top:1px solid #2a3c4c;padding:11px 0"><div style="display:flex;justify-content:space-between;gap:10px;align-items:baseline"><b style="color:#fff;font-size:16px">${LV.minute(x.t, x.half)}' ${esc(x.what)}</b><b style="font-size:19px;color:${!x.sure ? '#dce8f1' : x.d > 0.02 ? '#7fe0a6' : x.d < -0.02 ? '#ff9f94' : '#dce8f1'}">${sgn2(x.d)}</b></div><p>${x.sure ? `Without it: ${pct(x.wa)} to win from there. With it: ${pct(x.wb)}.` : 'Too close to call.'} ${verdict(x.d, x.sure)}</p></div>`).join('')}${fr && r.out.length ? `<p style="border-top:1px solid #2a3c4c;padding:11px 0">It was a friendly, so none of this goes on your record. He's written it down somewhere else.</p>` : ''}${rg ? `<div style="border-top:1px solid #2a3c4c;padding:11px 0"><b style="color:#fff;font-size:16px">What if you'd started ${esc(last(rg.inn))}?</b><p>Instead of ${esc(last(rg.bad))}, from kick-off: ${pct(rg.a)} to win becomes ${pct(rg.b)}. ${rg.b > rg.a + 0.03 ? 'You knew that. Now.' : rg.b < rg.a - 0.02 ? 'Worse. You were right all along.' : 'Same thing. Sleep well.'}</p></div>` : ''}<div class="btns"><button class="btn" data-a="mddone">Back to the desk</button></div></div>`;
+  const fr = st.v.q.t === 'F',
+    cup = st.v.dec,
+    all = r.all,
+    pre = r.pre.length ? r.pre.at(-1).pb - r.pre[0].pa : 0,
+    k0 = r.pre.length ? r.pre[0].pa : r.line[0][3],
+    inn = r.out.reduce((a, x) => a + x.d, 0),
+    got = cup ? (st.g[0] > st.g[1] ? 3 : st.g[0] < st.g[1] ? 0 : 1.5) : { W: 3, D: 1, L: 0 }[st.res],
+    tot = pre + inn,
+    se = Math.sqrt(all.reduce((a, x) => a + x.se * x.se, 0)),
+    sure = Math.abs(tot) > 1.96 * se,
+    row = (l, v, c = '') => `<div class="sumr ${c}"><span>${l}</span><b>${v}</b></div>`;
+  const line = !all.length
+    ? "You picked Pat's team, in Pat's shape, and you kept your hands in your pockets. Nish respects that. He also has nothing to do now."
+    : !sure
+      ? all.length > 1
+        ? `Put together, your decisions were worth ${LG.sg(tot)} of a point, give or take ${(1.96 * se).toFixed(2)}. That's a shrug with a decimal point in it.`
+        : `Your one decision was worth ${LG.sg(tot)} of a point, give or take ${(1.96 * se).toFixed(2)}.`
+      : tot > 0.15
+        ? `Your decisions were worth ${LG.sg(tot)} points today, and he's sure of it. He's checked twice.`
+        : tot > 0
+          ? `Your decisions helped: ${LG.sg(tot)} points.`
+          : tot > -0.15
+            ? `Your decisions cost ${Math.abs(tot).toFixed(2)} points. Sorry.`
+            : `Your decisions cost ${Math.abs(tot).toFixed(2)} points. Pat would like to say he said so.`;
+  p.innerHTML = `<div class="h-l"><h3 style="font-size:26px">Hindsight</h3><p style="margin-top:6px">Our chance of winning, minute by minute, from ${r.n.toLocaleString('en-GB')} matches.</p><canvas id="wl" width="700" height="${fit.two ? 400 : 280}" style="width:100%;margin:8px 0 2px;display:block"></canvas><p style="margin:8px 0 10px;color:#fff;font-size:16.5px">${line}</p><div class="sums">${row("Pat's team against theirs, on an average day", k0.toFixed(2))}${row('Your team and your plan', LG.sg(pre))}${row('What you did during it', LG.sg(inn))}${row('Everything else. The football, mostly', LG.sg(got - k0 - tot))}${row(cup ? 'What it came to, with a win worth three' : 'Points', String(got), 'end')}</div>${swings(r)}</div><div class="h-r">${all
+    .map(
+      x =>
+        `<div class="call"><div><b>${x.t ? `${LV.minute(x.t, x.half)}' ` : ''}${esc(x.what)}</b><b style="color:${HC(x)}">${LG.sg(x.d)}</b></div><p>${esc(x.said.said)}</p></div>`
+    )
+    .join(
+      ''
+    )}${fr && all.length ? `<p class="call">It was a friendly, so none of this goes on your record. He's written it down somewhere else.</p>` : ''}<div id="hfo"></div><div id="hrg"></div><div class="btns"><button class="btn" data-a="mddone">Back to the desk</button></div></div>`;
   graph($('#wl'), r);
+  await st.more;
+  const g = r.rg,
+    q = $('#hrg'),
+    f = r.foe,
+    z = $('#hfo');
+  if (st === s0 && f && z)
+    z.outerHTML = `<div class="call"><div><b>${esc(f.n || 'The other manager')}</b><b style="color:${HC(f)}">${LG.sg(f.d)}</b></div><p>${f.did.map(x => esc(x.t) + '.').join(' ')} ${
+      f.none || !f.maybe
+        ? pick(['It made no difference that I can find.', "I can't see that it did anything, for him or for us."])
+        : f.d < 0
+          ? `${f.sure ? 'It worked' : 'It probably worked'}: ${pct(f.wa)} for us without it, ${pct(f.wb)} with it.`
+          : `${f.sure ? 'It helped us' : 'It probably helped us'}, ${pct(f.wa)} to ${pct(f.wb)}. We should write and thank him.`
+    }</p></div>`;
+  if (st === s0 && g && q)
+    q.outerHTML = `<div class="call"><div><b>What if you'd started ${esc(last(g.inn))}?</b><b style="color:${HC(g)}">${LG.sg(g.d)}</b></div><p>Instead of ${esc(last(g.bad))}, from kick-off: ${pct(g.wa)} to win becomes ${pct(g.wb)}. ${g.none || !g.maybe ? 'Same thing. Sleep well.' : g.d > 0 ? 'You knew that. Now.' : 'Worse. You were right all along.'}</p></div>`;
+};
+/* the moments that moved it most, and none of them were you */
+const swings = r => {
+  const l = r.line,
+    o = [];
+  for (let k = 1; k < l.length; k++) {
+    if (!l[k][4]) continue;
+    const g = st.gs.filter(g => g.t <= l[k][0]).at(-1);
+    if (g && !o.some(x => x[1] === g)) o.push([l[k][3] - l[k - 1][3], g]);
+  }
+  o.sort((a, b) => Math.abs(b[0]) - Math.abs(a[0]));
+  return o.length
+    ? `<p style="margin-top:12px;color:#fff">What moved it</p>${o
+        .slice(0, 3)
+        .map(
+          ([d, g]) =>
+            `<div class="sumr"><span>${g.at}' ${esc(last(g.i))} for ${esc((g.s ? st.a : st.h).s)}</span><b>${LG.sg(d)}</b></div>`
+        )
+        .join('')}`
+    : '';
 };
 /* what your calls were worth goes in the book */
 function tally(r, s) {
-  const h = S.G.hs;
-  for (const x of r.out) {
+  const h = S.G.hs,
+    all = LG.enter(r, s);
+  for (const x of all) {
     h.n++;
     h.pts += x.d;
     if (s.v.q.t === 'L') h.lp = (h.lp ?? h.pts - x.d) + x.d;
-    const gl = `${LV.minute(x.t, x.half)}', against ${s.op.s}`,
+    const gl = `${x.t ? `${LV.minute(x.t, x.half)}', ` : ''}against ${s.op.s}`,
       e = { d: x.d, t: `${x.what} (${gl}): ${sgn2(x.d)} points` };
     h.log.unshift({ w: x.what, d: x.d, g: gl });
     if (!x.sure) continue;
@@ -1064,20 +1666,8 @@ function tally(r, s) {
     if (x.d < 0 && !(h.sw?.d <= x.d)) h.sw = e;
   }
   h.log.length = Math.min(40, h.log.length);
-  Save.save();
+  return all;
 }
-const verdict = (d, sure) =>
-  !sure
-    ? pick(["He can't tell. Some weeks nobody can.", "It's inside the wobble.", 'He ran it again and got the same shrug.'])
-    : d > 0.2
-    ? pick(['Frame that one.', "He's printed it out."])
-    : d > 0.06
-      ? pick(['Good call.', "He's nodding."])
-      : d > -0.06
-        ? pick(['Fine.', 'It was something to do with your hands.'])
-        : d > -0.2
-          ? pick(['Not your best.', "We won't tell the chair."])
-          : pick(['Oh dear.', "He's turned that laptop to the wall."]);
 function graph(c, r) {
   if (!c) return;
   const x = c.getContext('2d'),
@@ -1130,181 +1720,3 @@ function graph(c, r) {
     x.fill();
   }
 }
-// ---------- tomorrow's back page
-function report(st, res, g, pw) {
-  const v = st.v,
-    G = S.G,
-    me = C(G.me).s,
-    op = st.op.s,
-    [a, b] = g,
-    d = a - b,
-    P = G.P,
-    best = st.f.rs.filter(x => x.s === st.me).sort((x, y) => y.r - x.r)[0],
-    sc = st.f.rs.filter(x => x.s === st.me && x.a[E.ST.goal] > 0).sort((x, y) => y.a[E.ST.goal] - x.a[E.ST.goal]),
-    os = st.f.rs.filter(x => x.s !== st.me && x.a[E.ST.goal] > 0).sort((x, y) => y.a[E.ST.goal] - x.a[E.ST.goal]),
-    G1 = v.M.ev.filter(e => e[1] === EV.GOAL),
-    lateW = G1.length && G1.at(-1)[0] > 5100 ? (G1.at(-1)[2] < 11 ? 0 : 1) : -1,
-    late = lateW === st.me ? 1 : lateW === 1 - st.me ? -1 : 0,
-    three = sc[0]?.a[E.ST.goal] >= 3,
-    away = st.me === 1;
-  const n = i => last(i),
-    U = s => s.toUpperCase();
-  let h;
-  const fr = v.q.t === 'F';
-  if (fr && three !== true && Math.abs(d) < 4)
-    h =
-      d > 0
-        ? pick([`${me} win, for no reason`, 'Good legs, good lungs', 'A nice run-out', `${n(best.i)} looks ready`])
-        : d < 0
-          ? pick([`It doesn't count, say ${me}`, 'Only a friendly', 'Good to get that out of the way', `${op} not that friendly`])
-          : pick(['Friendly stays friendly', 'Both sides get some air', 'Nobody hurt, nobody happy']);
-  else if (pw != null)
-    h = pw
-      ? pick([`${me} hold their nerve`, `Twelve yards from heaven`, `Spot on`])
-      : pick([`${me} miss out`, `Spot of bother`, `Out, on penalties, again`]);
-  else if (three) h = pick([`${n(sc[0].i)} takes the ball home`, `Three for ${n(sc[0].i)}`]);
-  else if (d >= 4)
-    h = pick([
-      `${me} run riot`,
-      `${['', '', '', '', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine'][Math.min(9, a)] || a} and easy`,
-      `Mercy!`,
-      `${op} taken apart`
-    ]);
-  else if (d <= -4) h = pick([`${me} in pieces`, `Don't look`, `${b} reasons to go home early`, `Horror show`]);
-  else if (late === 1 && d >= 0 && d <= 1)
-    h = pick([`At the death!`, `${n(LV.pid(G1.at(-1)[2]))} at the last`, `Late, late show`, `Last bus, first class`]);
-  else if (late === -1 && d <= 0 && d >= -1)
-    h = pick([
-      `Cruel`,
-      `So close, ${me}`,
-      `The ${Math.min(90, Math.floor(G1.at(-1)[0] / 60) + 1)}th minute`,
-      `Ninety minutes is a long time`
-    ]);
-  else if (d > 1)
-    h = pick([
-      `${me} stroll it`,
-      `Job done`,
-      `Too good`,
-      `${n(best.i)} runs the show`,
-      away ? `Smash and drive home` : `Lights, camera, ${me}`,
-      `Never in doubt`,
-      `${op} sent packing`,
-      `Feet up by the hour`
-    ]);
-  else if (d === 1)
-    h = pick([
-      `${sc[0] ? n(sc[0].i) : me} does it`,
-      `Just enough`,
-      `${me} edge it`,
-      `One will do`,
-      `Winning ugly, still winning`,
-      `Three points, one fingernail`,
-      `By the skin of their shins`,
-      `Phew`
-    ]);
-  else if (d === 0)
-    h =
-      a === 0
-        ? pick([`Nil, nil, nothing`, `Ninety minutes, no goals`, `Bring a book`, `Goalless and breathless`])
-        : a > 2
-          ? pick([`Did you see that?`, `${a}–${b} and breathe`, `Bonkers`])
-          : pick([`All square`, `Honours even`, `A point each, and home for tea`, `Shared`, `Nothing between them`, `Half a loaf`, `Level best`]);
-  else if (d === -1) h = pick([`Not quite`, `${me} fall short`, `${os[0] ? n(os[0].i) : op} the difference`, `Close, no prize`, `So near, so what`, `One short`, `Beaten, just`]);
-  else h = pick([`Second best`, `${op} too strong`, `A long way back`, `${os[0] ? n(os[0].i) : op} hurts ${me}`, `One to forget`, `${me} left standing`, `Long coach, short highlights`]);
-  const mn = e => LV.minute(e[0], e[0] > 5400 && v.M.half > 2 ? 4 : e[0] > 2700 ? 2 : 1),
-    nm = e => st.gn?.[e[0]] || n(LV.pid(e[2]));
-  const list = G1.map(e => `${n(whoScored(e))} (${mn(e)})`);
-  const p = [];
-  const gate =
-    away || v.m[6] === 'n'
-      ? Math.round(
-          st.h.cap * (v.m[6] === 'n' ? 0.97 : Math.min(0.995, W.full(st.h, G.cp[v.id], 55, v.m) + (hash(v.k, 5) - 0.5) * 0.06))
-        )
-      : G.gate || Math.round(st.h.cap * 0.8);
-  p.push(
-    Cap(
-      `${G1.length ? `${list.slice(0, 5).join(', ')}${list.length > 5 ? ` and ${list.length - 5} more` : ''} scored in front of ${gate.toLocaleString('en-GB')} at ${st.h.gr || st.h.s}.` : `Nobody scored in front of ${gate.toLocaleString('en-GB')} at ${st.h.gr || st.h.s}, although several people tried.`} ${best ? `${name(best.i)} was the best man in a ${me} shirt.` : ''}`
-    )
-  );
-  const xa = LV.stat('xg'),
-    ex = xa[st.me] - xa[1 - st.me];
-  p.push(
-    fr
-      ? pick([
-          'It was a friendly. It was, on the whole, friendly.',
-          'It counted for nothing. The man running the raffle took it very seriously.',
-          `Nobody gets points for this. Somebody should have told the bench.`,
-          `${G.my.n} said the result didn't matter, and asked twice what the result was.`
-        ])
-      : ex > 0.8 && d <= 0
-        ? pick([
-            `${me} made the better chances and will wonder, all the way home, how that happened.`,
-            `On another day ${me} win this comfortably. It was not another day.`
-          ])
-        : ex < -0.8 && d >= 0
-          ? pick([
-              `${op} had the better of it. ${G.my.n} was seen thanking the goalkeeper, the crossbar and a steward.`,
-              `It should have been different. ${me} aren't going to ring anybody about it.`
-            ])
-          : d > 0
-            ? pick([
-                `${G.my.n} spent the last ten minutes pointing at things. It seemed to work.`,
-                `“I never doubted it,” said nobody in the dugout.`,
-                away
-                  ? `The away end sang. The home end remembered it had left the oven on.`
-                  : `The whole ground sang on the way out, in at least three keys.`,
-                away
-                  ? `They clapped ${me} back onto the bus, and one man clapped the bus.`
-                  : `${op} asked for the ball back at the end, as a souvenir. It was the only time they'd had it.`,
-                `${G.my.n} said the lads were “magnificent”, then “fine”, then asked who had moved the car.`,
-                `The assistant, Pat Dunmore, was seen smiling. A steward has been told.`,
-                `It wasn't always pretty. Nobody has asked for it to be done again more nicely.`
-              ])
-            : d < 0
-              ? pick([
-                  `${G.my.n} shook every hand there was to shake and then stood for a while, facing the wrong way.`,
-                  `The board watched from row A. Nobody touched the sandwiches.`,
-                  `${G.my.n} was asked for three positives. He is still thinking about the second.`,
-                  away ? `It's a long way home from ${st.h.s}, and tonight it's longer.` : `They left in ones and twos. The man with the drum left it on his seat.`,
-                  `“We go again,” said ${G.my.n}. Nobody asked where.`,
-                  `Pat Dunmore said he'd seen it coming. He says that every week, and he's usually right.`
-                ])
-              : pick([
-                  `Neither side did enough to win and both did enough to lose.`,
-                  `A draw was fair, in the way that rain is fair.`,
-                  `Both managers called it a good point. They can't both be right.`,
-                  `${G.my.n} said it was one point gained. The table says it was two dropped, but the table is like that.`,
-                  `Everybody went home with something, and nobody could say what it was.`
-                ])
-  );
-  if (v.calls) {
-    const w = v.marks.at(-1);
-    p.push(
-      `The talking point: ${w.what
-        .replace(/^“|”$/g, '')
-        .replace(/^./, c => (/ for /.test(w.what) ? c : c.toLowerCase()))
-        .replace(
-          /[.!]$/,
-          ''
-        )}${/ for /.test(w.what) ? `, on ${LV.minute(w.t, w.half)} minutes` : ''}. The phone-ins open at six.`.replace(
-        'The talking point: team talk',
-        'The talking point: the half-time team talk'
-      )
-    );
-  }
-  const pc = st.pi;
-  const cap = pc
-    ? pc.miss
-      ? `${n(pc.who)} goes close for ${pc.mine ? me : op}`
-      : `${n(pc.who)} makes it ${pc.g[0]}–${pc.g[1]}, minute ${LV.minute(pc.t, pc.half)}`
-    : '';
-  return { h: Cap(h), p, cap: Cap(cap) };
-}
-/* who was wearing that shirt at the time */
-const whoScored = e => {
-  const v = st.v,
-    s = e[2] < 11 ? 0 : 1,
-    j = e[2] % 11;
-  const g = st.v.goalBy?.get(e);
-  return g ?? v.xi[s][j];
-};

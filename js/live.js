@@ -1,36 +1,120 @@
 // Your match, from the technical area.
-import { S, R, ri, rf, pick, chance, clamp, C, L, F, POS, PI, name, last, suits, quals, isMe, hash, age } from './core.js';
-import { SHAPES, STY, pickXI, bench, styleOf, power, stamp, hurt, HURT, shootout } from './squad.js';
+import { hook } from './hook.js';
+import { S, R, clamp, C, POS, last, suits, quals, isMe, hash, jobLevel } from './core.js';
+import { trait } from './mind.js';
+import { habits, roleOf, ROLES, ASKS } from './roles.js';
+import { SHAPES, STY, pickXI, bench, styleOf, power, stamp, hurt, frail, tempo, shootout } from './squad.js';
 import * as M_ from './match.js';
+import * as RV from './rivals.js';
 import * as Z from './season.js';
 import { settle, after } from './life.js';
 const { EV, ST, NS, NA, AT, TSI } = M_,
   NT = 13;
 export let V = null;
 export const drop = () => {
-  V = null;
+    V = null;
+  },
+  /* he was only borrowing the pitch */
+  back = v => {
+    V = v;
+  };
+/* the match has its own dice. What the other bench does, and nothing that only decides what gets said, so a match that was
+   interrupted can be played again to the same minute */
+const vr = () => {
+    let t = (V.rs = (V.rs + 0x6d2b79f5) | 0);
+    t = Math.imul(t ^ (t >>> 15), 1 | t);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  },
+  luck = p => vr() < p,
+  pick = a => a[Math.floor(Math.random() * a.length)],
+  maybe = p => Math.random() < p;
+/* does it have to be settled on the night? */
+const tieOf = (q, m, k) => {
+  const ko = q.t === 'K' || (q.t === 'E' && m[5] > 50);
+  return [ko, ko ? q.rd.at(-1).ties.find(t => t[2] === k || t[3] === k) : null];
 };
-const atOf = (i, sp, ease = 0) => {
+export const decides = fx => {
+  const q = S.G.cp[fx.id],
+    [ko, tie] = tieOf(q, fx.m, fx.k);
+  return ko && (!tie || tie[3] < 0 || tie[3] === fx.k);
+};
+/* tonight's match: whose dice, how big a night it is, and who's asking. Set when the teams come out */
+export const dice = () => vr();
+let NOW = { seed: 0, big: 0, xi: null };
+/* the dressing room knows things about your lot that this file doesn't */
+export { hook };
+/* some men are the same every week and some of them aren't, and some of them like a big night */
+const tonight = i => {
+  const s = NOW.seed,
+    d = s ? (hash(i, s & 0xffff) + hash(i, (s >>> 12) & 0xffff) - 1) * (0.006 + (20 - trait(i, 'cst')) * 0.0026) : 0;
+  return d + (NOW.big ? (trait(i, 'pre') - 10.5) * 0.0032 * NOW.big : 0);
+};
+const atOf = (i, sp, ease = 0, less = 0) => {
   if (i < 0) return new Float32Array(NA).fill(34);
   const P = S.G.P,
     q = quals(i),
     o = new Float32Array(NA),
-    f = suits(i, sp) * (1 + (P.form[i] - 65) * 0.0006 + (P.mor[i] - 65) * 0.0004);
-  for (let a = 0; a < NA; a++) o[a] = q[a] * f + ease;
+    f =
+      suits(i, sp) *
+      (1 +
+        (P.form[i] - 65) * 0.0006 +
+        (P.mor[i] - 65) * 0.0004 +
+        tonight(i) +
+        (isMe(P.club[i]) && NOW.xi ? hook.edge?.(i, NOW.xi) || 0 : 0));
+  for (let a = 0; a < NA; a++) o[a] = q[a] * (f - less) + ease;
   if (POS[sp] === 'GK' && P.p1[i]) {
     o[16] = 30;
     o[17] = 25;
   }
   return o;
 };
+/* where each of them stands without the ball, and how much further on (and in, or out) he is with it. If there's one shape for having it and
+   another for not having it, whoever's nearest goes to the nearest place */
 export const shapeOf = t => {
-  const sl = SHAPES[t.sh].s;
+  const sl = SHAPES[t.sh].s,
+    { mv } = habits(t, sl),
+    out = t.out != null && t.out !== t.sh ? SHAPES[t.out].s : null,
+    to = out ? pairUp(sl, out) : null;
   return sl.map((s, k) => {
     const a = t.arrow?.[k],
-      m = t.move?.[k];
-    return { x: m ? m[0] : s.x, y: m ? m[1] : s.y, ax: a ? a[0] : dflt(s, t)[0], ay: a ? a[1] : dflt(s, t)[1] };
+      m = t.move?.[k],
+      d = a || dflt(s, t),
+      x = m ? m[0] : s.x,
+      y = m ? m[1] : s.y,
+      q = out && k ? out[to[k]] : null,
+      ox = (q ? q.x : x) + (k ? mv[k][2] : 0),
+      oy = q ? q.y : y,
+      ix = x + d[0] + (k ? mv[k][0] : 0),
+      iy = y + d[1] - Math.sign(y) * Math.min(mv[k][1], Math.abs(y));
+    return { x: ox, y: oy, ax: ix - ox, ay: iy - oy };
   });
 };
+/* ten men, ten places, the least walking. Good enough is good enough: the nearest pair first, and so on */
+const PAIRS = {};
+export function pairUp(a, b) {
+  const id = a.map(s => s.x + ',' + s.y).join(';') + '|' + b.map(s => s.x + ',' + s.y).join(';');
+  if (PAIRS[id]) return PAIRS[id];
+  const l = [],
+    to = new Array(11).fill(0),
+    used = new Set();
+  for (let i = 1; i < 11; i++) for (let j = 1; j < 11; j++) l.push([Math.hypot((a[i].x - b[j].x) * 1.3, a[i].y - b[j].y), i, j]);
+  l.sort((x, y) => x[0] - y[0]);
+  for (const [, i, j] of l)
+    if (!to[i] && !used.has(j)) {
+      to[i] = j;
+      used.add(j);
+    }
+  /* then swap any two who'd both be better off */
+  const c = (i, j) => Math.hypot((a[i].x - b[j].x) * 1.3, a[i].y - b[j].y);
+  for (let n = 0; n < 3; n++)
+    for (let i = 1; i < 11; i++)
+      for (let j = i + 1; j < 11; j++)
+        if (c(i, to[j]) + c(j, to[i]) < c(i, to[i]) + c(j, to[j]) - 1e-6) [to[i], to[j]] = [to[j], to[i]];
+  return (PAIRS[id] = to);
+}
+/* short fuses get booked */
+const heat = i => clamp(1.55 - trait(i, 'tem') * 0.052, 0.45, 1.5);
 const dflt = (s, t) => {
   const p = POS[s.p];
   return p === 'LB' || p === 'RB'
@@ -55,31 +139,141 @@ const eased = (X, T) => {
   return [-e / 2, e / 2];
 };
 const EASE = 0.5;
+/* everything a plan can say about a team, apart from who's in it */
+export const KEYS = ['ment', 'press', 'line', 'direct', 'width', 'tempo', 'cmp', 'trg', 'ctr', 'cps', 'bld', 'off', 'wst'];
 export const sideOf = (xi, t, ease = 0) => {
-  const sl = SHAPES[t.sh].s;
+  const sl = SHAPES[t.sh].s,
+    tac = { sh: t.sh };
+  for (const k of KEYS) tac[k] = t[k] || 0;
   return {
-    at: xi.map((i, k) => atOf(i, sl[k].p, ease)),
+    at: xi.map((i, k) => atOf(i, sl[k].p, ease, hook.green?.(t, k, i, sl[k].p) || 0)),
     shape: shapeOf(t),
-    tac: { sh: t.sh, ment: t.ment, press: t.press, line: t.line, direct: t.direct, width: t.width, tempo: t.tempo },
-    fit: xi.map(i => (i < 0 ? 60 : S.G.P.fit[i]))
+    tac,
+    fit: xi.map(i => (i < 0 ? 60 : S.G.P.fit[i])),
+    be: habits(t, sl).be,
+    sp: dead(t.sp, xi)
   };
 };
-/* set the match up. me is 0 at home, 1 away */
-export function make(id, k, xi, tac, sub, seed) {
+/* set pieces are written down by name. If he isn't out there, whoever's best does it */
+const dead = (q, xi) => {
+  if (!q) return M_.SP0;
+  const at = i => (i == null || i < 0 ? -1 : xi.indexOf(i));
+  return {
+    ...M_.SP0,
+    cd: q.cd || 0,
+    dm: q.dm || 0,
+    dp: q.dp || 0,
+    du: q.du ?? 1,
+    fs: q.fs || 0,
+    fd: q.fd || 0,
+    th: q.th || 0,
+    sa: q.sa || 0,
+    sd: q.sd || 0,
+    ct: at(q.ct),
+    near: at(q.near),
+    far: at(q.far),
+    keep: at(q.keep),
+    edge: at(q.edge),
+    ft: at(q.ft),
+    pt: (q.pt || []).map(at).find(k => k > 0) ?? -1,
+    tt: at(q.tt)
+  };
+};
+/* another plan for the same eleven, in the places they're standing in now: each of them goes to the job in the new shape he's best at */
+export function relay(xi, was, t, ease) {
+  if (t.sh === was) return sideOf(xi, t, ease);
+  const sl = SHAPES[t.sh].s,
+    to = [0],
+    left = [...Array(10).keys()].map(k => k + 1);
+  for (const k of left) {
+    let b = -1,
+      bv = -1;
+    for (let j = 1; j < 11; j++)
+      if (to[j] == null) {
+        const v = xi[j] < 0 ? 0 : jobLevel(xi[j], sl[k].p);
+        if (v > bv) {
+          bv = v;
+          b = j;
+        }
+      }
+    to[b] = k;
+  }
+  const y = new Array(11);
+  to.forEach((k, j) => (y[k] = xi[j]));
+  const T = sideOf(y, t, ease),
+    be = new Float32Array(T.be.length);
+  to.forEach((k, j) => be.set(T.be.subarray(k * M_.NB, k * M_.NB + M_.NB), j * M_.NB));
+  const sp = { ...T.sp };
+  for (const k of ['ct', 'near', 'far', 'keep', 'edge', 'ft', 'pt', 'tt']) if (sp[k] > 0) sp[k] = to.indexOf(sp[k]);
+  return { ...T, at: to.map(k => T.at[k]), shape: to.map(k => T.shape[k]), be, sp };
+}
+/* a plan with another one laid over it. A different shape is a different set of jobs, so the old jobs come off */
+export const merged = (t, d) => ({
+  ...t,
+  ...(d.sh != null && d.sh !== t.sh ? { move: {}, arrow: {}, ro: {}, ins: {}, out: null } : {}),
+  ...d
+});
+/* what's in the drawer, ready for the engine */
+export const drawn = (xi, t, ease, d, sp) => {
+  if (!d) return null;
+  const with_ = T => ({ ...T, sp: { ...T.sp, sa: sp?.sa ?? T.sp.sa, sd: sp?.sd ?? T.sp.sd } }),
+    o = { at: (d.at || 70) * 60, base: with_(relay(xi, t.sh, t, ease)) };
+  let n = 0;
+  for (const w of ['lead', 'trail', 'ten'])
+    if (d[w]) {
+      n++;
+      o[w] = with_(relay(xi, t.sh, merged(t, d[w]), ease));
+    }
+  return n ? o : null;
+};
+/* a final, a semi, two sides after the same thing in April. Not many nights a year, and everybody knows which */
+/* a derby's never just another one */
+export const bigNight = (id, m) => {
+  const v = big_(id, m);
+  return S.G.cp[id].t !== 'F' && RV.derby(m[1], m[2]) ? Math.max(0.5, v) : v;
+};
+function big_(id, m) {
+  const q = S.G.cp[id];
+  if (q.t === 'F') return 0;
+  if (q.t !== 'L') {
+    const r = q.rd?.at(-1);
+    if (!r || (q.t === 'E' && m[5] < 50)) return q.t === 'E' ? 0.3 : 0;
+    const n = r.ties.length;
+    return n === 1 ? 1 : n === 2 ? 0.8 : n <= 4 ? 0.5 : 0.1;
+  }
+  const t = Z.tab(id),
+    a = t.findIndex(x => x.c === m[1]),
+    b = t.findIndex(x => x.c === m[2]),
+    X = Z.LGX[id] || {},
+    left = q.teams.length * 2 - 2 - t[Math.max(0, a)].p,
+    gap = Math.abs(t[Math.max(0, a)].pts - t[Math.max(0, b)].pts),
+    dn = q.teams.length - (X.d || 3) - 3;
+  if (left > 9 || t[0].p < 10) return a < 4 && b < 4 && t[0].p > 8 ? 0.35 : 0;
+  return (a < 5 && b < 5) || (a >= dn && b >= dn) ? (gap < 7 ? 0.75 : 0.4) : a < 3 || b < 3 || a >= dn || b >= dn ? 0.35 : 0;
+}
+/* set the match up. me is 0 at home, 1 away. A rehearsal is played on nobody's best day and nobody's worst */
+export function make(id, k, xi, tac, sub, seed, plain) {
   const G = S.G,
     q = G.cp[id],
     m = q.m[k],
     me = isMe(m[1]) ? 0 : 1,
     op = me ? m[1] : m[2],
-    os = { ...STY, ...styleOf(op) },
-    ox = pickXI(op, os.sh, { rest: 1 }),
+    sd = seed ?? (R() * 2 ** 31) | 0,
+    /* the man in the other dugout has had a think. A rehearsal only knows what he usually does */
+    foe = hook.foe?.(op, { plain, seed: sd, id, m }) || { t: styleOf(op) },
+    os = { ...STY, ...foe.t },
+    ox = foe.xi || pickXI(op, os.sh, { rest: 1 }),
     ob = bench(op, ox, 9),
     X = me ? [ox, xi] : [xi, ox],
     T = me ? [os, tac] : [tac, os],
-    ez = eased(X, T),
-    M = M_.newMatch(sideOf(X[0], T[0], ez[0]), sideOf(X[1], T[1], ez[1]), seed ?? (R() * 2 ** 31) | 0, { neutral: m[6] === 'n' });
-  const ko = q.t === 'K' || (q.t === 'E' && m[5] > 50),
-    tie = ko ? q.rd.at(-1).ties.find(t => t[2] === k || t[3] === k) : null;
+    ez = eased(X, T).map((e, s) => e + (s === me ? 0 : C(op).bz || 0)),
+    big = bigNight(id, m);
+  NOW = { seed: plain ? 0 : sd, big, xi };
+  const M = M_.newMatch(sideOf(X[0], T[0], ez[0]), sideOf(X[1], T[1], ez[1]), sd, {
+    neutral: m[6] === 'n',
+    tempo: tempo(id, m[1])
+  });
+  const [ko, tie] = tieOf(q, m, k);
   let agg = null;
   if (tie && tie[3] === k) {
     const f = q.m[tie[2]];
@@ -90,8 +284,32 @@ export function make(id, k, xi, tac, sub, seed) {
       if (i < 0) M.on[s * 11 + j] = 0;
     })
   );
+  X.forEach((x, s) =>
+    x.forEach((i, j) => {
+      M.frag[s * 11 + j] = i < 0 ? 1 : frail(i);
+      M.hot[s * 11 + j] = i < 0 ? 1 : heat(i);
+    })
+  );
+  for (const s of [0, 1]) {
+    const l = X[s].filter(i => i >= 0),
+      /* you can see it in a side when it goes behind */
+      g = l.length ? l.reduce((a, i) => a + trait(i, 'det') - 10.5, 0) / l.length : 0;
+    M.grit[s] = g * 0.004 + (s === me ? hook.grit?.() || 0 : foe.grit || 0);
+    if (s !== me) M.boost[s] += (Math.max(...l.map(i => trait(i, 'lea'))) - 15) * 0.001;
+  }
+  const kn = hook.know?.(tac) || 0,
+    dq = hook.drill?.();
+  M.boost[me] += kn;
+  if (dq) {
+    M.sp[me] = { ...M.sp[me], sa: dq.sa, sd: dq.sd };
+    M.eng[me] = dq.eng;
+  }
+  M_.tire(M);
+  /* both dugouts have a drawer. Yours is whatever you put in it */
+  M.dr = [0, 1].map(s => drawn(X[s], T[s], ez[s], T[s].dr, M.sp[s]));
   M.fr = [];
   M_.opening(M);
+  M.live = 1;
   V = {
     id,
     k,
@@ -106,6 +324,8 @@ export function make(id, k, xi, tac, sub, seed) {
     used: [0, 0],
     max: q.t === 'F' ? 9 : 5,
     T: T.map(t => ({ ...STY, ...t })),
+    /* the plan you went out with, whatever you've done to it since */
+    T0: { ...STY, ...tac },
     who: {},
     off: [[], []],
     voice: 3,
@@ -127,7 +347,19 @@ export function make(id, k, xi, tac, sub, seed) {
     pens: null,
     plan: G.plan || null,
     calls: 0,
-    ease: ez
+    ease: ez,
+    big: big >= 0.5,
+    /* what they know of the plan you're on, and what the other man's up to */
+    kn,
+    foe,
+    hand: 0,
+    seed: sd,
+    rs: sd ^ 0x5bd1e995,
+    /* goes up whenever anybody's in a different place, so the cameras know to look again */
+    who_: 0,
+    /* steps played, and what you did at which step */
+    n: 0,
+    tape: []
   };
   for (const s of [0, 1])
     V.xi[s].forEach((i, j) => {
@@ -152,7 +384,8 @@ const flush = p => {
   else for (let j = 0; j < NS; j++) w.ps[j] += a[j];
 };
 /* change a man */
-export function swap(s, j, inn) {
+export function swap(s, j, inn, auto) {
+  if (s === V.me) V.tape.push([V.n, auto ? 'auto' : 'swap', j, inn]);
   const p = s * 11 + j,
     out = V.xi[s][j],
     sl = SHAPES[V.T[s].sh].s;
@@ -163,26 +396,166 @@ export function swap(s, j, inn) {
   V.sub[s] = V.sub[s].filter(x => x !== inn);
   V.who[inn] = { on: Math.max(1, Math.round(V.M.t / 60)), off: 0, s, j, ps: null };
   V.used[s]++;
-  M_.putOn(V.M, p, atOf(inn, sl[j].p, V.ease[s]), Math.max(80, S.G.P.fit[inn]));
+  V.who_++;
+  M_.putOn(
+    V.M,
+    p,
+    atOf(inn, sl[j].p, V.ease[s], s === V.me ? hook.green?.(V.T[s], j, inn, sl[j].p) || 0 : 0),
+    Math.max(80, S.G.P.fit[inn])
+  );
   V.M.fitk[p] = 1;
+  V.M.frag[p] = frail(inn);
+  V.M.hot[p] = heat(inn);
+  if (s === V.me) NOW.xi = V.xi[s];
+  redraw(s);
   V.say.push([V.M.t, V.M.half, s === V.me ? 'sub' : 'osub', `${last(inn)} on for ${last(out)}.`]);
 }
 export function retactic(s, t, plan) {
+  if (plan === true && s === V.me) V.tape.push([V.n, 'tac', t]);
   V.T[s] = { ...V.T[s], ...t };
   if (plan && s === V.me && V.shout) {
     /* a new plan while they can still hear you: that's what they go back to */
-    for (const a in t)
-      if (a in V.shout.was) V.shout.was[a] = t[a];
+    for (const a in t) if (a in V.shout.was) V.shout.was[a] = t[a];
     if (V.M.ex) for (const a in V.M.ex.was) if (a in t) V.M.ex.was[a] = t[a];
   }
-  M_.setSide(V.M, s, sideOf(V.xi[s], V.T[s], V.ease[s]));
+  const T = sideOf(V.xi[s], V.T[s], V.ease[s]);
+  T.sp = { ...T.sp, sa: V.M.sp[s].sa, sd: V.M.sp[s].sd };
+  M_.setSide(V.M, s, T);
+  if (plan && s === V.me) {
+    /* a new plan is only worth what they know of it */
+    const n = hook.know?.(V.T[s]) || 0;
+    V.M.boost[s] += n - V.kn;
+    V.kn = n;
+    /* a word in one man's ear isn't a new plan, so the envelopes still stand */
+    if (plan === true) {
+      if (Object.keys(t).every(k => ['ins', 'ro', 'sp', 'bld', 'trg'].includes(k))) V.T0 = { ...V.T0, ...t };
+      else V.hand = 1;
+    }
+  }
+  redraw(s);
   M_.tire(V.M);
 }
-export const mark = (what, before) => {
-  V.marks.push({ t: V.M.t, half: V.M.half, what, a: before, b: M_.clone(V.M), g: [...V.M.g] });
+const dialsIn = t => Object.fromEntries(KEYS.map(k => [k, t[k] || 0]));
+/* the drawer's for the plan you came with. Once you've changed it by hand, you're the drawer */
+const redraw = s => {
+  const t = V.T[s],
+    b = s === V.me ? V.T0 : V.foe.t;
+  V.M.dr[s] =
+    !b.dr || (s === V.me && V.hand)
+      ? null
+      : drawn(V.xi[s], b.sh === t.sh ? { ...STY, ...b } : { ...t, ...dialsIn(b) }, V.ease[s], b.dr, V.M.sp[s]);
+};
+/* another shape: the same men, moved to where they fit best */
+export function reshape(f, me = V.me, how = true) {
+  const sl = SHAPES[f].s,
+    xi = V.xi[me],
+    P = S.G.P,
+    M = V.M;
+  if (V.T[me].sh === f) return;
+  if (how === true && me === V.me) V.tape.push([V.n, 'shape', f]);
+  const old = [...xi],
+    slots = [...Array(10).keys()].map(k => k + 1),
+    to = {};
+  for (const k of slots) {
+    let b = -1,
+      bv = -1;
+    for (const j of slots)
+      if (!(j in to)) {
+        const s = old[j] < 0 ? 0 : jobLevel(old[j], sl[k].p);
+        if (s > bv) {
+          bv = s;
+          b = j;
+        }
+      }
+    to[b] = k;
+  }
+  const move = (A, n) => {
+    const s = A.slice(me * 11 * n, (me * 11 + 11) * n);
+    for (const j in to) for (let q = 0; q < n; q++) A[(me * 11 + to[j]) * n + q] = s[j * n + q];
+  };
+  for (const A of [M.px, M.py, M.on, M.fit, M.fitk, M.yel, M.frag, M.hot]) move(A, 1);
+  move(M.ps, NS);
+  V.who_++;
+  for (const j in to) {
+    xi[to[j]] = old[j];
+    if (V.who[old[j]]) V.who[old[j]].j = to[j];
+  }
+  const t = V.tape;
+  V.tape = [];
+  retactic(me, { sh: f, move: {}, arrow: {}, ro: {}, ins: {}, out: null }, me === V.me ? how : false);
+  V.tape = t;
+}
+/* they believe it a bit more, or a bit less */
+export function lift(x) {
+  V.tape.push([V.n, 'lift', x]);
+  V.M.boost[V.me] += x;
+  M_.tire(V.M);
+}
+export const mark = (what, before, kind = 'plan', x = null, own) => {
+  if (kind !== 'shout' && !own) V.tape.push([V.n, 'mark', what, kind, x]);
+  V.marks.push({ t: V.M.t, half: V.M.half, what, kind, x, a: before, b: M_.clone(V.M), g: [...V.M.g] });
   V.calls++;
 };
+/* what's different about the plan, in as few words as he'd use */
+export const DIFF = [
+    ['ment', 'more attack', 'less attack'],
+    ['press', 'more pressing', 'less pressing'],
+    ['line', 'higher line', 'deeper line'],
+    ['direct', 'longer passing', 'shorter passing'],
+    ['width', 'more width', 'less width'],
+    ['tempo', 'more tempo', 'less tempo'],
+    ['cmp', 'tighter without it', 'looser without it'],
+    ['ctr', 'breaking quicker', 'breaking slower'],
+    ['cps', 'hunting it straight back', 'dropping off when we lose it'],
+    ['off', 'an offside trap', 'no offside trap'],
+    ['wst', 'taking our time in front', 'no messing about in front'],
+    ['trg', 'pressing when you said', 'pressing when it suits'],
+    ['bld', 'a way out they all know', 'any way out']
+  ],
+  TRG = ['', 'pressing on a bad touch', 'pressing out wide', 'pressing the ball backwards'],
+  BLD = ['', 'out through the middle', 'out down the sides', 'out down our left', 'out down our right'];
+export const differs = (a, b) => {
+  const ch = [];
+  if (a.sh !== b.sh) ch.push(SHAPES[b.sh].n);
+  for (const [k, up, down] of DIFF)
+    if ((b[k] || 0) !== (a[k] || 0))
+      ch.push(k === 'trg' && b.trg ? TRG[b.trg] : k === 'bld' && b.bld ? BLD[b.bld] : (b[k] || 0) > (a[k] || 0) ? up : down);
+  const o = t => (t.out != null && t.out !== t.sh ? t.out : -1);
+  if (o(a) !== o(b) && a.sh === b.sh) ch.push(o(b) < 0 ? 'one shape for everything' : `${SHAPES[o(b)].n} without the ball`);
+  if (JSON.stringify(a.sp || {}) !== JSON.stringify(b.sp || {})) ch.push('set pieces your way');
+  if (!a.dr && b.dr) ch.push("an envelope in Pat's sock");
+  return ch;
+};
+/* and what's different about what the men have been told */
+export const told = (a, b, xi, sh) => {
+  const o = [];
+  SHAPES[sh].s.forEach((s, k) => {
+    if (xi[k] < 0) return;
+    const r = roleOf(b, k, s.p);
+    if (roleOf(a, k, s.p) !== r) o.push(`${last(xi[k])} to ${ROLES[r].n.toLowerCase()}`);
+    const p = a.ins?.[k] || {},
+      q = b.ins?.[k] || {};
+    for (const [w, , lo, hi] of ASKS)
+      if ((p[w] || 0) !== (q[w] || 0) && q[w]) o.push(`${last(xi[k])}: ${(q[w] > 0 ? hi : lo).toLowerCase()}`);
+  });
+  return o;
+};
 export const snap = () => M_.clone(V.M);
+/* a match that was cut off: do again what you did, when you did it */
+let held = null;
+export function redo([, op, x, y, z]) {
+  if (['swap', 'tac', 'shape', 'lift'].includes(op)) held ||= snap();
+  if (op === 'swap') swap(V.me, x, y);
+  else if (op === 'auto') swap(V.me, x, y, 1);
+  else if (op === 'tac') retactic(V.me, x, true);
+  else if (op === 'shape') reshape(x);
+  else if (op === 'lift') lift(x);
+  else if (op === 'shout') shout(x);
+  else if (op === 'mark') {
+    mark(x, held || snap(), y, z);
+    held = null;
+  }
+}
 // ---------- what you can shout. Three proper ones a game: after that you're just noise.
 export const SHOUTS = [
   { k: 'push', l: 'Push up!', d: 'Higher line, more bodies forward', t: { line: 1, ment: 1 } },
@@ -192,14 +565,14 @@ export const SHOUTS = [
   { k: 'long', l: 'Get it forward!', d: 'Skip the midfield', t: { direct: 1, ment: 1 } },
   { k: 'heart', l: 'Come on!', d: 'No plan. Just feeling', b: 0.1 }
 ];
-export function shout(k) {
+export function shout(k, info) {
   const x = SHOUTS.find(s => s.k === k),
     before = snap(),
     pow = [0.35, 0.75, 1, 1][V.voice] ?? 0;
   V.voice = Math.max(0, V.voice - 1);
   if (V.shout) endShout();
   const s = V.me;
-  V.shout = { k, was: { ...V.T[s] }, b: x.b ? x.b * pow : 0 };
+  V.shout = { k, was: { ...V.T[s] }, b: x.b ? x.b * pow * (hook.heart?.() ?? 1) : 0 };
   const was = {};
   if (x.b) {
     V.M.boost[s] += V.shout.b;
@@ -213,7 +586,8 @@ export function shout(k) {
     retactic(s, t);
   }
   V.M.ex = { t: V.M.t + 600, k: s, b: V.shout.b, was };
-  mark(`“${x.l}”`, before);
+  V.tape.push([V.n, 'shout', k]);
+  mark(`“${x.l}”`, before, 'shout', { d: V.M.g[s] - V.M.g[1 - s], ...info, k, pow });
   V.say.push([
     V.M.t,
     V.M.half,
@@ -237,15 +611,68 @@ function endShout() {
   }
   V.shout = null;
 }
+// ---------- the plan you left with Pat, for when it's needed
+function drawer() {
+  const M = V.M,
+    s = V.me,
+    d = V.T0.dr;
+  if (!d || V.hand || M.over || M.half > 2 || M.t < (V.dt || 0)) return;
+  V.dt = M.t + 20;
+  let n = 0;
+  for (let j = 0; j < 11; j++) n += M.on[s * 11 + j];
+  const g = M.g[s] - M.g[1 - s],
+    w = n < 11 && d.ten ? 'ten' : M.half > 1 && M.t > (d.at || 70) * 60 ? (g > 0 ? 'lead' : g < 0 ? 'trail' : 'level') : '';
+  if (!w || w === M.was[s]) return;
+  const t = w === 'level' ? (M.was[s] ? V.T0 : null) : d[w] ? merged(V.T0, d[w]) : null;
+  if (t) {
+    const b = snap(),
+      was = { ...V.T[s] };
+    if (V.shout) endShout();
+    if (t.sh !== V.T[s].sh) reshape(t.sh, s, 'drawer');
+    retactic(s, { ...dialsIn(t), ro: t.ro || {}, ins: t.ins || {}, out: t.out ?? null }, 'drawer');
+    M.was[s] = w;
+    const ch = differs(was, V.T[s]);
+    if (ch.length) {
+      mark(
+        `Pat's envelope: ${ch.join(', ')}`,
+        b,
+        'plan',
+        {
+          a: { sh: was.sh, ...dialsIn(was) },
+          b: { sh: V.T[s].sh, ...dialsIn(V.T[s]) },
+          dr: w,
+          d: g,
+          men: [n, 11],
+          legs: 74,
+          coh: 60,
+          pace: 0
+        },
+        1
+      );
+      V.say.push([
+        M.t,
+        M.half,
+        'drawer',
+        {
+          lead: `Pat opens the envelope marked “winning”. He's had it in his sock.`,
+          trail: `Pat opens the envelope marked “losing”. It's the one with tea on it.`,
+          ten: `Pat opens the envelope marked “ten men”. He's been saving it since August.`,
+          level: `Pat puts the envelope back in his sock.`
+        }[w]
+      ]);
+    }
+  } else if (M.was[s]) M.was[s] = w;
+}
 // ---------- the other dugout
 function other() {
+  if (hook.think) return hook.think();
   const s = 1 - V.me,
     G = S.G,
     M = V.M,
     m = M.t / 60,
     d = M.g[s] - M.g[1 - s] + (V.agg ? V.agg[s] - V.agg[1 - s] : 0),
     T = V.T[s];
-  if (m > 54 && V.used[s] < 5 && chance(m > 78 ? 0.5 : 0.3)) {
+  if (m > 54 && V.used[s] < 5 && luck(m > 78 ? 0.5 : 0.3)) {
     const sl = SHAPES[T.sh].s;
     let b = -1,
       bv = 0;
@@ -255,16 +682,10 @@ function other() {
       if (!M.on[p] || i < 0) continue;
       const c = V.sub[s]
         .filter(x => G.P.p1[x])
-        .map(x => [x, (G.P.ab[x] / 10) * suits(x, sl[j].p)])
+        .map(x => [x, jobLevel(x, sl[j].p)])
         .sort((x, y) => y[1] - x[1])[0];
       if (!c) continue;
-      const v =
-        c[1] -
-        (G.P.ab[i] / 10) * suits(i, sl[j].p) +
-        (78 - M.fit[p]) * 0.42 +
-        (M.yel[p] ? 2 : 0) +
-        (M.fitk[p] < 1 ? 20 : 0) +
-        rf(0, 2);
+      const v = c[1] - jobLevel(i, sl[j].p) + (78 - M.fit[p]) * 0.42 + (M.yel[p] ? 2 : 0) + (M.fitk[p] < 1 ? 20 : 0) + vr() * 2;
       if (v > bv) {
         bv = v;
         b = [j, c[0]];
@@ -304,7 +725,10 @@ export function go(secs = 150, level = 1) {
       if (M.over || g++ >= 900 || M.t - t0 > secs) break;
       V.f0 = M.fr.length;
       V.h0 = M.half;
+      if (V.n === V.stop) break;
       M_.step(M);
+      V.n++;
+      drawer();
       if (V.shout && !M.ex) endShout();
       if (M.t > (V.nextAI ||= 600)) {
         V.nextAI = M.t + 240;
@@ -328,6 +752,7 @@ export function go(secs = 150, level = 1) {
           i = pid(p);
         if (i >= 0) {
           V.hurtK = hurt(i);
+          noted('inj', x, i);
         }
         V.say.push([x[0], h0, mine(p) ? 'inj' : 'oinj', `${last(i)} is down, and he's not getting up quickly.`]);
         if (mine(p)) return { k: 'inj', p, i };
@@ -340,6 +765,7 @@ export function go(secs = 150, level = 1) {
       }
       if (ty === EV.RED) {
         const i = pid(x[2]);
+        noted('red', x, i);
         V.say.push([x[0], h0, 'red', `Red card! ${last(i)} is off.`]);
         if (i >= 0) V.cards[i] = 'r';
         return { k: 'red', p: x[2], i };
@@ -347,10 +773,13 @@ export function go(secs = 150, level = 1) {
       if (ty === EV.YEL) {
         const i = pid(x[2]);
         if (i >= 0) V.cards[i] = V.cards[i] === 'r' ? 'r' : 'y';
-        if (level > 1 || chance(0.5)) V.say.push([x[0], h0, 'yel', say('yel', { a: x[2] })]);
+        if (level > 1 || maybe(0.5)) V.say.push([x[0], h0, 'yel', say('yel', { a: x[2] })]);
       }
       if (ty === EV.PEN) V.pen = { p: x[2], d: x[3] };
-      if (ty === EV.GOAL) (V.goalBy ||= new Map()).set(x, pid(x[2]));
+      if (ty === EV.GOAL) {
+        (V.goalBy ||= new Map()).set(x, pid(x[2]));
+        (V.asBy ||= new Map()).set(x, x[4]?.as >= 0 ? pid(x[4].as) : -1);
+      } else if (x[4]?.pen && BIG.has(ty)) noted('miss', x, pid(x[2]), { saved: ty === EV.SAVE });
       if (BIG.has(ty)) {
         const inf = x[4] || {},
           big =
@@ -394,7 +823,7 @@ export function go(secs = 150, level = 1) {
             mine: mine(x[2]),
             g: [x[7], x[8]]
           };
-        } else if (ty !== EV.GOAL && chance(0.35)) V.say.push([x[0], h0, 'bit', goalText(ty, x, inf)]);
+        } else if (ty !== EV.GOAL && maybe(0.35)) V.say.push([x[0], h0, 'bit', goalText(ty, x, inf)]);
       }
     }
   }
@@ -414,6 +843,8 @@ function momentum(end) {
     V.mi = idx;
   }
 }
+/* things people will want to read about */
+const noted = (k, x, i, o) => (V.log ||= []).push({ k, t: x[0], at: minute(x[0], V.h0), s: sideP(x[2]), i, ...o });
 const zone = (x, y) =>
   Math.abs(y - 34) > 14
     ? 'from the angle'
