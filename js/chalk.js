@@ -102,6 +102,8 @@ const at = k => {
 /* on a big screen the board stays put on the left and the other half of the page can be something else */
 let beside = null;
 export function chalk(e, keep, o = beside) {
+  /* the board's gone back in the cupboard. What you changed is changed, there's just nothing to draw on */
+  if (!e?.isConnected) return;
   el = e;
   beside = o;
   const G = S.G,

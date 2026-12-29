@@ -65,7 +65,34 @@ export function pack() {
   const { byDay, P: _, ...r } = G;
   return { ...r, P, nat: S.nat };
 }
+/* the shape a career is written down in. When that changes, the number goes up and a line goes in here that turns the old sort into
+   the new sort. Nobody's career is ever thrown away for being old */
+export const FORM = 2;
+const MOVES = [
+  /* 1 to 2: nothing moves. From here on every career says what shape it's in and when it was last checked */
+  o => o
+];
+/* is this a career, or half of one? What's wrong with it, or nothing */
+export function wrong(o) {
+  try {
+    if (!o || typeof o !== 'object') return 'empty';
+    if (!(o.day >= 0) || !(o.np > 0) || !o.my || !Array.isArray(o.clubs) || !o.clubs.length || !o.cp || !o.lg)
+      return 'pages missing';
+    if (o.form > FORM) return 'newer';
+    for (const k of ['club', 'ab', 'born', 'fit', 'end']) if (!(o.P?.[k]?.length >= o.np)) return 'players missing';
+    if (o.me >= 0 && !o.clubs[o.me]) return 'no club';
+    if (!Array.isArray(o.names) || o.names.length < o.np) return 'names missing';
+    for (let i = 0; i < o.np; i++) if (o.P.club[i] >= o.clubs.length) return 'players lost';
+  } catch (e) {
+    return String(e);
+  }
+  return '';
+}
 export function unpack(o) {
+  const bad = wrong(o);
+  if (bad) throw new Error(bad);
+  for (let v = o.form || 1; v < FORM; v++) o = MOVES[v - 1](o);
+  o.form = FORM;
   setEpoch(o.y0);
   const P = {};
   for (const k in o.P) {
@@ -112,15 +139,28 @@ export async function save() {
       again = false;
       S.G.cid ||= 'c' + Date.now().toString(36) + Math.floor(Math.random() * 1e4).toString(36);
       S.G.at = Date.now();
+      S.G.form = FORM;
       const c = card(),
-        ok = await put(c.cid, pack());
+        o = pack(),
+        bad = wrong(o);
+      /* never write rubbish over something that works */
+      if (bad) {
+        S.kept = false;
+        console.error('not saved:', bad);
+        break;
+      }
+      const ok = await put(c.cid, o);
+      if (ok) await keepOne(c, o);
       S.kept = ok;
       const l = ((await get('list')) || []).filter(x => x.cid !== c.cid);
       l.unshift(c);
       await put('list', l);
     } while (again);
-    busy = null;
   })();
+  const job = busy;
+  job.finally(() => {
+    if (busy === job) busy = null;
+  });
   cloudSoon();
   return busy;
 }
@@ -135,15 +175,96 @@ export async function jotted() {
   const m = G.cp[o.id]?.m[o.k];
   return m && m[3] < 0 && m[0] === G.day ? o : null;
 }
-export const careers = async () => ((await get('list')) || []).slice().sort((a, b) => b.at - a.at);
+/* copies from earlier on, squeezed: the start of this month and of the one before, and one from before the game last changed */
+const shelf = cid => 'old:' + cid;
+const asked = globalThis.window ? new Set() : null;
+async function keepOne(c, o) {
+  try {
+    const l = (await get(shelf(c.cid))) || [],
+      m = Math.floor(o.day / 30);
+    if (l.some(x => x.m === m && x.k !== 'u')) return;
+    const b = await bytes(o),
+      row = {
+        m,
+        day: o.day,
+        at: o.at,
+        s: c.s,
+        k: 'ab'.split('').find(k => !l.some(x => x.k === k)) || l.filter(x => x.k !== 'u').sort((x, y) => x.at - y.at)[0].k
+      };
+    if (await put(shelf(c.cid) + row.k, b)) await put(shelf(c.cid), [...l.filter(x => x.k !== row.k), row]);
+  } catch (e) {
+    console.warn(e);
+  }
+}
+/* the game's been changed since this was last open: put a copy by first, exactly as it was */
+async function before(cid, o) {
+  if (o.ver === VER || !asked || asked.has(cid)) return;
+  asked.add(cid);
+  try {
+    const l = (await get(shelf(cid))) || [],
+      s = o.me >= 0 ? o.clubs[o.me].s : 'Between jobs';
+    if (await put(shelf(cid) + 'u', await bytes(o)))
+      await put(shelf(cid), [...l.filter(x => x.k !== 'u'), { m: -1, k: 'u', day: o.day, at: o.at, s, u: 1 }]);
+  } catch (e) {
+    console.warn(e);
+  }
+}
+/* goes up with every release that changes anything a career depends on */
+export const VER = 15;
+export const earlier = async cid => ((await get(shelf(cid))) || []).slice().sort((a, b) => b.day - a.day || b.at - a.at);
+export async function goBack(cid, k) {
+  const b = await get(shelf(cid) + k);
+  if (!b) throw new Error('gone');
+  return unpack(await unbytes(b));
+}
+export async function careers() {
+  let l = ((await get('list')) || []).slice();
+  /* the list went missing and the careers didn't: read their covers again */
+  try {
+    for (const k of await tx('readonly', s => s.getAllKeys())) {
+      const m = /^(c[a-z0-9]{8,})$/.exec(k);
+      if (!m || l.some(x => x.cid === k)) continue;
+      const o = await get(k);
+      if (wrong(o)) continue;
+      const c = o.me >= 0 ? o.clubs[o.me] : null;
+      l.push({
+        cid: k,
+        at: o.at || 0,
+        day: o.day,
+        n: o.my.n,
+        s: c ? c.s : 'Between jobs',
+        kit: c ? c.kit : 'p e k k k',
+        w: o.my.hon?.length || 0
+      });
+    }
+  } catch {}
+  return l.sort((a, b) => b.at - a.at);
+}
 export async function load(c) {
   if (c.far) return cloudRead(c);
   const g = await get(c.cid);
-  if (!g) throw new Error('gone');
-  return unpack(g);
+  try {
+    if (!g) throw new Error('gone');
+    if (!wrong(g)) await before(c.cid, g);
+    const G = unpack(g);
+    G.ver = VER;
+    return G;
+  } catch (e) {
+    /* it won't open. The newest copy that will is better than nothing, and you get told which one it was */
+    if (e.message === 'newer') throw e;
+    for (const x of await earlier(c.cid))
+      try {
+        const G = await goBack(c.cid, x.k);
+        G.ver = VER;
+        S.saved = { day: x.day, lost: c.day - x.day };
+        return G;
+      } catch {}
+    throw e;
+  }
 }
 export async function bin(c) {
   await del(c.cid);
+  for (const k of ['', 'a', 'b', 'u']) await del(shelf(c.cid) + k);
   await put(
     'list',
     ((await get('list')) || []).filter(x => x.cid !== c.cid)

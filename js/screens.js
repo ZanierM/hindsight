@@ -101,6 +101,7 @@ import * as BF from './brief.js';
 import * as OF from './office.js';
 import * as HB from './hub.js';
 import * as SH from './shop.js';
+import * as GD from './guide.js';
 import { about, howMany, TR, trait, known } from './mind.js';
 export const V = {
   tab: 'desk',
@@ -163,8 +164,8 @@ export function desk() {
     lc = G.hs.log[0];
   const hon = G.my.hon;
   return (
-    paint(`<section class="desk ${wood()}"><h1 class="vh" style="position:absolute;left:-9999px">Your desk</h1><div class="top">${cal}${fx}</div><div class="post">${un.length > 2 ? '<div class="peek" style="transform:rotate(-1.900deg) translate(3px,5px)"></div>' : ''}${un.length > 1 ? '<div class="peek" style="transform:rotate(1.300deg) translate(-2px,3px)"></div>' : ''}${post}<button class="traytab" data-a="trays:${TY.count('ask') > 1 ? 'ask' : 'all'}">All the letters${TY.count('ask') ? `<b>${TY.count('ask')} waiting</b>` : ''}</button></div>
-  <div class="things"><button class="thing gaz" data-a="gaz" style="box-shadow:var(--shade)"><div class="mast">The Gazette</div><h3>${esc(hl.h)}</h3><p>${esc(hl.p)}</p>${big && hls[1] ? `<h3 class="two">${esc(hls[1].h)}</h3><p>${esc(hls[1].p)}</p>` : ''}</button>${k ? `<button class="thing folder" data-a="club"><b>${esc(k.s)}</b><span>${esc(G.aim.s)}</span><span>Board: ${G_.mood(G.bd).toLowerCase()}</span></button>` : `<button class="thing folder" data-a="career"><b>Your CV</b><span>${plural(G.my.p || sum(G.my.clubs.map(c => c.p)), 'match', 'matches')}</span></button>`}
+    paint(`<section class="desk ${wood()}"><h1 class="vh" style="position:absolute;left:-9999px">Your desk</h1><div class="top">${cal}${fx}</div><div class="post">${un.length > 2 ? '<div class="peek" style="transform:rotate(-1.900deg) translate(3px,5px)"></div>' : ''}${un.length > 1 ? '<div class="peek" style="transform:rotate(1.300deg) translate(-2px,3px)"></div>' : ''}${post}<div class="trow">${big && GD.note() ? '<button class="seektab" data-a="pats">Pat’s list</button>' : '<button class="seektab" data-a="seek">Where’s the…?</button>'}<button class="traytab" data-a="trays:${TY.count('ask') > 1 ? 'ask' : 'all'}">All the letters${TY.count('ask') ? `<b>${TY.count('ask')} waiting</b>` : ''}</button></div></div>
+  <div class="things">${big ? '' : GD.note()}<button class="thing gaz" data-a="gaz" style="box-shadow:var(--shade)"><div class="mast">The Gazette</div><h3>${esc(hl.h)}</h3><p>${esc(hl.p)}</p>${big && hls[1] ? `<h3 class="two">${esc(hls[1].h)}</h3><p>${esc(hls[1].p)}</p>` : ''}</button>${k ? `<button class="thing folder" data-a="club"><b>${esc(k.s)}</b><span>${esc(G.aim.s)}</span><span>Board: ${G_.mood(G.bd).toLowerCase()}</span></button>` : `<button class="thing folder" data-a="career"><b>Your CV</b><span>${plural(G.my.p || sum(G.my.clubs.map(c => c.p)), 'match', 'matches')}</span></button>`}
   <button class="thing tea" data-a="tea" aria-label="Your tea"><img class="mug" src="img/mug.webp" alt="" width="330" height="314"></button><button class="thing pola${RC.rec().clip.length > 2 || G.album.length > 12 ? ' more' : ''}" data-a="album"><span class="im" data-pic="${al?.id || ''}" style="${al ? '' : 'background:#39483d url(img/hero.webp) 50% 62%/cover'}"></span><span>${al ? esc(al.cap) : 'Photos go here'}</span></button>
   <button class="thing cbt" data-a="cab" aria-label="Trophies">${
     hon.length

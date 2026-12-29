@@ -71,6 +71,14 @@ const atOf = (i, sp, ease = 0, less = 0) => {
 };
 /* where each of them stands without the ball, and how much further on (and in, or out) he is with it. If there's one shape for having it and
    another for not having it, whoever's nearest goes to the nearest place */
+const track = (s, x) => {
+  const p = POS[s.p];
+  return p === 'AM'
+    ? M_.K.ta * clamp((x - 0.5) / 0.26, 0, 1)
+    : p === 'LW' || p === 'RW'
+      ? M_.K.tw * clamp((x - 0.5) / 0.3, 0, 1)
+      : 0;
+};
 export const shapeOf = t => {
   const sl = SHAPES[t.sh].s,
     { mv } = habits(t, sl),
@@ -83,7 +91,8 @@ export const shapeOf = t => {
       x = m ? m[0] : s.x,
       y = m ? m[1] : s.y,
       q = out && k ? out[to[k]] : null,
-      ox = (q ? q.x : x) + (k ? mv[k][2] : 0),
+      /* the ones up the front walk back when it's lost. Not far, and not happily */
+      ox = (q ? q.x : x - track(s, x)) + (k ? mv[k][2] : 0),
       oy = q ? q.y : y,
       ix = x + d[0] + (k ? mv[k][0] : 0),
       iy = y + d[1] - Math.sign(y) * Math.min(mv[k][1], Math.abs(y));
@@ -132,7 +141,7 @@ const dflt = (s, t) => {
               : [0, 0];
 };
 /* a class apart is a class apart, but nobody wins by four every week: past a point the better side eases off and the other one digs in */
-const eased = (X, T) => {
+export const eased = (X, T) => {
   const [a, b] = X.map((x, k) => power(x, SHAPES[T[k].sh].s)),
     s = (a.o + a.d - b.o - b.d) / 2,
     e = Math.sign(s) * Math.max(0, Math.abs(s) - 4) * EASE;

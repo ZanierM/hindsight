@@ -601,7 +601,10 @@ function vacate(c, how, to) {
     rep: c.rep - 8,
     nat: old.nat,
     age: 45,
-    tag: 'keeping the seat warm'
+    tag: 'keeping the seat warm',
+    p: 0,
+    w: 0,
+    d: 0
   };
   c.sec = 50;
   G.jobs.push({ c: c.id, d: G.day, by: G.day + ri(6, 16) });
@@ -926,29 +929,32 @@ export const wageCap = c => {
   );
 };
 
-/* one goalkeeper is none goalkeepers, so somebody rings the academy. Yours is your own business */
+/* a lad from the academy with big hands */
+export function gloveBoy(id) {
+  const G = S.G,
+    c = C(id),
+    ab = lvOf(id) - rf(5, 12),
+    nt = natOf(c.cc);
+  return born({
+    name: madeUp(nt),
+    born: Math.round(G.day + 16983 - rf(17.5, 21) * 365),
+    nat: nt,
+    pos: [0],
+    ht: 184 + ri(0, 12),
+    club: id,
+    ab,
+    pot: ab + rf(2, 14),
+    end: year(G.day) - 2000 + 2,
+    flag: F.YOUTH
+  });
+}
+/* one goalkeeper is none goalkeepers, so somebody rings the academy. At yours, Pat asks you first */
 function keepers() {
   const G = S.G,
     P = G.P;
   for (const c of G.clubs) {
     if (c.lg === 'OUT' || isMe(c.id)) continue;
-    for (let n = G.sq[c.id].filter(i => P.p1[i] === 0).length; n < 2; n++) {
-      const lv = lvOf(c.id),
-        ab = lv - rf(5, 12),
-        nt = natOf(c.cc);
-      born({
-        name: madeUp(nt),
-        born: Math.round(G.day + 16983 - rf(17.5, 21) * 365),
-        nat: nt,
-        pos: [0],
-        ht: 184 + ri(0, 12),
-        club: c.id,
-        ab,
-        pot: ab + rf(2, 14),
-        end: year(G.day) - 2000 + 2,
-        flag: F.YOUTH
-      });
-    }
+    for (let n = G.sq[c.id].filter(i => P.p1[i] === 0).length; n < 2; n++) gloveBoy(c.id);
   }
 }
 // ---------- growing and fading
@@ -962,6 +968,8 @@ export function monthly() {
     /* somebody else's overdraft is somebody else's owner's problem. He pays it off, in the end */
     if (!isMe(c.id) && c.bank < 0) c.bank = Math.round(c.bank * 0.62);
   }
+  /* great players are great because there aren't many. The more of them there are, the harder the last bit gets */
+  const crowd = clamp(((G.b88 || 50) * 1.2) / Math.max(1, giants()), 0.35, 1) ** 2;
   for (let i = 0; i < G.np; i++) {
     const c = P.club[i];
     if (c < 0) continue;
@@ -982,6 +990,7 @@ export function monthly() {
         (isMe(c) ? KD.rate(i) : 1) *
         /* an extra hour a day, when everybody else has gone in */
         (a < 21 && isMe(c) ? 1 + 0.35 * TRAIN.kids : 1);
+      if (ab > 85) d *= 1 - (1 - crowd) * Math.min(1, (ab - 85) / 2.5);
     }
     const old = (P.p1[i] === 0 ? 33.5 : P.p1[i] >= 7 ? 29.8 : 30.6) + KD.turns(i);
     if (a > old) d -= ((a - old) * 0.088 + 0.06) * (1.21 - trait(i, 'pro') * 0.02);
@@ -1035,10 +1044,20 @@ export function intake() {
 }
 const YP = [0, 1, 2, 2, 3, 4, 5, 5, 6, 7, 8, 9, 9];
 /* tomorrow's players are drawn from the same mould as today's: each league remembers how good its people were when the story began */
+const giants = () => {
+  const G = S.G,
+    P = G.P;
+  let n = 0;
+  for (let i = 0; i < G.np; i++) if (P.club[i] >= 0 && P.ab[i] >= 880) n++;
+  return n;
+};
 export function mould() {
   const G = S.G,
     P = G.P;
   G.tm = {};
+  G.tn = null;
+  G.b88 = giants();
+  cradle();
   for (const id in G.lg) {
     const v = [];
     for (const c of G.lg[id].teams)
@@ -1050,6 +1069,16 @@ export function mould() {
     if (v.length)
       G.tm[id] = Array.from({ length: 41 }, (_, k) => v[Math.min(v.length - 1, Math.round((k / 40) * (v.length - 1)))]);
   }
+}
+/* which countries the best players came from when the story began, one entry a man */
+function cradle() {
+  const G = S.G,
+    P = G.P;
+  if (!G.tn?.length) {
+    G.tn = [];
+    for (let i = 0; i < G.np; i++) if (P.club[i] >= 0 && P.ab[i] >= 800 && P.born[i] < 16983 + 365 * 10) G.tn.push(P.nat[i]);
+  }
+  return G.tn;
 }
 function youth(c) {
   const G = S.G,
@@ -1065,10 +1094,13 @@ function youth(c) {
         1
       ) * 40,
     k = Math.floor(q),
-    pot = clamp((t[k] + (t[Math.min(40, k + 1)] - t[k]) * (q - k)) / 10 + gau(0.2, 1.6), 40, 96),
+    pot_ = clamp((t[k] + (t[Math.min(40, k + 1)] - t[k]) * (q - k)) / 10 + gau(0.2, 1.6), 40, 96),
+    /* there are only ever so many of the very best */
+    pot = pot_ > 86 ? 86 + (pot_ - 86) * 0.8 : pot_,
     a = rf(15.8, 17.6),
     ab = clamp(pot - rf(11, 24), 30, 76);
-  const nt = chance(0.86) ? natOf(c.cc) : ri(0, S.nat.length - 1);
+  /* the really good ones come from wherever the really good ones come from. Academies have scouts, and scouts have passports */
+  const nt = pot > 78 && chance(0.12 * (pot - 78)) ? pick(cradle()) : chance(0.86) ? natOf(c.cc) : ri(0, S.nat.length - 1);
   const pt = WR.crop(nt) ? Math.min(94, pot + rf(0, 5)) : pot;
   const ex = { 1: [3], 2: [4], 3: [8], 4: [5], 5: [4], 6: [5], 7: [8], 8: [7], 9: [7] }[p] || [];
   return born({
@@ -1473,6 +1505,8 @@ export const keen = (i, c) => {
     (A.lg === 'SAU1' ? 0.25 : 0);
   s += a > lv - 3 ? 0.1 : -0.18;
   if (a > lv + 7) s -= 0.25;
+  /* no club isn't the same as no standards */
+  if (o < 0) s -= Math.max(0, a - lv - 3) * 0.06;
   if (isMe(c)) s += feel(i);
   /* up is up, and some people would walk there. Others like it where they are */
   if (o >= 0) s += (trait(i, 'amb') - 10.5) * 0.012 * Math.sign(name_(A) - name_(C(o))) - (trait(i, 'loy') - 10.5) * 0.009;

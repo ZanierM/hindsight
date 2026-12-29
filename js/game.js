@@ -671,6 +671,34 @@ export function fx(f, m) {
   if (f.do)
     return (DO[f.do] || RM.DO[f.do] || WD.DO[f.do] || BR.DO[f.do] || CA.DO[f.do] || AU.DO[f.do] || TL.DO[f.do])(m, f) || '';
 }
+/* how many people have you got who are allowed to use their hands? */
+function gloves() {
+  const G = S.G,
+    n = G.sq[G.me].filter(i => G.P.p1[i] === 0).length;
+  if (n > 1) return;
+  if (!n) {
+    const i = W.gloveBoy(G.me);
+    G.glv = G.day;
+    return mail({
+      from: 'pat',
+      t: 'We had no goalkeeper',
+      b: `I counted this morning, twice. None. I've been over to the academy and come back with ${name(i)}. He's ${Math.floor(age(i))}, he's got enormous hands, and he thinks it's a trial.`,
+      i,
+      big: 1
+    });
+  }
+  if (G.day - (G.glv ?? -999) < 75) return;
+  G.glv = G.day;
+  mail({
+    from: 'pat',
+    t: 'One goalkeeper',
+    b: "We've got one. If he sneezes, it's me, and I've got a hip. There's a lad in the academy who catches things.",
+    ch: [
+      ['Bring him up', 'Sheila finds him some gloves. They were a present for somebody else.', { do: 'glove' }],
+      ['One is plenty', 'Pat goes away to do some stretching.', {}]
+    ]
+  });
+}
 const scale = () => Math.max(400, Math.round(8e4 * Math.exp((C(S.G.me).rep - 82) * 0.11)));
 export const remember = (i, w, x) => {
   const G = S.G;
@@ -695,7 +723,9 @@ function broken(i) {
     }
   for (const j of RM.friends(i)) RM.bump(j, -3, 'mate');
 }
-const DO = {};
+const DO = {
+  glove: () => `Sheila finds him some gloves. They were a present for somebody else. He's called ${name(W.gloveBoy(S.G.me))}.`
+};
 DO.laptop = () => {
   const G = S.G;
   G.nish = Math.min(3, (G.nish || 0) + 1);
@@ -965,6 +995,7 @@ function daily() {
   }
   MT.daily().forEach(mail);
   ND.daily().forEach(mail);
+  gloves();
   TL.daily().forEach(mail);
   SC.daily().forEach(mail);
   doormat();
@@ -1576,6 +1607,8 @@ export function mendOld() {
     N = { COP: 'Coppa Italia', SCP: 'Scottish Cup', TDP: 'Taça de Portugal' };
   if (!G?.my) return;
   DY.mend();
+  /* caretakers used to forget to count */
+  for (const c of G.clubs) if (c.mgr) for (const k of 'pwd') if (!isFinite(c.mgr[k] ?? NaN)) c.mgr[k] = 0;
   const cs = new Set(G.my.clubs.map(c => c.c));
   for (const id in N)
     for (const [y, c] of G.hist?.[id] || []) {
@@ -1811,15 +1844,19 @@ export function find(want) {
               .map(x => x[0])
           )
         ];
-  const out = [];
-  for (let n = 0; n < 2600 && out.length < 60; n++) {
-    const i = Math.floor(R() * G.np),
+  const out = [],
+    from = Math.floor(R() * G.np),
+    /* small clubs can't be fussy, and Frank knows it */
+    low = lv < 64 ? 5 : lv < 72 ? 3.5 : 2.5;
+  /* everybody he's ever heard of, starting from a different page of the notebook each time */
+  for (let n = 0; n < G.np && out.length < 90; n++) {
+    const i = (from + n * 7919) % G.np,
       c = P.club[i];
     if (P.flag[i] & F.GONE || c === G.me || P.par[i] >= 0 || !need.some(p => suits(i, p) > 0.96)) continue;
     /* somebody has to have been there */
     if (!SC.word_(i)) continue;
     const a = P.ab[i] / 10;
-    if (a < lv - 2.5 || a > lv + 6) continue;
+    if (a < lv - low || a > lv + 6) continue;
     const f = c < 0 ? 0 : W.ask(i);
     if (f > k.bud * 1.05 || W.keen(i, G.me) < 0.4) continue;
     out.push([

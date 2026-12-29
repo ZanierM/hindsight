@@ -4040,3 +4040,60 @@ button.cal {
   min-width: 0;
   overflow-wrap: anywhere;
 }
+/* ---- where's the...?, and Pat's list */
+.trow {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 10px;
+}
+.seektab {
+  position: relative;
+  z-index: 2;
+  min-height: 44px;
+  margin: 8px 0 -10px;
+  padding: 8px 14px 9px;
+  background: #f4f3ee;
+  box-shadow: var(--shade);
+  border-radius: 7px 7px 2px 2px;
+  font-weight: 600;
+  font-size: 14.5px;
+  font-stretch: 86%;
+  color: #3c4146;
+}
+#app[data-fit~='two'] .trow,
+#app[data-fit~='wide'] .trow {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+}
+#app[data-fit~='two'] .trow > *,
+#app[data-fit~='wide'] .trow > * {
+  position: relative;
+  margin: 0;
+}
+.patlist {
+  grid-column: 1 / -1;
+  text-align: left;
+  padding: 11px 14px 12px;
+  transform: rotate(-0.5deg);
+  min-height: 44px;
+  box-shadow: var(--shade);
+  border-left: 4px solid #2f6b4f;
+}
+.patlist small {
+  display: block;
+  color: var(--soft);
+  font-size: 13px;
+}
+.patlist b {
+  font-size: 16.5px;
+}
+.rev.dun summary b {
+  color: var(--soft);
+  font-weight: 500;
+}
+#skr {
+  min-height: 40vh;
+}

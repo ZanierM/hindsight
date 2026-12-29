@@ -130,12 +130,12 @@ export const K = {
   /* nobody wide */
   nw: 0.2,
   /* breaking: how much sooner they look forward, how much they like the ball in behind, how far they run; and what closing down costs the legs */
-  bf_: 0.28,
+  bf_: 0.2,
   bt: 0.0004,
-  br: 0.022,
+  br: 0.012,
   pf: 0.8,
   xg: 0.34,
-  lb: -0.03,
+  lb: 0.02,
   sn: -0.026,
   one: 0.17,
   li: 0,
@@ -144,8 +144,8 @@ export const K = {
   mo: 0.4,
   ml: 0.4,
   risk: 0.07,
-  keep: 0.0009,
-  shot: 0.0012,
+  keep: -0.0002,
+  shot: 0.0008,
   fm: 0.15,
   tl: 0.3,
   tm: 0.2,
@@ -157,7 +157,7 @@ export const K = {
   l1: 8,
   l2: 5,
   p2: 8,
-  md: 0.235,
+  md: 0.35,
   tp: 0.012,
   tq: 0.39,
   wi: 1.6,
@@ -189,6 +189,17 @@ export const K = {
   hx: 1.25,
   fo: -0.003,
   a2: 0.3,
+  /* how far a number ten and a winger come back without the ball */
+  ta: 0.3,
+  tw: 0.22,
+  /* how much worse tired men defend a chance, how careful everybody is in the box, how often a ball over the top is offside */
+  lt: 0.7,
+  wv: 0.24,
+  of: 0.9,
+  bk: 0.25,
+  /* corners off a block, and off a deflection */
+  cb: 0.62,
+  cw: 0.15,
   w0: 0.52,
   lw: 0.2,
   ds: 0.16,
@@ -347,7 +358,7 @@ export function newMatch(home, away, seed, o = {}) {
   tire(M);
   M.first = rnd(M) < 0.5 ? 0 : 1;
   kickoff(M, M.first);
-  M.add = [60 + rnd(M) * 150, 150 + rnd(M) * 240];
+  M.add = [60 + rnd(M) * 170, 200 + rnd(M) * 280];
   return M;
 }
 /* where everybody ends up when we've got it, habits included: fe how far on, we how wide. A winger who comes inside is a striker, and
@@ -1224,6 +1235,9 @@ function shoot(M, p, X, Y, c = {}) {
     x *= Math.pow(0.8, Math.min(bl, 4)) * (1 - 0.07 * (c.post || 0));
     if (hyp(PL - X, Y - 34) > 25 && M.sw[o] > 0) x *= 1 + 0.6 * M.sw[o];
     c.bl = bl;
+    let lg = 0;
+    for (let i = o * 11 + 1; i < o * 11 + 11; i++) lg += M.fit[i];
+    x *= 1 + K.lt * (0.72 - lg / 1000);
   }
   const xg = clamp(x, 0.008, 0.93);
   if (M.dbg) {
@@ -1285,10 +1299,10 @@ function shoot(M, p, X, Y, c = {}) {
     return true;
   }
   const rr = rnd(M),
-    pb = c.pen || (c.fk && 0) ? 0 : clamp(0.13 + 0.07 * (c.bl || 0), 0.1, 0.42),
-    sot = 0.29 + 0.08 * skill;
+    pb = c.pen || c.head ? 0 : clamp(K.bk + 0.07 * (c.bl || 0), 0.1, 0.5),
+    sot = (0.29 + 0.08 * skill) * (pb ? 0.9 / (1 - K.bk) : 1);
   let e;
-  if (rr < pb && !c.head) e = EV.BLOCK;
+  if (rr < pb) e = EV.BLOCK;
   else if (rr < pb + (1 - pb) * sot) {
     e = EV.SAVE;
     M.ts[k * NT + TS.sot]++;
@@ -1307,7 +1321,10 @@ function shoot(M, p, X, Y, c = {}) {
   pass_time(M, 0.9);
   frame(M, e, 0.9, p, gk, inf);
   const q = rnd(M);
-  if (e === EV.WIDE) {
+  if (e === EV.WIDE && q < K.cw && !c.pen) {
+    /* off somebody's shin */
+    restart(M, EV.CORNER, k, 0, inf.yy < 34 ? 10 : 58);
+  } else if (e === EV.WIDE) {
     move(M, 6);
     restart(M, EV.GK, o);
   } else if ((e === EV.SAVE && q < 0.52) || (e === EV.POST && q < 0.3)) {
@@ -1315,7 +1332,7 @@ function shoot(M, p, X, Y, c = {}) {
     move(M, 4);
     pass_time(M, 5);
     frame(M, EV.WON, 4);
-  } else if (q < 0.86 && !c.pen) {
+  } else if (q < (e === EV.BLOCK ? K.cb : 0.86) && !c.pen) {
     restart(M, EV.CORNER, k, 0, inf.yy < 34 ? 10 : 58);
   } else {
     const X2 = k ? 9 + rnd(M) * 9 : 96 - rnd(M) * 9,
@@ -1508,7 +1525,7 @@ export function step(M) {
       r = rnd(M);
     if (
       r <
-      (0.092 + 0.025 * ep - 0.02 * sk[ni * NA + tkl] + 0.034 * be[ni * NB + TCK]) * (X > 87 ? 0.3 : 1) * (M.yel[ni] ? 0.6 : 1)
+      (0.092 + 0.025 * ep - 0.02 * sk[ni * NA + tkl] + 0.034 * be[ni * NB + TCK]) * (X > 87 ? K.wv : 1) * (M.yel[ni] ? 0.6 : 1)
     ) {
       pass_time(M, 1.2);
       foul(M, ni, h, M.bx, M.by);
@@ -1909,7 +1926,7 @@ export function step(M) {
     frame(M, act === 10 ? EV.THRU : EV.PASS, dt, h, who);
   } else {
     /* a flag. The whole back line has its arm up already */
-    if (act === 10 && D.off && rnd(M) < 0.5) {
+    if (act === 10 && rnd(M) < (D.off ? 0.5 : K.of)) {
       log(M, EV.OFF, who, h);
       move(M, 1.6);
       pass_time(M, 1.6);

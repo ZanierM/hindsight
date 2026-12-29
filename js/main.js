@@ -54,6 +54,7 @@ import * as Sc from './screens.js';
 import * as PS from './past.js';
 import * as HB from './hub.js';
 import { load } from './shirt.js';
+import * as GD from './guide.js';
 import { matchday, prep, now, note, resumeJob } from './matchday.js';
 const V = Sc.V;
 let data = null,
@@ -136,6 +137,14 @@ act.resume = async cid => {
     const away = Date.now() - (S.G.at || Date.now());
     enter();
     if (c.far) Save.save();
+    if (S.saved) {
+      const { day, lost } = S.saved;
+      S.saved = null;
+      Save.save();
+      slip(
+        `<h2>That was close</h2><p class="body">Your career's file was damaged and wouldn't open. Pat keeps a copy in the biscuit tin, so this is from ${fmtL(day)}${lost > 0 ? `, ${plural(lost, 'day')} earlier than where you'd got to` : ''}.</p><p class="soft">Nothing else has changed.</p><div class="btns"><button class="btn" data-a="shut">Carry on from here</button></div>`
+      );
+    }
     /* you left in the middle of a match. It's still going */
     const m = G_.matchToday();
     if (m && (await Save.jotted())) matchday(m, after);
@@ -143,7 +152,11 @@ act.resume = async cid => {
     if (!S.live) resumeJob();
   } catch (e) {
     console.warn(e);
-    toast("That career didn't open. Check your connection and try again.");
+    toast(
+      e.message === 'newer'
+        ? 'That career was played in a newer copy of the game. Open the game once with a signal, then try again.'
+        : "That career didn't open. Check your connection and try again."
+    );
     front();
   }
   busy = false;
@@ -266,6 +279,7 @@ act.pastgo = async id => {
     shut();
     enter();
     Save.save();
+    GD.offer(!list.length);
   } catch (e) {
     console.error(e);
     toast("It didn't load. Try again.");
@@ -418,6 +432,7 @@ act.sign1 = async c => {
   shut();
   enter();
   Save.save();
+  GD.offer(!list.length);
 };
 // ---------- in you come
 function enter() {
@@ -560,8 +575,40 @@ let dl = null;
 })();
 act.opts = () => {
   slip(
-    `<h2>Odds and ends</h2><p class="body">${S.kept === false && !S.far ? "This browser won't let the game save itself. Keep the page open, or save a copy." : S.far ? 'The game saves itself every time you blow the whistle. A private copy goes to your Claude account after every match, so you can carry on from another screen.' : 'The game saves itself on this device every time you blow the whistle.'}</p><div class="btns"><button class="btn alt sm" data-a="mute">${S.mute ? 'Turn the sound on' : 'Turn the sound off'}</button>${dl || Home.give ? '<button class="btn alt sm" data-a="copy">Save a copy to your files</button>' : ''}<button class="btn alt sm" data-a="openf">Open a saved copy</button>${S.G?.my && !S.G.done ? '<button class="btn alt sm" data-a="bells">What stops the whistle</button>' : ''}<button class="btn alt sm" data-a="credits">Who made what</button><button class="btn alt sm" data-a="quit">Back to the front page</button></div>`
+    `<h2>Odds and ends</h2><p class="body">${S.kept === false && !S.far ? "This browser won't let the game save itself. Keep the page open, or save a copy." : S.far ? 'The game saves itself every time you blow the whistle. A private copy goes to your Claude account after every match, so you can carry on from another screen.' : 'The game saves itself on this device every time you blow the whistle.'}</p><div class="btns"><button class="btn alt sm" data-a="mute">${S.mute ? 'Turn the sound on' : 'Turn the sound off'}</button>${dl || Home.give ? '<button class="btn alt sm" data-a="copy">Save a copy to your files</button>' : ''}<button class="btn alt sm" data-a="openf">Open a saved copy</button>${S.G?.my ? '<button class="btn alt sm" data-a="tin">Go back to an earlier copy</button>' : ''}${S.G?.my && !S.G.done ? '<button class="btn alt sm" data-a="bells">What stops the whistle</button>' : ''}${S.G?.my && !S.G.done ? '<button class="btn alt sm" data-a="seek">Where’s the…?</button><button class="btn alt sm" data-a="words">What it all means</button>' : ''}<button class="btn alt sm" data-a="credits">Who made what</button><button class="btn alt sm" data-a="quit">Back to the front page</button></div>`
   );
+};
+/* the biscuit tin */
+act.tin = async () => {
+  const l = await Save.earlier(S.G.cid),
+    d = at => new Date(at).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+  slip(
+    `<h2>The biscuit tin</h2><p class="body">Pat puts a copy by each month, and one whenever the game changes. If you go back to one, it opens as a career of its own. This one stays where it is.</p>${
+      l
+        .map(
+          x =>
+            `<button class="row" style="grid-template-columns:1fr" data-a="tinopen:${x.k}"><span><b>${esc(x.s)}, ${fmtL(x.day)} ${year(x.day)}</b><small>Put by ${d(x.at)}${x.u ? ', before the game changed' : ''}</small></span></button>`
+        )
+        .join('') || '<p class="empty">Biscuits. The first copy goes in the next time you blow the whistle.</p>'
+    }<div class="btns"><button class="btn alt sm" data-a="opts">Back</button></div>`
+  );
+};
+act.tinopen = async k => {
+  if (S.live) return toast('Not in the middle of a match.');
+  try {
+    await Save.save();
+    await Save.goBack(S.G.cid, k);
+    /* a new book, so the old one isn't written over */
+    delete S.G.cid;
+    S.G.ver = Save.VER;
+    shut();
+    enter();
+    Save.save();
+    toast('Back you go. The other one is still on the front page.');
+  } catch (e) {
+    console.warn(e);
+    toast("That copy didn't open. This one's fine.");
+  }
 };
 act.credits = () =>
   slip(
