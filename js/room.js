@@ -34,7 +34,7 @@ const WORD = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eigh
   num = n => WORD[n] || String(n),
   list = a => (a.length < 2 ? a[0] || '' : `${a.slice(0, -1).join(', ')} and ${a.at(-1)}`);
 /* letters go through the front office, which tells us how */
-export const post = { mail: null, fill: null, vow: null, remember: null, fx: null };
+export const post = { mail: null, fill: null, vow: null, remember: null, fx: null, check: null };
 
 // ---------- the room itself
 export function room() {
@@ -165,6 +165,7 @@ export function armband(i) {
   /* the room has a view */
   const ok = weight(i) >= weight(leaders(5).at(-1));
   for (const j of leaders(5)) if (j !== i && j !== was) bump(j, ok ? 0.6 : -2.5, ok ? null : 'band?');
+  post.check(i);
   return ok;
 }
 export const captain = () => {
@@ -174,6 +175,13 @@ export const captain = () => {
   return r.cap;
 };
 
+/* and who has it when he isn't there: whoever you said, or whoever they'd turn to */
+export const vice = () => {
+  const r = room();
+  if (!r) return -1;
+  if (r.vc != null && r.vc !== r.cap && mine(r.vc)) return r.vc;
+  return leaders(3).find(i => i !== r.cap) ?? -1;
+};
 // ---------- who gets on with whom
 const tie = (a, b) => S.G.room?.ties.find(t => (t[0] === a && t[1] === b) || (t[0] === b && t[1] === a));
 /* same country (and a long way from it), same age, same few years at the club, and then whatever it is that makes people get on */
@@ -359,7 +367,8 @@ export function played(st) {
     else if (w.off) o[i] = w.off;
   }
   v.start[me].forEach((i, k) => {
-    if (i >= 0 && k && suits(i, sl[k].p) < 0.93) x.push(i);
+    /* unless he's told you he doesn't mind */
+    if (i >= 0 && k && suits(i, sl[k].p) < 0.93 && r.yes?.[i] !== sl[k].p) x.push(i);
   });
   const got = st.res === 'W' ? 3 : st.res === 'D' ? 1 : 0,
     exp = 0.35 + clamp(st.fav ?? 0.5, 0.05, 0.95) * 2.1;
@@ -420,7 +429,14 @@ export const together = () => {
   const r = room(),
     cap = captain(),
     G = S.G;
-  return r ? (support() - 50) * 0.0005 + (G.xi.includes(cap) ? (trait(cap, 'lea') - 9) * 0.0011 : -0.004) : 0;
+  return r
+    ? (support() - 50) * 0.0005 +
+        (G.xi.includes(cap)
+          ? (trait(cap, 'lea') - 9) * 0.0011
+          : G.xi.includes(vice())
+            ? (trait(vice(), 'lea') - 11) * 0.0008
+            : -0.004)
+    : 0;
 };
 /* “Come on!” works because it's you, and because you don't say it every week */
 LV.hook.heart = () => {
@@ -439,6 +455,8 @@ export function weekly() {
     r = room();
   if (!r) return;
   captain();
+  /* what they were like last Monday, so you can see which way it's going */
+  r.mw = Object.fromEntries(G.sq[G.me].map(i => [i, P.mor[i]]));
   for (const i of G.sq[G.me]) {
     /* everybody forgets, a bit, in both directions */
     r.t[i] = Math.round((trust(i) + (50 - trust(i)) * 0.026) * 10) / 10;
@@ -451,6 +469,22 @@ export function weekly() {
     }
     const to = clamp(63 + sum(why(i).map(w => w.v)), 8, 94);
     P.mor[i] = clamp(Math.round(P.mor[i] + (to - P.mor[i]) * 0.24), 5, 98);
+    /* how he's trained. It goes on the wall, and a little of it goes on the pitch */
+    if (P.inj[i] > G.day) delete (r.tr ||= {})[i];
+    else {
+      const v = clamp(
+        6.4 +
+          (trait(i, 'eth') - 10.5) * 0.13 +
+          (trait(i, 'pro') - 10.5) * 0.05 +
+          (P.mor[i] - 62) * 0.016 +
+          (hash(i, 9000 + G.day) - 0.5) * 2.4,
+        3,
+        9.6
+      );
+      (r.tr ||= {})[i] = Math.round(v * 10) / 10;
+      if (v >= 7.8) P.form[i] = clamp(P.form[i] + 2, 20, 99);
+      else if (v < 5) P.form[i] = clamp(P.form[i] - 2, 20, 99);
+    }
     if (r.s[i] != null) {
       const f = friends(i).length,
         sh = share(i);
@@ -796,6 +830,7 @@ export const DO = {
   wantsloan: m => {
     S.G.P.lst[m.i] = 0;
     (room().loan ||= {})[m.i] = S.G.day;
+    post.vow(m.i, 'loan');
   },
   learnspot: m => {
     /* he goes away and learns it: next time it isn't out of position */
@@ -954,6 +989,8 @@ export const WHYS = {
   'band-': 'You took the armband off him',
   'band?': 'Who you gave the armband to',
   mate: 'What you did to a friend of his',
+  mateword: 'A word from one of the leaders',
+  meet: 'What you said to everybody',
   side: 'Whose side you took',
   vow: 'A promise you kept',
   'vow-': 'A promise you broke',

@@ -40,7 +40,7 @@ export function monthly() {
   for (const q in G.kid || {}) {
     const i = +q,
       x = G.kid[q];
-    if (P.club[i] !== G.me || age(i) > 23 || P.flag[i] & F.GONE) {
+    if (P.club[i] !== G.me || (age(i) > 23 && x.k !== 'pos') || P.flag[i] & F.GONE) {
       if (P.par[i] !== G.me) delete G.kid[q];
       continue;
     }
@@ -61,7 +61,7 @@ export function monthly() {
         });
       }
     } else if (x.k === 'pos') {
-      x.n += 1 + (trait(i, 'ada') - 10) * 0.05;
+      x.n += 1 + (trait(i, 'ada') - 10) * 0.05 - (age(i) > 25 ? 0.2 : 0);
       if (x.n >= 7 && P.p3[i] > 90) {
         if (P.p2[i] > 90) P.p2[i] = x.p;
         else P.p3[i] = x.p;

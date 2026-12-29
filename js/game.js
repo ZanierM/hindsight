@@ -61,6 +61,10 @@ import { spot, turnOver } from './ledger.js';
 import { fresh } from './paper.js';
 import { trait, learn } from './mind.js';
 import * as RM from './room.js';
+import * as VW from './vows.js';
+import * as DY from './diary.js';
+import * as SD from './side.js';
+import * as TR from './trays.js';
 import * as DR from './drill.js';
 import './foe.js';
 import * as DL from './deal.js';
@@ -336,6 +340,9 @@ function camp() {
 function leave(how) {
   const G = S.G,
     c = G.my.clubs.at(-1);
+  /* whatever you promised them, somebody else will have to say it again */
+  G.vow = {};
+  G.say = null;
   for (const m of G.inbox)
     if (!m.done && m.ch) {
       m.done = 1;
@@ -493,7 +500,9 @@ export const fans = v =>
 export function auto() {
   const G = S.G;
   G.pat = 1;
-  G.xi = pickXI(G.me, G.tac.sh, { rest: 1 });
+  /* a word about one place in one shape doesn't mean anything in another */
+  if (G.say && G.say.sh !== G.tac.sh) G.say = null;
+  G.xi = pickXI(G.me, G.tac.sh, SD.opts());
   G.sub = bench(G.me, G.xi, 9);
   link();
 }
@@ -571,9 +580,9 @@ export function mail(x) {
   x.read = 0;
   G.inbox.unshift(x);
   /* the oldest go in the bin first, but never one that's still waiting for an answer */
-  while (G.inbox.length > 60) {
+  while (G.inbox.length > 150) {
     let k = G.inbox.length - 1;
-    while (k > 20 && G.inbox[k].ch && !G.inbox[k].done) k--;
+    while (k > 40 && ((G.inbox[k].ch && !G.inbox[k].done) || G.inbox[k].pin)) k--;
     G.inbox.splice(k, 1);
   }
   return x;
@@ -595,7 +604,8 @@ export const dueBy = m => {
       if (!m.ch || m.done) return false;
       const by = dueBy(m),
         soon = by != null && by - G.day <= 1;
-      return soon ? m.put !== 2 : m.put == null && (m.big || m.bid != null || m.ask);
+      /* the small ones can run out by themselves. You said you didn't want to be asked */
+      return soon ? m.put !== 2 && TR.stops(m) : m.put == null && (m.big || m.bid != null || (m.ask && TR.stops(m)));
     });
   },
   /* “later” */
@@ -605,7 +615,7 @@ export const dueBy = m => {
       m.put = by != null && by - S.G.day <= 1 ? 2 : 1;
     }
   };
-export const unread = () => S.G.inbox.filter(m => !m.read || (m.ch && !m.done)),
+export const unread = () => S.G.inbox.filter(m => !m.arc && (!m.read || (m.ch && !m.done))),
   item = id => S.G.inbox.find(m => m.id === id);
 export function answer(m, k) {
   const G = S.G,
@@ -617,10 +627,11 @@ export function answer(m, k) {
   const f = c[2] || {};
   r = Cap(fx(f, m) || r);
   m.said = [c[0], r];
+  m.sd = G.day;
   if (m.from === 'pike' && !m.ru && !m.pull) AU.pressed(m, k);
   /* they hadn't finished */
   if (G.next2) {
-    m.nx = mail(G.next2).id;
+    m.nx = mail({ ...G.next2, pv: m.id }).id;
     delete G.next2;
   }
   return r;
@@ -643,7 +654,7 @@ export function fx(f, m) {
   if (f.tr) C(G.me).tr = clamp(C(G.me).tr + f.tr, 5, 99);
   if (f.mem && m?.i != null) {
     remember(m.i, f.mem);
-    if (f.mem === 'promise') vow(m.i);
+    if (f.mem === 'promise') VW.make(m.i);
   }
   if (f.rep) G.my.rep = clamp(G.my.rep + f.rep, 20, 95);
   if (f.boost) G.lift = (G.lift || 0) + f.boost;
@@ -662,15 +673,10 @@ export const remember = (i, w, x) => {
   const G = S.G;
   (G.mem[i] ||= []).push([w, G.day, G.me, x]);
   if (G.mem[i].length > 8) G.mem[i].shift();
+  DY.heard(i, w, x);
 };
-/* you said he'd start. He has written the date down */
-const VOW = { start: 28, pos: 45, deal: 45, sell: 200 },
-  vow = (i, k = 'start') => {
-    const G = S.G;
-    (G.vow ||= {})[i] = { d: G.day, by: G.day + VOW[k], st: G.P.st[i], k };
-  },
-  /* the ones you didn't keep, in the last year */
-  fibs = () => (S.G.my.fibs || []).filter(d => S.G.day - d < 365).length;
+/* the ones you didn't keep, in the last year */
+const fibs = () => (S.G.my.fibs || []).filter(d => S.G.day - d < 365).length;
 /* you said, and you didn't. He tells the others, and they were all promised something once */
 function broken(i) {
   const G = S.G,
@@ -685,108 +691,6 @@ function broken(i) {
       RM.bump(j, -1.6);
     }
   for (const j of RM.friends(i)) RM.bump(j, -3, 'mate');
-}
-/* the promises that aren't about Saturday: his own position, a new contract, letting him go */
-function otherVow(i, v) {
-  const G = S.G,
-    h = (G.room?.h || []).filter(m => m.d > v.d),
-    s = h.filter(m => m.s.includes(i));
-  let ok = null;
-  if (v.k === 'pos')
-    ok = s.filter(m => m.x.includes(i)).length > 1 ? false : s.length >= 3 ? true : G.day > v.by ? !!s.length || null : undefined;
-  else if (v.k === 'deal')
-    ok = (G.mem[i] || []).some(m => m[0] === 'renewed' && m[1] >= v.d) ? true : G.day > v.by ? false : undefined;
-  else ok = G.day > v.by ? null : undefined;
-  if (ok === undefined) return;
-  delete G.vow[i];
-  if (ok === null) return;
-  if (ok) {
-    remember(i, 'kept');
-    RM.bump(i, 10, 'vow');
-    return;
-  }
-  broken(i);
-  mail({
-    from: name(i),
-    t: v.k === 'pos' ? `${last(i)} has stopped asking` : `${last(i)} has the date written down`,
-    b:
-      v.k === 'pos'
-        ? `You told ${last(i)} he'd have his own position back. He's played ${WORD[Math.min(12, s.filter(m => m.x.includes(i)).length)]} more matches somewhere else. He came to tell you he won't be bringing it up again, and he shut the door very quietly.`
-        : `Six weeks ago you said there'd be a new contract. ${last(i)} hasn't heard from anybody. His agent has heard from two other clubs.`,
-    i,
-    big: 1,
-    ch: [
-      [
-        'Say sorry, and mean it',
-        '',
-        {
-          roll: [
-            0.5,
-            ["He listens to all of it. He nods. It isn't fixed, but it's stopped getting worse.", { him: 10, tru: 8 }],
-            ["“Right,” he says. He's heard that word a lot lately.", { him: -2 }]
-          ]
-        }
-      ],
-      ['“Things change.”', "He says he's noticed.", { him: -9, tru: -6 }]
-    ]
-  });
-}
-function vows() {
-  const G = S.G,
-    P = G.P;
-  for (const k in G.vow || {}) {
-    const i = +k,
-      v = G.vow[k];
-    if (P.club[i] !== G.me || P.flag[i] & F.GONE) {
-      delete G.vow[k];
-      continue;
-    }
-    if (v.k && v.k !== 'start') {
-      otherVow(i, v);
-      continue;
-    }
-    if (P.st[i] > v.st || (P.st[i] && P.st[i] < v.st)) {
-      delete G.vow[k];
-      P.mor[i] = clamp(P.mor[i] + 9, 5, 99);
-      remember(i, 'kept');
-      RM.bump(i, 11, 'vow');
-      mail({
-        from: 'pat',
-        t: `${last(i)} got his start`,
-        b: pick([
-          `You said ${last(i)} would start, and he started. He's told the lads, he's told his mum and he's told the man at the petrol station. They all believe you now.`,
-          `A promise, kept, at this club. ${last(i)} shook my hand by mistake. I've not washed it.`
-        ]),
-        i
-      });
-    } else if (P.inj[i] > G.day || P.ban[i] || !Z.nextFor(G.me) || summer()) v.by++;
-    else if (G.day > v.by) {
-      delete G.vow[k];
-      broken(i);
-      P.flag[i] |= F.WANTS;
-      mail({
-        from: name(i),
-        t: `${last(i)} has brought the date with him`,
-        b: `Four weeks ago you gave ${last(i)} your word. He's got it here, on a piece of paper, with the date on it. He hasn't started since. He'd like to leave, and the rest of the dressing room has gone a bit quiet.`,
-        i,
-        big: 1,
-        ch: [
-          [
-            'Say sorry, and mean it',
-            '',
-            {
-              roll: [
-                0.5,
-                ['He listens to all of it. He folds the paper up and keeps it, but he listens.', { him: 12 }],
-                ["“You said that last time,” he says, and he's right, because it was the same chair.", { him: -3 }]
-              ]
-            }
-          ],
-          ['“Things change.”', "“They do,” he says. He's already changed his agent.", { him: -10 }]
-        ]
-      });
-    }
-  }
 }
 const DO = {};
 DO.laptop = () => {
@@ -846,7 +750,7 @@ export function next() {
     n++;
     if (G.over) return { k: 'over' };
     if (matchToday() && !hoursLeft()) return { k: 'morning', n };
-    if (G.inbox.some(m => m.id > seen && (m.ch || m.stop || m.big))) return { k: 'mail', n };
+    if (G.inbox.some(m => m.id > seen && TR.stops(m))) return { k: 'mail', n };
     /* something on the desk runs out tomorrow */
     if (waiting().length) return { k: 'mail', n };
     if (deadlineDay() && G.me >= 0) return { k: 'deadline', n };
@@ -875,7 +779,7 @@ export function wrap() {
     PS.daily();
     WD.brew().forEach(mail);
     things();
-    vows();
+    VW.daily();
     daily();
   } else idle();
   G.lift = clamp((G.lift || 0) * 0.97, -0.12, 0.12);
@@ -884,6 +788,7 @@ export function wrap() {
 function printed() {
   BR.judge();
   RC.season();
+  DY.season();
   const G = S.G,
     r = compose(met);
   if (!r) return;
@@ -937,6 +842,8 @@ export function wrapMatch() {
     RV.after(us ? w_ : h_, g_[0], g_[1], { ko: q_.t !== 'L' && !(q_.t === 'E' && r[0][5] < 50), late }).forEach(mail);
     G.my.rep = clamp(G.my.rep + (w === 'W' ? 0.22 : w === 'L' ? -0.14 : 0), 20, 96);
   }
+  /* whatever you told Pat, you told him about that one */
+  if (!fr) G.say = null;
   DR.played();
   for (const k in G.coh) if (+k !== G.tac.sh) G.coh[k] = Math.max(15, G.coh[k] - 1);
   G.today = [];
@@ -1017,6 +924,7 @@ function things() {
     else if (x.k === 'intake') {
       const y = G.sq[G.me].filter(i => P.since[i] === G.day && P.flag[i] & F.YOUTH).sort((a, b) => P.pot[b] - P.pot[a]);
       KD.intake(y);
+      for (const i of y) DY.log(i, 'up');
       if (y.length)
         mail({
           from: 'pat',
@@ -1120,7 +1028,15 @@ function daily() {
       if (d % 2) for (const i of G.sq[G.me]) if (P.mor[i] < 78) P.mor[i]++;
     }
   }
+  /* he's gone, so whatever he wanted to talk about has gone with him */
+  for (const m of G.inbox)
+    if (m.ch && !m.done && m.talk && m.i != null && P.club[m.i] !== G.me) {
+      m.done = 1;
+      m.read = 1;
+      m.said = ['', `${last(m.i)} doesn't work here any more. You can hear the pegs.`];
+    }
   if (dow(d) === 1) {
+    TR.monday();
     RM.weekly();
     CA.weekly();
     SC.weekly();
@@ -1169,6 +1085,7 @@ function daily() {
     review();
     RM.monthly();
     DR.month();
+    DY.monthly();
     const pc = month(d) !== 7 && DL.postcards(lent());
     if (pc) mail(pc);
   }
@@ -1632,6 +1549,7 @@ W.onMilestone(x => {
       art: art_
     };
     G.my.hon.unshift(h);
+    for (const i of G.sq[G.me]) if (DY.tally(i)[0]) DY.log(i, 'won', h.n);
     RC.clip(
       `${C(G.me).s}: ${h.n}`,
       `${G.my.n} said it was all down to the players. The players said it was all down to the kit van.`,
@@ -1649,6 +1567,7 @@ export function mendOld() {
   const G = S.G,
     N = { COP: 'Coppa Italia', SCP: 'Scottish Cup', TDP: 'Taça de Portugal' };
   if (!G?.my) return;
+  DY.mend();
   const cs = new Set(G.my.clubs.map(c => c.c));
   for (const id in N)
     for (const [y, c] of G.hist?.[id] || []) {
@@ -1942,6 +1861,7 @@ export const lent = () => {
   own = () => S.G.sq[S.G.me].filter(i => S.G.P.par[i] < 0).concat(lent());
 export function recall(i) {
   const P = S.G.P;
+  DY.log(i, 'home', P.club[i]);
   P.par[i] = -1;
   P.back[i] = 0;
   if (S.G.lo) delete S.G.lo[i];
@@ -2194,6 +2114,7 @@ export function sign(i, wage, yrs, rel) {
   G.sc[i] = 3;
   G.fan = clamp(G.fan + (P.ab[i] / 10 > W.levelOf(G.me) + 2 ? 4 : 1), 0, 99);
   W.wipe();
+  VW.check();
 }
 export function renew(i, wage, yrs, rel) {
   const G = S.G,
@@ -2207,6 +2128,7 @@ export function renew(i, wage, yrs, rel) {
   delete G.talk['t' + i];
   remember(i, 'renewed');
   RM.bump(i, 6, 'deal');
+  VW.check(i);
 }
 export function release(i) {
   const G = S.G,
@@ -2235,7 +2157,9 @@ export function loanOut(i, x) {
     P = G.P,
     c = C(x.c);
   W.transfer(i, x.c, 0, P.wage[i], 1, ymd(seasonOf(G.day) + 1, 6, 30));
-  DL.borrowed(i, G.me, x.c, { sh: x.sh, fee: x.fee, opt: x.opt ? 'opt' : '', f: x.opt });
+  DL.borrowed(i, G.me, x.c, { sh: x.sh, fee: x.fee, opt: x.opt ? 'opt' : '', f: x.opt, q: x.q });
+  DY.log(i, 'loan', c.id);
+  VW.check(i);
   RM.gone(i);
   /* he asked for this. He'll remember that you listened */
   if (G.room?.loan?.[i]) RM.bump(i, 6);
@@ -2294,7 +2218,7 @@ DO.sell = m => {
   RC.sold(i, b.fee);
   const der = RV.derby(G.me, b.c);
   if (der) G.fan = clamp(G.fan - 11, 2, 99);
-  if (G.vow?.[i]?.k === 'sell') delete G.vow[i];
+  VW.sold(i);
   remember(i, 'sold', b.fee);
   G.fan = clamp(G.fan - (big ? 7 : 1), 2, 99);
   mend();
@@ -2403,10 +2327,7 @@ DO.keep = m => {
   if (!b) return LATE;
   const i = b.i;
   b.st = -1;
-  if (G.vow?.[i]?.k === 'sell' && b.fee > value(i) * 0.85) {
-    delete G.vow[i];
-    broken(i);
-    P.flag[i] |= F.WANTS;
+  if (b.fee > value(i) * 0.85 && VW.refused(i)) {
     return `You told ${last(i)} you wouldn't stand in his way, and then you stood in it. He's not shouting. He's asked for the letter you wrote him.`;
   }
   /* the ambitious ones had packed */
@@ -2544,5 +2465,7 @@ export function talk(k, diff, fav, u = R(), xi = S.G.xi) {
   }
   return [pick(T) + more, v, ok];
 }
-Object.assign(RM.post, { mail, fill, vow, remember, fx });
+Object.assign(RM.post, { mail, fill, vow: VW.make, remember, fx, check: VW.check });
+Object.assign(VW.post, { mail, broken, remember });
+RM.post.who = who;
 export { pressQ };

@@ -94,6 +94,12 @@ import { fit } from './fit.js';
 import * as Save from './save.js';
 import * as LG from './ledger.js';
 import * as RM from './room.js';
+import * as VW from './vows.js';
+import * as DY from './diary.js';
+import * as TY from './trays.js';
+import * as BF from './brief.js';
+import * as OF from './office.js';
+import * as HB from './hub.js';
 import { about, howMany, TR, trait, known } from './mind.js';
 export const V = {
   tab: 'desk',
@@ -131,7 +137,8 @@ export function desk() {
   const G = S.G,
     d = G.day,
     k = G.me < 0 ? null : C(G.me);
-  const cal = `<div class="cal"><b>${LDAY[dow(d)]}</b><strong>${dom(d)}</strong><span>${LMON[month(d) - 1]}</span></div>`;
+  const td = BF.items().filter(x => x.w >= 5).length,
+    cal = `<button class="cal" data-a="diary" aria-label="Today, in the diary"><b>${LDAY[dow(d)]}</b><strong>${dom(d)}</strong><span>${LMON[month(d) - 1]}</span><em class="hand">${td ? `${td > 9 ? 'lots' : ['', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine'][td]} to do` : 'the diary'}</em></button>`;
   const un = G_.unread(),
     m = un.find(x => x.ch && !x.done) || un[0];
   let fx = '';
@@ -155,7 +162,7 @@ export function desk() {
     lc = G.hs.log[0];
   const hon = G.my.hon;
   return (
-    paint(`<section class="desk ${wood()}"><h1 class="vh" style="position:absolute;left:-9999px">Your desk</h1><div class="top">${cal}${fx}</div><div class="post">${un.length > 2 ? '<div class="peek" style="transform:rotate(-1.900deg) translate(3px,5px)"></div>' : ''}${un.length > 1 ? '<div class="peek" style="transform:rotate(1.300deg) translate(-2px,3px)"></div>' : ''}${post}</div>
+    paint(`<section class="desk ${wood()}"><h1 class="vh" style="position:absolute;left:-9999px">Your desk</h1><div class="top">${cal}${fx}</div><div class="post">${un.length > 2 ? '<div class="peek" style="transform:rotate(-1.900deg) translate(3px,5px)"></div>' : ''}${un.length > 1 ? '<div class="peek" style="transform:rotate(1.300deg) translate(-2px,3px)"></div>' : ''}${post}<button class="traytab" data-a="trays:${TY.count('ask') > 1 ? 'ask' : 'all'}">All the letters${TY.count('ask') ? `<b>${TY.count('ask')} waiting</b>` : ''}</button></div>
   <div class="things"><button class="thing gaz" data-a="gaz" style="box-shadow:var(--shade)"><div class="mast">The Gazette</div><h3>${esc(hl.h)}</h3><p>${esc(hl.p)}</p>${big && hls[1] ? `<h3 class="two">${esc(hls[1].h)}</h3><p>${esc(hls[1].p)}</p>` : ''}</button>${k ? `<button class="thing folder" data-a="club"><b>${esc(k.s)}</b><span>${esc(G.aim.s)}</span><span>Board: ${G_.mood(G.bd).toLowerCase()}</span></button>` : `<button class="thing folder" data-a="career"><b>Your CV</b><span>${plural(G.my.p || sum(G.my.clubs.map(c => c.p)), 'match', 'matches')}</span></button>`}
   <button class="thing tea" data-a="tea" aria-label="Your tea"><img class="mug" src="img/mug.webp" alt="" width="330" height="314"></button><button class="thing pola${RC.rec().clip.length > 2 || G.album.length > 12 ? ' more' : ''}" data-a="album"><span class="im" data-pic="${al?.id || ''}" style="${al ? '' : 'background:#39483d url(img/hero.webp) 50% 62%/cover'}"></span><span>${al ? esc(al.cap) : 'Photos go here'}</span></button>
   <button class="thing cbt" data-a="cab" aria-label="Trophies">${
@@ -204,10 +211,11 @@ act.mail = id => {
   if (!m.ch) m.read = 1;
   const rep = m.rep && m.i != null ? report(m.i) : '';
   slip(
-    `<div class="from"><b>${esc(G_.who(m.from))}</b><span style="margin-right:42px">${fmt(m.d)}</span></div><h2 style="margin-top:8px">${esc(m.t)}</h2><div class="body">${esc(m.b)}</div>${rep}${m.said ? `<div class="said">${m.said[0] ? `<b>${esc(m.said[0])}</b>` : ''}${esc(m.said[1])}</div>` : m.ch ? `<p class="soft" style="margin-top:12px;font-size:14px">${wants(m)}.</p><div style="margin-top:4px">${m.ch.map((c, k) => `<button class="pick" data-a="ans:${m.id}:${k}">${esc(c[0])}</button>`).join('')}</div>` : ''}<div class="btns">${m.i != null && !m.rep ? `<button class="btn alt sm" data-a="man:${m.i}">Look at ${esc(last(m.i))}</button>` : ''}${m.rep ? `<button class="btn sm" data-a="man:${m.i}">See him, and make an offer</button>` : ''}${m.bid != null && m.ch && !m.done && !G.bids.find(b => b.id === m.bid)?.rel ? `<button class="btn sm" data-a="hag:${m.bid}">Talk terms</button>` : ''}${m.go === 'deal' ? `<button class="btn sm" data-a="deal:${m.i}">Carry on</button>` : ''}${m.nx ? `<button class="btn sm" data-a="mail:${m.nx}">Go on</button>` : ''}${m.go === 'kids' && G.me >= 0 ? '<button class="btn sm" data-a="kids">The young ones</button>' : ''}${m.go === 'reg' && WD.canList() ? '<button class="btn sm" data-a="reg">See the list</button>' : ''}${m.up && m.done ? '<button class="btn sm" data-a="upstairs">Go upstairs</button>' : ''}${m.go === 'contracts' ? '<button class="btn sm" data-a="contracts">Talk contracts</button>' : ''}${m.go === 'year' ? `<button class="btn sm" data-a="year:${m.yr}">See the season</button>` : ''}${m.ids ? m.ids.map(i => `<button class="btn alt sm" data-a="man:${i}">${esc(name(i))}, ${PNAME[POS[G.P.p1[i]]].toLowerCase()}</button>`).join('') : ''}</div>`,
+    `<div class="from"><b>${esc(G_.who(m.from))}</b><span style="margin-right:42px">${fmt(m.d)}</span></div><h2 style="margin-top:8px">${esc(m.t)}</h2><div class="body">${esc(m.b)}</div>${rep}${m.said ? `<div class="said">${m.said[0] ? `<b>${esc(m.said[0])}</b>` : ''}${esc(m.said[1])}</div>` : m.ch ? `<p class="soft" style="margin-top:12px;font-size:14px">${wants(m)}.</p><div style="margin-top:4px">${m.ch.map((c, k) => `<button class="pick" data-a="ans:${m.id}:${k}">${esc(c[0])}</button>`).join('')}</div>` : ''}<div class="btns">${m.i != null && !m.rep ? `<button class="btn alt sm" data-a="man:${m.i}">Look at ${esc(last(m.i))}</button>` : ''}${m.rep ? `<button class="btn sm" data-a="man:${m.i}">See him, and make an offer</button>` : ''}${m.bid != null && m.ch && !m.done && !G.bids.find(b => b.id === m.bid)?.rel ? `<button class="btn sm" data-a="hag:${m.bid}">Talk terms</button>` : ''}${m.go === 'deal' ? `<button class="btn sm" data-a="deal:${m.i}">Carry on</button>` : ''}${m.nx ? `<button class="btn sm" data-a="mail:${m.nx}">Go on</button>` : ''}${m.go === 'kids' && G.me >= 0 ? '<button class="btn sm" data-a="kids">The young ones</button>' : ''}${m.go === 'reg' && WD.canList() ? '<button class="btn sm" data-a="reg">See the list</button>' : ''}${m.up && m.done ? '<button class="btn sm" data-a="upstairs">Go upstairs</button>' : ''}${m.go === 'contracts' ? '<button class="btn sm" data-a="contracts">Talk contracts</button>' : ''}${m.go === 'year' ? `<button class="btn sm" data-a="year:${m.yr}">See the season</button>` : ''}${m.ids ? m.ids.map(i => `<button class="btn alt sm" data-a="man:${i}">${esc(name(i))}, ${PNAME[POS[G.P.p1[i]]].toLowerCase()}</button>`).join('') : ''}${m.vw ? '<button class="btn alt sm" data-a="vows">What you’ve promised</button>' : ''}</div>${HB.foot(m)}`,
     {
       cls: 'k-' + keyOf(m),
       done: () => {
+        HB.from.trays = 0;
         if (V.tab === 'desk') desk();
         nav();
       }
@@ -695,6 +703,7 @@ act.kid = i => {
 };
 act.kidset = (i, k, p) => {
   KD.set(+i, k, typeof p === 'string' ? +p : null);
+  VW.check(+i);
   act.kid(i);
   Save.save();
 };
@@ -907,7 +916,15 @@ export function team(keep) {
   )}</div>`;
   const names = () => {
     const [a, b, c] = order();
-    return `<div>${list(a, 'Starting')}</div><div>${list(b, 'Bench')}${list(c, 'Also here')}${list(G_.lent(), 'Out on loan')}</div>`;
+    return HB.roster(
+      [
+        ['Starting', a],
+        ['Bench', b],
+        ['Also here', c],
+        ['Out on loan', G_.lent()]
+      ],
+      status
+    );
   };
   /* unfolded, the board stays up on the left while you go through the names on the right */
   if (V.team === 'board' || (V.team === 'list' && fit.two)) {
@@ -938,7 +955,7 @@ export function team(keep) {
   };
   paint(
     top +
-      `<div class="room"><button class="pin paper" data-a="room"><b>${RM.supWord(RM.support())}</b><span>${esc(last(RM.captain()))} has the armband</span></button><h2 class="bench">Starting in a ${SHAPES[G.tac.sh].n}</h2>${bays(a)}<h2 class="bench">Bench</h2>${bays(b)}${c.length ? `<h2 class="bench">Also here</h2>${bays(c)}` : ''}${out.length ? `<h2 class="bench">Out on loan</h2>${bays(out)}` : ''}</div>`,
+      `<div class="room"><div class="pins"><button class="pin paper" data-a="room"><b>${RM.supWord(RM.support())}</b><span>${esc(last(RM.captain()))} has the armband</span></button><button class="pin paper" data-a="why"><b>Why this team?</b><span>${G.pat ? 'Pat picked it' : 'You picked it'}</span></button><button class="pin paper" data-a="vows"><b>Promises</b><span>${VW.list().length ? `${VW.list().length} to keep${VW.list().some(v => v.risk) ? ', <i class="bad">one at risk</i>' : ''}` : 'You don’t owe anybody'}</span></button><button class="pin paper" data-a="moods"><b>Moods</b><span>${(n => (n ? `${plural(n, 'man', 'men')} unhappy` : 'Nobody unhappy'))(G.sq[G.me].filter(i => G.P.mor[i] < 37 && G.P.par[i] < 0).length)}</span></button></div><h2 class="bench">Starting in a ${SHAPES[G.tac.sh].n}</h2>${bays(a)}<h2 class="bench">Bench</h2>${bays(b)}${c.length ? `<h2 class="bench">Also here</h2>${bays(c)}` : ''}${out.length ? `<h2 class="bench">Out on loan</h2>${bays(out)}` : ''}</div>`,
     keep
   );
 }
@@ -947,15 +964,6 @@ const peg = (i, j) => {
     inj = P.inj[i] > S.G.day;
   return `<button class="peg" style="left:${j * 33.333}%" data-a="man:${i}">${cloth(i, 264, j)}${inj ? `<span class="tag inj" title="Injured">✚</span>` : P.ban[i] ? '<span class="tag red" title="Suspended">!</span>' : P.mor[i] < 30 ? '<span class="tag un" title="Unhappy">☹</span>' : ''}<span class="tape"><span>${esc(last(i))}</span><b class="num">${Math.round(P.ab[i] / 10)}</b>${bar(inj ? 8 : P.fit[i], 65, 82)}</span></button>`;
 };
-const list = (l, t) =>
-  l.length
-    ? `<h2 class="sub" style="margin-top:${t === 'Starting' ? 0 : 20}px">${t}</h2>${l
-        .map(i => {
-          const P = S.G.P;
-          return `<button class="row pl" style="grid-template-columns:32px 1fr 62px 34px" data-a="man:${i}"><span class="pos">${posS(i)}</span><span><b>${esc(name(i))}</b><small>${Math.floor(age(i))}, ${status(i)}</small></span><span>${bar(P.fit[i], 65, 82)}<small style="margin-top:3px">${P.apps[i] ? avgRat(i).toFixed(1) : '–'}</small></span><span class="lv r">${Math.round(P.ab[i] / 10)}</span></button>`;
-        })
-        .join('')}`
-    : '';
 export const status = i => {
   const G = S.G,
     P = G.P;
@@ -976,31 +984,21 @@ act.tm = k => {
   team();
 };
 // ---------- one man
-const MEM = {
-  promise: "You promised him he'd play",
-  kept: 'You kept that promise',
-  broke: "You promised he'd play. He didn't",
-  cold: 'You showed him the door and the window',
-  signed: 'You signed him',
-  sold: 'You sold him',
-  released: 'You let him go',
-  renewed: 'You gave him a new contract',
-  blocked: 'You stopped him moving to a bigger club',
-  lowball: 'You made a silly offer for him',
-  hero: 'Scored a winner for you',
-  dropped: 'You took him off early',
-  captain: 'You made him captain',
-  stripped: 'You took the armband off him',
-  praise: 'You told him he was playing well',
-  telling: 'You had words with him',
-  mate: 'A friend of his left'
-};
 /* how he feels about things, and what's behind it. Nothing moves his mood that isn't on this list */
 const feels = i => {
   const l = RM.why(i)
     .filter(w => w.k !== 'trust')
     .slice(0, 4);
-  return `${l.length ? `<ul class="why">${l.map(w => `<li class="${w.v > 0 ? 'up' : 'dn'}">${esc(w.t)}</li>`).join('')}</ul>` : ''}<p style="margin-top:8px">${RM.trustWord(RM.trust(i))}. <span class="soft">${RM.STAND[RM.standing(i)]}.</span></p>`;
+  const w = OF.drill(i);
+  return `${l.length ? `<ul class="why">${l.map(w => `<li class="${w.v > 0 ? 'up' : 'dn'}">${esc(w.t)}</li>`).join('')}</ul>` : ''}<details><summary>What’s behind that</summary>${HB.facets(
+    i
+  )
+    .map(
+      f => `<p class="line"><small>${f.l}</small><span class="${f.v > 1 ? 'good' : f.v < -1 ? 'bad' : ''}">${esc(f.t)}</span></p>`
+    )
+    .join(
+      ''
+    )}</details><p style="margin-top:8px">${RM.trustWord(RM.trust(i))}. <span class="soft">${RM.STAND[RM.standing(i)]}.${w != null ? ` ${OF.drillWord(w)}.` : ''}</span></p>`;
 };
 /* what you know about him as a man. It fills up as you watch him, talk to him and lose with him */
 const who_ = (i, mine) => {
@@ -1015,32 +1013,10 @@ const who_ = (i, mine) => {
     nm = j => `<button data-a="man:${j}" style="text-decoration:underline;text-underline-offset:3px">${esc(last(j))}</button>`;
   return `<h3 class="sub">The man</h3><p>${l.length ? l.map(x => esc(x.t) + '.').join(' ') : 'Nothing unusual that anybody has noticed.'} <span class="soft">${n >= TR.length ? '' : n < 4 ? 'You hardly know him.' : n < 9 ? "There's more to him than that." : 'You know him pretty well.'}</span></p>${mine && r.cap === i ? '<p style="margin-top:6px"><b>He\'s your captain.</b></p>' : ''}${f.length || foe.length || m || (mine && r.s[i] != null) ? `<p style="margin-top:6px">${f.length ? `Close to ${f.map(nm).join(' and ')}. ` : ''}${foe.length ? `Not speaking to ${foe.map(nm).join(' or ')}. ` : ''}${m ? (m[0] === i ? `Looking after ${nm(m[1])}. ` : `${nm(m[0])} is looking after him. `) : ''}${r.s[i] != null ? `Still settling in: ${r.s[i] < 40 ? 'early days' : r.s[i] < 70 ? 'getting there' : 'nearly'}.` : ''}</p>` : ''}${G.me < 0 ? '' : ''}`;
 };
-act.word = i => {
-  i = +i;
-  const G = S.G,
-    r = RM.room(),
-    kid = age(i) < 21.5 && !r.men.some(m => m[1] === i),
-    ok = RM.canTalk(i);
-  slip(
-    `<h2>A word with ${esc(last(i))}</h2><p class="body">${RM.trustWord(RM.trust(i))}. ${ok ? 'What do you say?' : "You've only just spoken. Leave it a week or two."}</p>${
-      ok
-        ? RM.TELL.filter(t => t.k !== 'start' || !G.vow?.[i])
-            .map(t => `<button class="pick" data-a="tell:${i}:${t.k}">${esc(t.l)}</button>`)
-            .join('')
-        : ''
-    }${r.cap !== i && age(i) > 20 ? `<button class="pick" data-a="band:${i}">Give him the armband<br><small class="soft" style="font-weight:450">${r.cap >= 0 ? `${esc(last(r.cap))} has it now` : 'Nobody has it'}</small></button>` : ''}${kid ? `<button class="pick" data-a="wing:${i}">Put him with an old head</button>` : ''}<div class="btns"><button class="btn alt sm" data-a="man:${i}">Not now</button></div>`
-  );
-};
 const answered = (i, t) =>
   slip(
     `<h2>${esc(last(i))}</h2><div class="said" style="margin-top:14px">${esc(t)}</div><div class="btns"><button class="btn alt sm" data-a="man:${i}">Back to him</button></div>`
   );
-act.tell = (i, k) => {
-  i = +i;
-  if (!RM.canTalk(i)) return;
-  answered(i, RM.tell(i, k));
-  Save.save();
-};
 act.band = i => {
   i = +i;
   const was = RM.captain(),
@@ -1091,40 +1067,6 @@ act.wingok = (i, j) => {
   answered(+i, `${last(+j)} says he'd be glad to. ${last(+i)} has moved his boots to the next peg before anybody's told him to.`);
   Save.save();
 };
-/* the room as a whole */
-act.room = () => {
-  const G = S.G,
-    P = G.P,
-    r = RM.room(),
-    s = RM.support(),
-    cap = RM.captain(),
-    sad = G.sq[G.me].filter(i => P.mor[i] < 42 && P.par[i] < 0).sort((a, b) => P.mor[a] - P.mor[b]),
-    nu = G.sq[G.me].filter(i => r.s[i] != null),
-    foes = r.ties.filter(t => t[2] <= -7),
-    row = (i, t, x = '') =>
-      `<button class="row" style="grid-template-columns:1fr auto;text-align:left" data-a="man:${i}"><span><b>${esc(name(i))}</b><small>${esc(t)}</small></span>${x}</button>`;
-  slip(
-    `<h2>The room</h2><p style="font-size:18px;margin:6px 0 6px">${RM.supWord(s)}.</p>${bar(s, 38, 55)}<h3 class="sub">Who they listen to</h3>${RM.leaders()
-      .map(i => row(i, `${i === cap ? 'Captain. ' : ''}${RM.trustWord(RM.trust(i))}`))
-      .join('')}${
-      sad.length
-        ? `<h3 class="sub">Not happy</h3>${sad
-            .slice(0, 6)
-            .map(i => row(i, RM.why(i).find(w => w.v < 0)?.t || "He won't say"))
-            .join('')}`
-        : ''
-    }${nu.length ? `<h3 class="sub">Still settling in</h3>${nu.map(i => row(i, r.s[i] < 40 ? 'Early days' : r.s[i] < 70 ? 'Getting there' : 'Nearly', bar(r.s[i], 40, 70))).join('')}` : ''}${foes.length ? `<h3 class="sub">Not speaking</h3>${foes.map(t => `<p style="padding:5px 0">${esc(last(t[0]))} and ${esc(last(t[1]))}</p>`).join('')}` : ''}${r.men.length ? `<h3 class="sub">Looking after</h3>${r.men.map(m => `<p style="padding:5px 0">${esc(last(m[0]))} has ${esc(last(m[1]))} under his wing</p>`).join('')}` : ''}<div class="btns"><button class="btn alt sm" data-a="meet" ${RM.canMeet() ? '' : 'disabled'}>${RM.canMeet() ? 'Get everybody in and clear the air' : "You've had a meeting. Give it a month"}</button></div>`
-  );
-};
-act.meet = () => {
-  if (!RM.canMeet()) return;
-  const t = RM.meet();
-  slip(
-    `<h2>Everybody in</h2><div class="said" style="margin-top:14px">${esc(t)}</div><div class="btns"><button class="btn alt sm" data-a="room">Look round the room</button></div>`
-  );
-  Save.save();
-  team(true);
-};
 /* the small print, in ordinary print */
 const small = (i, mine, out) => {
   const c = DL.clause(i),
@@ -1155,6 +1097,13 @@ const small = (i, mine, out) => {
   }
   return l.map(t => `<p class="soft">${esc(t)}</p>`).join('');
 };
+/* how he's getting on where he is */
+const loan_ = i => {
+  const h = DL.how(i);
+  return h
+    ? `<h3 class="sub">At ${esc(C(S.G.P.club[i]).s)}</h3><p><b class="${h.bad ? 'bad' : ''}">${h.l}.</b> ${esc(h.ev)}</p>`
+    : '';
+};
 act.man = i => {
   i = +i;
   at(`man:${i}`);
@@ -1178,23 +1127,20 @@ act.man = i => {
   const others = [P.p2[i], P.p3[i]].filter(x => x < 99).map(x => PNAME[POS[x]].toLowerCase());
   slip(`<div class="card-top">${cloth(i, 330, i % 3)}<div><h2>${esc(name(i))}</h2><p>${posN(i)}${others.length ? `, also ${others.join(' and ')}` : ''}<br>${esc(more)}, ${P.ht[i] ? (P.ht[i] / 100).toFixed(2) + '\u00a0m' : ''}${['left', '', 'both'][P.foot[i]] ? `, ${P.foot[i] === 2 ? 'both feet' : 'left-footed'}` : ''}<br>${c < 0 ? 'No club' : mine ? status(i) : club(c)}${away ? `<br>On loan from ${esc(C(P.par[i]).s)} until the summer` : ''}</p></div></div>
   <div class="three"><div>${lev(i)}<small style="display:block">Level</small></div><div><b>${Math.floor(age(i))}</b><small>${p || 'Age'}</small></div><div><b>${money(mine || away || c < 0 ? value(i) : DL.asking(i).v)}</b><small>${mine || away || c < 0 ? 'Worth' : "They'd want"}</small></div></div>
-  ${mine && G.vow?.[i] ? `<p style="margin:10px 0 4px"><b>You promised him ${{ start: 'a start', pos: 'his own position back', deal: 'a new contract', sell: "he can go if there's a fair bid" }[G.vow[i].k || 'start']}${G.vow[i].k === 'sell' ? '' : ` by ${fmtL(G.vow[i].by)}`}.</b></p>` : ''}${mine ? `<div class="q"><span>Fitness</span>${bar(P.fit[i], 65, 82)}<b>${P.fit[i]}</b></div><div class="q"><span>Mood: ${moodWord(P.mor[i]).toLowerCase()}</span>${bar(P.mor[i], 36, 60)}<b>${P.mor[i]}</b></div>${feels(i)}` : ''}
+  ${VW.list()
+    .filter(v => v.i === i)
+    .map(
+      v =>
+        `<div class="vow${v.risk ? ' risk' : ''}"><p><b>You promised him ${esc(VW.SAID[v.k](v.v))}${v.k === 'sell' ? '' : `, by ${fmt(v.v.by)}`}.</b></p><p>${esc(v.t)}</p>${v.go !== `man:${i}` ? `<div class="chips"><button class="chip" data-a="${v.go}">${esc(v.l)}</button></div>` : ''}</div>`
+    )
+    .join(
+      ''
+    )}${mine ? `<div class="q"><span>Fitness</span>${bar(P.fit[i], 65, 82)}<b>${P.fit[i]}</b></div><div class="q"><span>Mood: ${moodWord(P.mor[i]).toLowerCase()}</span>${bar(P.mor[i], 36, 60)}<b>${P.mor[i]}</b></div>${feels(i)}` : ''}
   <h3 class="sub">This season</h3><p>${P.apps[i] ? `${plural(P.apps[i], 'match', 'matches')}, ${gk ? `${P.cs[i]} clean sheets` : `${plural(P.gls[i], 'goal')}, ${plural(P.ast[i], 'assist')}`}, average ${avgRat(i).toFixed(1)}` : "Hasn't played."}</p>
   ${k > 0 ? `<h3 class="sub">What he\'s like</h3>${habit(i) >= 0 ? `<p style="margin-bottom:4px"><b>${HNAME[habit(i)]}</b></p>` : ''}${(k > 1 ? (r.length > 6 ? [...r.slice(0, 4), ...r.slice(-2)] : r) : r.slice(0, 2)).map(([x, v]) => `<div class="q"><span>${ATN[x]}</span>${bar(v, 50, 66)}<b>${k > 1 ? Math.round(v) : '?'}</b></div>`).join('')}` : '<p class="soft" style="margin-top:12px">Nobody has watched him properly yet. Send somebody.</p>'}${k === 2 && G.rp?.[i] && SC.fresh(i) ? `<p class="soft">${G.rp[i].s.map(q => SC.MEN[q].n).join(' and ')} saw him on ${fmt(G.rp[i].d)}. “${SC.sure(G.rp[i].w)}”</p>` : ''}
-  ${mine || c < 0 ? '' : ''}<h3 class="sub">Contract</h3><p>${c < 0 ? "None. He's free, and he's warm." : `${mine || k > 1 ? money(P.wage[i]) + ' a week, until' : 'Until'} June ${2000 + P.end[i]}${(mine || out) && yrsLeft(i) < 0.6 ? '. <b class="bad">Nearly up</b>' : ''}`}</p>${small(i, mine, out)}
+  ${mine || c < 0 ? '' : ''}<h3 class="sub">Contract</h3><p>${c < 0 ? "None. He's free, and he's warm." : `${mine || k > 1 ? money(P.wage[i]) + ' a week, until' : 'Until'} June ${2000 + P.end[i]}${(mine || out) && yrsLeft(i) < 0.6 ? '. <b class="bad">Nearly up</b>' : ''}`}</p>${small(i, mine, out)}${out ? loan_(i) : ''}
   ${who_(i, mine)}
-  ${
-    G.mem[i]?.length
-      ? `<h3 class="sub">What he remembers</h3>${G.mem[i]
-          .slice()
-          .reverse()
-          .map(
-            m =>
-              `<div class="row" style="grid-template-columns:1fr auto;min-height:40px"><span>${MEM[m[0]] || m[0]}</span><small>${fmtY(m[1])}</small></div>`
-          )
-          .join('')}`
-      : ''
-  }
+  ${HB.tale(i)}
   <div class="btns">${G.me < 0 ? '' : out ? `<button class="btn sm" data-a="talk:${i}">Offer him a new contract</button>${W.windowOpen() ? `<button class="btn alt sm" data-a="recall:${i}">Call him back</button>` : `<p class="soft" style="text-align:center">You can call him back when the window opens${month(G.day) > 8 ? ' in January' : ' on 1 July'}.</p>`}` : away ? `<button class="btn alt sm" data-a="star:${i}">${G.short.includes(i) ? 'Off your list' : 'Add to your list'}</button><p class="soft" style="text-align:center">He's out on loan, so nobody can buy him until the summer.</p>` : mine ? (P.par[i] >= 0 ? '' : `<div class="btns two" style="margin:0"><button class="btn sm" data-a="word:${i}">Have a word</button><button class="btn sm" data-a="talk:${i}">New contract</button></div><div class="btns two" style="margin:0"><button class="btn alt sm" data-a="lst:${i}">${P.lst[i] ? 'Take him off the market' : 'Put him up for sale'}</button><button class="btn alt sm" data-a="lout:${i}">Send him on loan</button></div>${age(i) < 22 ? `<button class="btn alt sm" data-a="kid:${i}">What he's working on</button>` : ''}<button class="btn alt sm" data-a="rel:${i}">Let him go</button>`) : `${of ? `<button class="btn sm" data-a="deal:${i}">Your offer: ${['waiting', 'they want more', 'accepted', '', '', '', '', '', 'turned down'][of.st] || ''}</button>` : `<button class="btn sm" data-a="deal:${i}">${c < 0 ? 'Talk to him' : 'Make an offer'}</button>`}${DL.clause(i)?.bb?.c === G.me && W.windowOpen() ? `<button class="btn sm" data-a="fetch:${i}" ${DL.clause(i).bb.f > C(G.me).bud ? 'disabled' : ''}>Buy him back for ${money(DL.clause(i).bb.f)}</button>` : ''}<button class="btn alt sm" data-a="three:${i}">Ask Pat, Frank and Nish</button><div class="btns two" style="margin:0"><button class="btn alt sm" data-a="scout:${i}" ${sc || (k > 1 && !SC.again(i)) ? 'disabled' : ''}>${sc ? `${SC.MEN[sc.s ?? 0].n} is on the way` : k > 1 ? (SC.again(i) ? 'Send another cousin' : "We've seen him") : 'Send somebody to look'}</button><button class="btn alt sm" data-a="star:${i}">${G.short.includes(i) ? 'Off your list' : 'Add to your list'}</button></div>`}</div>`);
 };
 act.star = i => {
@@ -2357,6 +2303,16 @@ act.apply = c => {
   G_.apply(+c);
   act.jobs();
   toast('Letter sent. You signed it twice by accident.');
+};
+/* the page underneath, again, without moving it */
+act.tabre = () => {
+  if (!S.G || S.live || !$('#dock') || $('#dock').hidden) return;
+  V.tab === 'team' ? team(true) : V.tab === 'desk' ? desk() : 0;
+  nav();
+};
+act.week = () => {
+  act.toboard();
+  act.ctab('week');
 };
 export function refresh() {
   ({ desk, team, mkt: market, wld: world })[V.tab]?.(true);

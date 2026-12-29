@@ -52,6 +52,7 @@ import {
 import { fit, onFit } from './fit.js';
 import * as Sc from './screens.js';
 import * as PS from './past.js';
+import * as HB from './hub.js';
 import { load } from './shirt.js';
 import { matchday, prep, now, note } from './matchday.js';
 const V = Sc.V;
@@ -132,11 +133,13 @@ act.resume = async cid => {
   try {
     await Save.load(c);
     if (open_()) shut();
+    const away = Date.now() - (S.G.at || Date.now());
     enter();
     if (c.far) Save.save();
     /* you left in the middle of a match. It's still going */
     const m = G_.matchToday();
     if (m && (await Save.jotted())) matchday(m, after);
+    else if (away > 3e7) HB.back(away);
   } catch (e) {
     console.warn(e);
     toast("That career didn't open. Check your connection and try again.");
@@ -188,9 +191,35 @@ async function open_world(t0) {
     busy = false;
   }
 }
+/* the box on this device was packed before there was anything like that in it, or it never got here at all */
+const nowhere = why =>
+  slip(
+    `<h2>That summer hasn't arrived</h2><p class="body">${why ? 'The game couldn’t open its records just now.' : 'The records on this device are from before there was one in them.'} Fetch the game again and it should be there. You need a signal for it, and your careers stay where they are.</p><div class="btns"><button class="btn" data-a="refetch">Fetch it again</button><button class="btn alt" data-a="new">Start in 2026 instead</button></div>`
+  );
+act.refetch = async t => {
+  if (busy) return;
+  busy = true;
+  t.disabled = true;
+  t.textContent = 'Fetching…';
+  let ok = false;
+  try {
+    ok = await Home.renew();
+  } catch {}
+  busy = false;
+  if (ok) return;
+  t.disabled = false;
+  t.textContent = 'Fetch it again';
+  toast('No signal. Nothing has been thrown away. Try it when you’re back on the ground.');
+};
 act.olds = async () => {
   if (busy) return;
-  const [w] = await files();
+  let w;
+  try {
+    [w] = await files();
+  } catch {
+    return nowhere(1);
+  }
+  if (!PS.list(w).length) return nowhere();
   slip(
     `<h2>A different summer</h2>${PS.list(w)
       .map(
@@ -202,8 +231,9 @@ act.olds = async () => {
 };
 act.past = async id => {
   if (busy) return;
-  const [w] = await files(),
-    o = PS.list(w).find(x => x.id === id);
+  const w = (await files().catch(() => []))[0],
+    o = w && PS.list(w).find(x => x.id === id);
+  if (!o) return nowhere(!w);
   let keep = '';
   try {
     keep = localStorage.getItem('hind.name') || '';
@@ -529,7 +559,7 @@ let dl = null;
 })();
 act.opts = () => {
   slip(
-    `<h2>Odds and ends</h2><p class="body">${S.kept === false && !S.far ? "This browser won't let the game save itself. Keep the page open, or save a copy." : S.far ? 'The game saves itself every time you blow the whistle. A private copy goes to your Claude account after every match, so you can carry on from another screen.' : 'The game saves itself on this device every time you blow the whistle.'}</p><div class="btns"><button class="btn alt sm" data-a="mute">${S.mute ? 'Turn the sound on' : 'Turn the sound off'}</button>${dl || Home.give ? '<button class="btn alt sm" data-a="copy">Save a copy to your files</button>' : ''}<button class="btn alt sm" data-a="openf">Open a saved copy</button><button class="btn alt sm" data-a="credits">Who made what</button><button class="btn alt sm" data-a="quit">Back to the front page</button></div>`
+    `<h2>Odds and ends</h2><p class="body">${S.kept === false && !S.far ? "This browser won't let the game save itself. Keep the page open, or save a copy." : S.far ? 'The game saves itself every time you blow the whistle. A private copy goes to your Claude account after every match, so you can carry on from another screen.' : 'The game saves itself on this device every time you blow the whistle.'}</p><div class="btns"><button class="btn alt sm" data-a="mute">${S.mute ? 'Turn the sound on' : 'Turn the sound off'}</button>${dl || Home.give ? '<button class="btn alt sm" data-a="copy">Save a copy to your files</button>' : ''}<button class="btn alt sm" data-a="openf">Open a saved copy</button>${S.G?.my && !S.G.done ? '<button class="btn alt sm" data-a="bells">What stops the whistle</button>' : ''}<button class="btn alt sm" data-a="credits">Who made what</button><button class="btn alt sm" data-a="quit">Back to the front page</button></div>`
   );
 };
 act.credits = () =>

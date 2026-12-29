@@ -240,7 +240,9 @@ export const jobLevel = (i, sp) => {
     a = P.p1[i],
     ab = P.ab[i] / 10;
   if (a === sp) return ab;
-  return (ab + LOSS[a][sp] * (P.p2[i] === sp || P.p3[i] === sp ? 0.25 : 1)) * suits(i, sp);
+  /* a full-back on the wrong side can only cross it by turning round first */
+  const wf = (sp === 3 && P.foot[i] === 1) || (sp === 1 && P.foot[i] === 0) ? 1 : 0;
+  return (ab + LOSS[a][sp] * (P.p2[i] === sp || P.p3[i] === sp ? 0.25 : 1) - wf) * suits(i, sp);
 };
 export const ATN = [
   'Pace',

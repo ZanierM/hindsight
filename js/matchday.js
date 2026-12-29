@@ -38,6 +38,8 @@ import * as Save from './save.js';
 import { report, facts } from './paper.js';
 import * as LG from './ledger.js';
 import * as RM from './room.js';
+import * as DY from './diary.js';
+import * as SD from './side.js';
 import {
   $,
   $$,
@@ -232,7 +234,7 @@ function qs() {
   }
   /* the team Pat would have put out, if you've been fiddling */
   if (!G.pat) {
-    const xi = pickXI(G.me, t.sh, { rest: 1 });
+    const xi = pickXI(G.me, t.sh, SD.opts());
     if (xi.some(i => !G.xi.includes(i))) add("Pat's team plays, not yours", { xi, y: 'pat' });
   }
   /* whatever Pat's fretting about, Nish can check */
@@ -1500,6 +1502,16 @@ function ft() {
   st.changed = was && was.c === G.me ? v.start[me].filter(i => !was.xi.includes(i)).length : 0;
   if (!fr) LG.started(v.start[me]);
   RM.played(st);
+  if (!fr)
+    DY.match(st, {
+      G: E.ST.goal,
+      A: E.ST.asst,
+      R: E.ST.red,
+      opp: me ? v.m[1] : v.m[2],
+      sc: `${g[0]}–${g[1]}`,
+      comp: st.comp,
+      last: v.q.t !== 'L' && !(v.q.t === 'E' && v.m[5] < 50) && v.q.rd?.at(-1)?.ties.length === 1
+    });
   st.hind = reckon(st, fr).catch(e => {
     console.warn(e);
     return null;

@@ -68,6 +68,16 @@ export async function locked() {
   const h = decodeURIComponent(location.hash.slice(1));
   return !(h && (await open(h)));
 }
+/* throw away this device's copy of the game and fetch a new one. Never the careers, and never without somewhere to fetch it from */
+export async function renew() {
+  const r = await fetch('sw.js?' + Date.now(), { cache: 'no-store' }).catch(() => null);
+  if (!r?.ok) return false;
+  const g = await navigator.serviceWorker?.getRegistration();
+  await g?.unregister();
+  for (const n of await caches.keys()) if (n.startsWith('hindsight-')) await caches.delete(n);
+  location.reload();
+  return true;
+}
 // ---------- without a signal
 let touched = false;
 addEventListener('pointerdown', () => (touched = true), { once: true, capture: true });

@@ -177,8 +177,13 @@ export function pickXI(c, sh, o = {}) {
     used = new Set();
   const sc = (i, k) => {
     const f = P.fit[i];
+    /* you've told him who plays there */
+    if (o.pin?.[k] === i) return 500;
     let v = eff(i, sl[k].p);
     if (o.rest) v -= Math.max(0, 80 - f) * 0.22;
+    if (o.why) for (const x of o.why(i, sl[k].p, k)) v += x.v;
+    /* a man who does it every week, over one who could if you asked him nicely */
+    if (P.p1[i] !== sl[k].p) v -= P.p2[i] === sl[k].p ? 1.9 : 2.6;
     if (f < 68) v -= (68 - f) * 0.35;
     /* a man on his first day back starts on the bench, unless there's nobody else within a street of him */
     if (!o.any && easing(i)) v -= 5 + Math.min(4, easing(i) * 0.6);

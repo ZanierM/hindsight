@@ -25,10 +25,12 @@ import {
   month,
   seasonOf,
   suits,
-  jobLevel
+  jobLevel,
+  Cap
 } from './core.js';
 import { SHAPES, avgRat } from './squad.js';
 import * as W from './life.js';
+import * as Z from './season.js';
 import { trait } from './mind.js';
 
 export const clause = i => S.G.cl?.[i];
@@ -226,6 +228,7 @@ export function newYear() {
   }
 }
 export function daily() {
+  watch();
   const G = S.G,
     P = G.P,
     d = G.day;
@@ -494,6 +497,7 @@ export function borrowed(i, own, at, x) {
     d: G.day,
     a0: P.capps[i],
     ab: P.ab[i],
+    ...(x.q != null ? { q: x.q } : {}),
     ...(x.opt ? { opt: x.opt, f: x.f } : {}),
     ...(x.fee ? { fee: x.fee } : {})
   };
@@ -544,50 +548,99 @@ export function stay(i) {
     });
   return true;
 }
-/* once a month: how they're getting on, from people who've seen it */
-export function postcards(away) {
+/* every match their club plays, and whether he was in it. A man can only be left out of something that happened */
+function watch() {
+  const G = S.G,
+    P = G.P;
+  for (const k in G.lo || {}) {
+    const x = G.lo[k],
+      i = +k;
+    if (x.own !== G.me || P.club[i] !== x.at) continue;
+    const y = G.day - 1,
+      n = Z.runOf(x.at, 1)[0]?.[0][0] === y;
+    const t = (x.t ||= { el: 0, pl: 0, st: 0, m: 0, out: 0, ban: 0 });
+    if (n) {
+      if (P.last[i] === y) {
+        const m = Math.max(0, P.mins[i] - (x.mz ?? 0));
+        t.el++;
+        t.pl++;
+        t.m += m;
+        if (m > 60) t.st++;
+      } else if (P.inj[i] >= y) t.out++;
+      else if (x.bz) t.ban++;
+      else t.el++;
+    }
+    x.mz = P.mins[i];
+    x.bz = P.ban[i];
+  }
+}
+/* how it's going, on the evidence. Nobody's said to be sitting down before there's been anything to sit through */
+export const DEAL = ["they'd start him", "he'd be in and out", "he'd mostly watch"];
+export function how(i) {
   const G = S.G,
     P = G.P,
-    l = away
-      .filter(i => loan(i))
-      .map(i => {
-        const x = loan(i),
-          c = C(P.club[i]),
-          n = P.capps[i] - x.a0,
-          m = n - (x.nm ?? 0),
-          up = (P.ab[i] - (x.nb ?? x.ab)) / 10,
-          r = P.st[i] ? avgRat(i) : 0;
-        x.nm = n;
-        if (Math.abs(up) > 1) x.nb = P.ab[i];
-        const hurt = P.inj[i] > G.day,
-          t = hurt
-            ? 'injured, and bored'
-            : !m
-              ? n
-                ? "hasn't played this month"
-                : "hasn't kicked a ball for them"
-              : `${m === 1 ? 'one match' : `${m} matches`} this month${r > 7.1 ? `, and he's playing well` : r && r < 6.4 ? `, and he's finding it hard` : ''}`;
-        return {
-          i,
-          m,
-          n,
-          hurt,
-          t: `${name(i)}, ${c.s}: ${t}.${up > 1 ? [' Getting better. You can see it from the car park.', " He's come on, and he's stopped looking at the floor.", ' Better than when he left, and he knows it.'][i % 3] : up < -1 ? ' Going backwards, if anything.' : ''}`
-        };
-      });
-  if (!l.length) return null;
-  const sat = l.filter(x => !x.m && !x.hurt);
+    x = loan(i),
+    t = x?.t || { el: 0, pl: 0, st: 0, m: 0, out: 0, ban: 0 };
+  if (!x) return null;
+  const want = [0.7, 0.4, 0.12][x.q ?? 1],
+    sh = t.el ? t.m / 90 / t.el : 0,
+    here = G.day - x.d,
+    up = (P.ab[i] - x.ab) / 10,
+    r = P.apps[i] ? avgRat(i) : 0,
+    bits = [];
+  if (t.el)
+    bits.push(
+      `${t.st ? `${NUM(t.st)} start${t.st > 1 ? 's' : ''}` : 'no starts'}${t.pl > t.st ? ` and ${NUM(t.pl - t.st)} off the bench` : ''}, from ${NUM(t.el)} match${t.el > 1 ? 'es' : ''} he could have played in`
+    );
+  if (t.out) bits.push(`${NUM(t.out)} missed injured`);
+  if (t.ban) bits.push(`${NUM(t.ban)} missed suspended`);
+  if (x.q != null) bits.push(`they told us ${DEAL[x.q]}`);
+  if (Math.abs(up) >= 1) bits.push(`${up > 0 ? 'up' : 'down'} from ${Math.round(x.ab / 10)} to ${Math.round(P.ab[i] / 10)}`);
+  const ev = bits.length ? Cap(bits.join('; ')) + '.' : '';
+  const v = (k, l, bad) => ({ k, l, ev, bad, sh, t, r, up });
+  if (P.inj[i] > G.day) return v('hurt', 'Injured');
+  if (t.el < 3) return v('early', 'Too early to judge');
+  if (t.el >= 8 && sh < want * 0.35 && up < 1) return v('recall', 'Fetch him back', 1);
+  if (here > 90 && up <= -1.5) return v('worry', "He's going backwards", 1);
+  if (t.el < 6 || here < 40) return v('settle', 'Settling in');
+  if (sh > want + 0.18 || (r > 7.2 && sh >= want)) return v('over', 'Better than we hoped');
+  if (sh >= want - 0.17) return v('fine', 'About what we agreed');
+  return v('few', 'Not getting many chances', 1);
+}
+const NUM = n =>
+    ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve'][n] || String(n),
+  TONE = {
+    hurt: ['Injured, and bored.', "Injured. He's watched every box set they've got."],
+    early: ["They've hardly played yet. Ask me next month.", "It's too early to say anything, and I'm not going to."],
+    settle: ['Finding his way round. He knows where the kettle is.', "Settling in. Early days, and he's not complaining."],
+    over: ["Better than I'd hoped. I went twice, and the second time it was for fun.", 'Playing like he owns the place.'],
+    fine: [
+      "About what we agreed. That's rare enough to mention.",
+      'Getting his football. You can see it doing him good from the car park.'
+    ],
+    few: ["He's not getting many chances. I'd have a word with them.", 'Sat down more than he should be.'],
+    worry: ["He's going backwards. I'd not leave it.", 'Not coming on. If anything he’s coming off.'],
+    recall: ["He went out to play and he's sitting down.", "They're not using him. I'd have him home."]
+  };
+/* once a month: how they're getting on, from people who've seen it */
+export function postcards(away) {
+  const l = away.filter(i => loan(i)).map(i => ({ i, h: how(i) }));
+  /* a letter that says there's nothing to say isn't a letter */
+  if (!l.length || l.every(x => x.h.k === 'early')) return null;
+  const bad = l.filter(x => ['recall', 'worry'].includes(x.h.k)),
+    n = S.G.day,
+    head = bad[0] || l.find(x => x.h.k !== 'early') || l[0];
   return {
     from: 'frank',
     t: l.length > 1 ? 'How the lads are getting on' : `How ${last(l[0].i)} is getting on`,
     b:
       l
         .slice(0, 7)
-        .map(x => x.t)
+        .map(x => `${name(x.i)}, ${C(S.G.P.club[x.i]).s}. ${TONE[x.h.k][(x.i + n) % 2]} ${x.h.ev}`.trim())
         .join('\n\n') +
-      (sat.length
-        ? `\n\n${sat.length > 1 ? "Some of them went out to play and they're sitting down" : `${last(sat[0].i)} went out to play and he's sitting down`}. ${W.windowOpen() ? "The window's open. I'd fetch him home." : "Nothing to be done till the window's open."}`
+      (bad.length
+        ? `\n\n${W.windowOpen() ? `The window's open. I'd fetch ${bad.length > 1 ? 'them' : last(bad[0].i)} home.` : "Nothing to be done till the window's open. I'm only telling you so you can be annoyed as well."}`
         : ''),
-    i: (sat[0] || l[0]).i
+    i: head.i
   };
 }
