@@ -68,7 +68,7 @@ import {
   club,
   mini,
   cloth,
-  blank,
+  clubMark,
   moodWord,
   posN,
   posS,
@@ -154,7 +154,7 @@ export function desk(stay) {
     if (n) {
       const o = C(opp(n.m)),
         h = isMe(n.m[1]);
-      fx = `<button class="fix paper" data-a="prep"><small>${esc(compName(n.id, n.m))}${n.id !== 'FRI' && RV.derby(G.me, o.id) ? ', the derby' : ''}</small><div class="vs">${blank(o.kit, 170, 1)}<h2>${esc(o.s)}</h2></div><p>${when(n.m[0])}, ${h ? 'at home' : 'away'}<br><span class="soft">${esc(G_.stands(o.id))}</span></p>${n.id === 'FRI' && G_.opener() ? `<p class="soft">Season starts ${fmt(G_.opener().m[0])}</p>` : ''}${G.reh?.k === n.k && G.reh.id === n.id && G.reh.w != null ? `<div class="hand">Nish says ${Math.round(G.reh.w * 100)}% we win</div>` : ''}</button>`;
+      fx = `<button class="fix paper" data-a="prep"><small>${esc(compName(n.id, n.m))}${n.id !== 'FRI' && RV.derby(G.me, o.id) ? ', the derby' : ''}</small><div class="vs">${clubMark(o, 46)}<h2>${esc(o.s)}</h2></div><p>${when(n.m[0])}, ${h ? 'at home' : 'away'}<br><span class="soft">${esc(G_.stands(o.id))}</span></p>${n.id === 'FRI' && G_.opener() ? `<p class="soft">Season starts ${fmt(G_.opener().m[0])}</p>` : ''}${G.reh?.k === n.k && G.reh.id === n.id && G.reh.w != null ? `<div class="hand">Nish says ${Math.round(G.reh.w * 100)}% we win</div>` : ''}</button>`;
     } else
       fx = `<div class="fix paper"><small>No fixtures</small><h2 class="cond">The season is over</h2><p>Keep blowing the whistle and the next one starts ${Z.turns(k.lg) ? 'on 1 July' : 'just after Christmas'}.</p></div>`;
   } else
@@ -171,7 +171,7 @@ export function desk(stay) {
   return (
     paint(
       `<section class="desk ${wood()}"><h1 class="vh" style="position:absolute;left:-9999px">Your desk</h1><div class="top">${cal}${fx}</div><div class="post">${un.length > 2 ? '<div class="peek" style="transform:rotate(-1.900deg) translate(3px,5px)"></div>' : ''}${un.length > 1 ? '<div class="peek" style="transform:rotate(1.300deg) translate(-2px,3px)"></div>' : ''}${post}<div class="trow">${big && GD.note() ? '<button class="seektab" data-a="pats">Pat’s list</button>' : '<button class="seektab" data-a="seek">Where’s the…?</button>'}<button class="traytab" data-a="trays:${TY.count('ask') > 1 ? 'ask' : 'all'}">All the letters${TY.count('ask') ? `<b>${TY.count('ask')} waiting</b>` : ''}</button></div></div>
-  <div class="things">${big ? '' : GD.note()}<button class="thing gaz" data-a="gaz" style="box-shadow:var(--shade)"><div class="mast">The Gazette</div><h3>${esc(hl.h)}</h3><p>${esc(hl.p)}</p>${big && hls[1] ? `<h3 class="two">${esc(hls[1].h)}</h3><p>${esc(hls[1].p)}</p>` : ''}</button>${k ? `<button class="thing folder" data-a="club"><b>${esc(k.s)}</b><span>${esc(G.aim.s)}</span><span>Board: ${G_.mood(G.bd).toLowerCase()}</span></button>` : `<button class="thing folder" data-a="career"><b>Your CV</b><span>${plural(G.my.p || sum(G.my.clubs.map(c => c.p)), 'match', 'matches')}</span></button>`}
+  <div class="things">${big ? '' : GD.note()}<button class="thing gaz" data-a="gaz" style="box-shadow:var(--shade)"><div class="mast">The Gazette</div><h3>${esc(hl.h)}</h3><p>${esc(hl.p)}</p>${big && hls[1] ? `<h3 class="two">${esc(hls[1].h)}</h3><p>${esc(hls[1].p)}</p>` : ''}</button>${k ? `<button class="thing folder" data-a="club"><b>${mini(k, 's')} ${esc(k.s)}</b><span>${esc(G.aim.s)}</span><span>Board: ${G_.mood(G.bd).toLowerCase()}</span></button>` : `<button class="thing folder" data-a="career"><b>Your CV</b><span>${plural(G.my.p || sum(G.my.clubs.map(c => c.p)), 'match', 'matches')}</span></button>`}
   <button class="thing tea" data-a="tea" aria-label="Your tea"><img class="mug" src="img/mug.webp" alt="" width="330" height="314"></button><button class="thing pola${RC.rec().clip.length > 2 || G.album.length > 12 ? ' more' : ''}" data-a="album"><span class="im" data-pic="${al?.id || ''}" style="${al ? '' : 'background:#39483d url(img/hero.webp) 50% 62%/cover'}"></span><span>${al ? esc(al.cap) : 'Photos go here'}</span></button>
   <button class="thing cbt" data-a="cab" aria-label="Trophies">${
     hon.length
@@ -628,7 +628,7 @@ act.career = () => {
       .reverse()
       .map(
         c =>
-          `<div class="row" style="grid-template-columns:28px 1fr auto">${mini(C(c.c).kit)}<span><b>${esc(C(c.c).s)}</b><small>${fmtY(c.from)} to ${c.to ? fmtY(c.to) : 'now'}${c.how === 'sacked' ? ', sacked' : c.how === 'resigned' ? ', walked out' : c.how === 'expired' ? ', contract up' : ''}</small></span><span class="r num">${c.w}-${c.d}-${c.p - c.w - c.d}</span></div>`
+          `<div class="row" style="grid-template-columns:28px 1fr auto">${mini(C(c.c))}<span><b>${esc(C(c.c).s)}</b><small>${fmtY(c.from)} to ${c.to ? fmtY(c.to) : 'now'}${c.how === 'sacked' ? ', sacked' : c.how === 'resigned' ? ', walked out' : c.how === 'expired' ? ', contract up' : ''}</small></span><span class="r num">${c.w}-${c.d}-${c.p - c.w - c.d}</span></div>`
       )
       .join('')}${
       m.yrs?.length
@@ -636,7 +636,7 @@ act.career = () => {
             .reverse()
             .map(
               y =>
-                `<button class="row" style="grid-template-columns:28px 1fr auto" data-a="year:${y.id}">${mini(C(y.c).kit)}<span><b>${y.y}</b><small>${esc(C(y.c).s)}, ${esc(y.ln)}</small></span><span class="r"><b>${G_.ord(y.pl)}</b></span></button>`
+                `<button class="row" style="grid-template-columns:28px 1fr auto" data-a="year:${y.id}">${mini(C(y.c))}<span><b>${y.y}</b><small>${esc(C(y.c).s)}, ${esc(y.ln)}</small></span><span class="r"><b>${G_.ord(y.pl)}</b></span></button>`
             )
             .join('')}`
         : ''
@@ -1234,7 +1234,7 @@ act.lout = i => {
     `<h2>Where to, for ${esc(last(i))}?</h2><p class="body">${l.length ? `Until the end of June. You can fetch him back ${month(S.G.day) > 6 && month(S.G.day) < 12 ? 'in January' : 'before the window shuts'} if he isn't playing. He's on ${money(P.wage[i])} a week.` : 'Nobody at the right level has room for him. Ask again next week.'}</p>${l
       .map(
         x =>
-          `<button class="row pl" style="grid-template-columns:30px 1fr" data-a="loutok:${i}:${x.c}">${mini(C(x.c).kit)}<span><b>${esc(C(x.c).s)}</b><small>${DL.QUEUE[x.q]} They pay ${x.sh === 1 ? 'all his wages' : `${x.sh * 100}% of his wages`}${x.fee ? ` and ${money(x.fee)} for the loan of him` : ''}.${x.opt ? ` They can buy him in June for ${money(x.opt)}.` : ''}</small></span></button>`
+          `<button class="row pl" style="grid-template-columns:30px 1fr" data-a="loutok:${i}:${x.c}">${mini(C(x.c))}<span><b>${esc(C(x.c).s)}</b><small>${DL.QUEUE[x.q]} They pay ${x.sh === 1 ? 'all his wages' : `${x.sh * 100}% of his wages`}${x.fee ? ` and ${money(x.fee)} for the loan of him` : ''}.${x.opt ? ` They can buy him in June for ${money(x.opt)}.` : ''}</small></span></button>`
       )
       .join('')}<div class="btns"><button class="btn alt" data-a="man:${i}">Keep him here</button></div>`
   );
@@ -1682,7 +1682,7 @@ act.contracts = () => {
 const mrow = (i, x = '') => {
   const P = S.G.P,
     c = P.club[i];
-  return `<button class="row pl" style="grid-template-columns:30px 1fr auto" data-a="man:${i}">${c >= 0 ? mini(C(c).kit) : '<span class="pos">Free</span>'}<span><b>${esc(name(i))}</b><small>${posN(i)}, ${Math.floor(age(i))}. ${c < 0 ? 'No club' : esc(C(c).s)}${P.par[i] >= 0 ? `, on loan from ${esc(C(P.par[i]).s)}` : ''}${x ? `<br>${x}` : ''}</small></span><span class="r">${lev(i)}<small>${c < 0 ? 'Free' : isMe(c) ? 'Yours' : P.par[i] >= 0 ? 'On loan' : money(W.ask(i))}</small></span></button>`;
+  return `<button class="row pl" style="grid-template-columns:30px 1fr auto" data-a="man:${i}">${c >= 0 ? mini(C(c)) : '<span class="pos">Free</span>'}<span><b>${esc(name(i))}</b><small>${posN(i)}, ${Math.floor(age(i))}. ${c < 0 ? 'No club' : esc(C(c).s)}${P.par[i] >= 0 ? `, on loan from ${esc(C(P.par[i]).s)}` : ''}${x ? `<br>${x}` : ''}</small></span><span class="r">${lev(i)}<small>${c < 0 ? 'Free' : isMe(c) ? 'Yours' : P.par[i] >= 0 ? 'On loan' : money(W.ask(i))}</small></span></button>`;
 };
 const rows = a => (a.length ? `<div class="rows">${a.join('')}</div>` : '');
 const shopping = () => {
@@ -1701,7 +1701,7 @@ const dealing = () => {
       .slice(-12)
       .reverse();
   const ru = WD.heard().slice(0, 6);
-  return `${o.length ? `<h3 class="sub" style="margin-top:0">You want</h3>${rows(o.map(x => mrow(x.i, `<b class="${x.st === 2 ? 'good' : x.st === 8 ? 'bad' : ''}">${['Waiting to hear', x.loan || !x.want ? 'They want more' : `They want ${money(DL.total(x.want))}${x.want.so || x.want.bon ? ' and a bit' : ''}`, 'Accepted. Talk to him', '', '', '', '', '', 'Turned down'][x.st] || ''}</b>`)))}` : ''}${bd.length ? `<h3 class="sub">They want</h3>${rows(bd.map(x => `<button class="row pl" style="grid-template-columns:30px 1fr auto" data-a="bidm:${x.id}">${mini(C(x.c).kit)}<span><b>${esc(name(x.i))}</b><small>${esc(C(x.c).s)}</small></span><b>${money(x.fee)}</b></button>`))}` : ''}${dn.length ? `<h3 class="sub">Done</h3>${rows(dn.map(d => `<div class="row" style="grid-template-columns:1fr auto"><span><b>${esc(name(d[1]))}</b><small>${isMe(d[3]) ? `from ${d[2] < 0 ? 'nowhere' : esc(C(d[2]).s)}` : `to ${d[3] < 0 ? 'nowhere' : esc(C(d[3]).s)}`}, ${fmt(d[0])}</small></span><b>${d[4] ? money(d[4]) : 'Free'}</b></div>`))}` : ''}${ru.length ? `<h3 class="sub">The Gazette says</h3>${rows(ru.map(r => `<button class="row pl" style="grid-template-columns:30px 1fr auto" data-a="man:${r.i}">${mini(C(r.c).kit)}<span><b>${esc(name(r.i))}</b><small>${esc(C(r.c).s)} want him</small></span><small class="r">${r.done ? (S.G.P.club[r.i] === r.c ? 'It was true' : 'It came to nothing') : fmt(r.d)}</small></button>`))}${WD.pikes() ? `<p class="soft">${WD.pikes().replace("She's", 'Deborah Pike has')}</p>` : ''}` : ''}${!o.length && !bd.length && !dn.length && !ru.length ? '<p class="empty">No deals on the go.</p>' : ''}<div class="btns"><button class="btn alt sm" data-a="contracts">Contracts running out</button></div>`;
+  return `${o.length ? `<h3 class="sub" style="margin-top:0">You want</h3>${rows(o.map(x => mrow(x.i, `<b class="${x.st === 2 ? 'good' : x.st === 8 ? 'bad' : ''}">${['Waiting to hear', x.loan || !x.want ? 'They want more' : `They want ${money(DL.total(x.want))}${x.want.so || x.want.bon ? ' and a bit' : ''}`, 'Accepted. Talk to him', '', '', '', '', '', 'Turned down'][x.st] || ''}</b>`)))}` : ''}${bd.length ? `<h3 class="sub">They want</h3>${rows(bd.map(x => `<button class="row pl" style="grid-template-columns:30px 1fr auto" data-a="bidm:${x.id}">${mini(C(x.c))}<span><b>${esc(name(x.i))}</b><small>${esc(C(x.c).s)}</small></span><b>${money(x.fee)}</b></button>`))}` : ''}${dn.length ? `<h3 class="sub">Done</h3>${rows(dn.map(d => `<div class="row" style="grid-template-columns:1fr auto"><span><b>${esc(name(d[1]))}</b><small>${isMe(d[3]) ? `from ${d[2] < 0 ? 'nowhere' : esc(C(d[2]).s)}` : `to ${d[3] < 0 ? 'nowhere' : esc(C(d[3]).s)}`}, ${fmt(d[0])}</small></span><b>${d[4] ? money(d[4]) : 'Free'}</b></div>`))}` : ''}${ru.length ? `<h3 class="sub">The Gazette says</h3>${rows(ru.map(r => `<button class="row pl" style="grid-template-columns:30px 1fr auto" data-a="man:${r.i}">${mini(C(r.c))}<span><b>${esc(name(r.i))}</b><small>${esc(C(r.c).s)} want him</small></span><small class="r">${r.done ? (S.G.P.club[r.i] === r.c ? 'It was true' : 'It came to nothing') : fmt(r.d)}</small></button>`))}${WD.pikes() ? `<p class="soft">${WD.pikes().replace("She's", 'Deborah Pike has')}</p>` : ''}` : ''}${!o.length && !bd.length && !dn.length && !ru.length ? '<p class="empty">No deals on the go.</p>' : ''}<div class="btns"><button class="btn alt sm" data-a="contracts">Contracts running out</button></div>`;
 };
 /* what everybody else has been buying: biggest clubs and biggest money first, but recent */
 const elsewhere = () => {
@@ -1714,7 +1714,7 @@ const elsewhere = () => {
       .slice(0, 9)
       .map(x => x[0])
       .sort((x, y) => y[0] - x[0]);
-  return `<h2 class="sub" style="margin-top:0">Done elsewhere</h2>${l.length ? l.map(([d, i, a, b, f]) => `<button class="row pl" style="grid-template-columns:30px 1fr auto" data-a="man:${i}">${mini(C(b).kit)}<span><b>${esc(name(i))}</b><small>${a < 0 ? 'No club' : esc(C(a).s)} to ${esc(C(b).s)}, ${fmt(d).slice(4)}</small></span><b>${f ? money(f) : 'Free'}</b></button>`).join('') : '<p class="empty">Nobody has bought anybody. Everybody is pretending to be asleep.</p>'}`;
+  return `<h2 class="sub" style="margin-top:0">Done elsewhere</h2>${l.length ? l.map(([d, i, a, b, f]) => `<button class="row pl" style="grid-template-columns:30px 1fr auto" data-a="man:${i}">${mini(C(b))}<span><b>${esc(name(i))}</b><small>${a < 0 ? 'No club' : esc(C(a).s)} to ${esc(C(b).s)}, ${fmt(d).slice(4)}</small></span><b>${f ? money(f) : 'Free'}</b></button>`).join('') : '<p class="empty">Nobody has bought anybody. Everybody is pretending to be asleep.</p>'}`;
 };
 /* before you buy a left-back, look at your left-backs */
 const depth = () => {
@@ -2148,7 +2148,7 @@ act.cl = c => {
     t = G.cp[k.lg] ? Z.tab(k.lg).find(x => x.c === c) : null,
     sq = [...G.sq[c]].sort((a, b) => P.ab[b] - P.ab[a]);
   slip(
-    `<div class="card-top">${blank(k.kit, 330, c % 3)}<div><h2>${esc(k.n)}</h2><p>${esc(k.gr || '')}${k.gr ? '<br>' : ''}${k.cap.toLocaleString('en-GB')} seats${isMe(c) || k.lg === 'OUT' || k.lg === 'EUR' ? '' : `<br>${k.woe ? `<b class="bad">${k.woe.s > 1 ? 'In administration' : 'Short of money'}</b>` : OW.KIND[OW.kind(k)].n}`}</p></div></div><div class="three"><div><b>${t?.p ? G_.ord(Z.place(c)) : '–'}</b><small>${esc(L(k.lg)?.name || '')}</small></div><div><b>${t ? t.pts : '–'}</b><small>Points</small></div><div><b>${isMe(c) ? W.odds(G.bd + 8) : W.odds(k.sec ?? 60)}</b><small>Next to go</small></div></div><p>${isMe(c) ? 'Managed by you.' : k.mgr ? `Managed by ${esc(k.mgr.n)}, ${esc(k.mgr.tag)}. Likes a ${SHAPES[k.mgr.f].n}${RV.idea(k.mgr) ? ` and ${RV.idea(k.mgr).t}` : ''}.${RV.met(k.mgr.n) ? ` You've beaten him ${plural(RV.met(k.mgr.n).w, 'time')} in ${RV.met(k.mgr.n).p}.` : ''}` : ''}</p>${
+    `<div class="card-top">${clubMark(k, 104)}<div><h2>${esc(k.n)}</h2><p>${esc(k.gr || '')}${k.gr ? '<br>' : ''}${k.cap.toLocaleString('en-GB')} seats${isMe(c) || k.lg === 'OUT' || k.lg === 'EUR' ? '' : `<br>${k.woe ? `<b class="bad">${k.woe.s > 1 ? 'In administration' : 'Short of money'}</b>` : OW.KIND[OW.kind(k)].n}`}</p></div></div><div class="three"><div><b>${t?.p ? G_.ord(Z.place(c)) : '–'}</b><small>${esc(L(k.lg)?.name || '')}</small></div><div><b>${t ? t.pts : '–'}</b><small>Points</small></div><div><b>${isMe(c) ? W.odds(G.bd + 8) : W.odds(k.sec ?? 60)}</b><small>Next to go</small></div></div><p>${isMe(c) ? 'Managed by you.' : k.mgr ? `Managed by ${esc(k.mgr.n)}, ${esc(k.mgr.tag)}. Likes a ${SHAPES[k.mgr.f].n}${RV.idea(k.mgr) ? ` and ${RV.idea(k.mgr).t}` : ''}.${RV.met(k.mgr.n) ? ` You've beaten him ${plural(RV.met(k.mgr.n).w, 'time')} in ${RV.met(k.mgr.n).p}.` : ''}` : ''}</p>${
       RV.foes(c).length
         ? `<p class="soft">Can't stand ${esc(
             RV.foes(c)
@@ -2209,7 +2209,7 @@ act.recs = k => {
   const G = S.G,
     r = RC.rec(),
     game = m =>
-      `<div class="row" style="grid-template-columns:28px 1fr auto">${mini(C(m[2]).kit)}<span><b>${esc(C(m[2]).s)}, ${m[5] ? 'home' : 'away'}</b><small>${fmtY(m[0])}${m[1] === G.me ? '' : `, with ${esc(C(m[1]).s)}`}</small></span><b class="r num">${m[3]}–${m[4]}</b></div>`,
+      `<div class="row" style="grid-template-columns:28px 1fr auto">${mini(C(m[2]))}<span><b>${esc(C(m[2]).s)}, ${m[5] ? 'home' : 'away'}</b><small>${fmtY(m[0])}${m[1] === G.me ? '' : `, with ${esc(C(m[1]).s)}`}</small></span><b class="r num">${m[3]}–${m[4]}</b></div>`,
     sig = x =>
       `<div class="row" style="grid-template-columns:1fr"><span><b>${esc(x.n)}</b><small>${fmtY(x.d)}. ${esc(RC.did(x))}</small></span></div>`,
     sec = (h, l, e) => `<h3 class="sub">${h}</h3>${l.length ? l.join('') : `<p class="soft">${e}</p>`}`;
@@ -2328,7 +2328,7 @@ act.jobs = () => {
           const c = C(x.c),
             ap = (G.apps || []).some(a => a.c === x.c),
             p = G_.chanceOf(x.c);
-          return `<div class="row" style="grid-template-columns:30px 1fr auto">${mini(c.kit)}<span><b>${esc(c.s)}</b><small>${esc(G_.stands(c.id))}. ${p > 0.6 ? "They'd love you" : p > 0.35 ? "You'd have a chance" : p > 0.12 ? 'Long shot' : 'Dreaming'}</small></span><button class="chip" data-a="apply:${x.c}" ${ap ? 'disabled' : ''}>${ap ? 'Sent' : 'Apply'}</button></div>`;
+          return `<div class="row" style="grid-template-columns:30px 1fr auto">${mini(c)}<span><b>${esc(c.s)}</b><small>${esc(G_.stands(c.id))}. ${p > 0.6 ? "They'd love you" : p > 0.35 ? "You'd have a chance" : p > 0.12 ? 'Long shot' : 'Dreaming'}</small></span><button class="chip" data-a="apply:${x.c}" ${ap ? 'disabled' : ''}>${ap ? 'Sent' : 'Apply'}</button></div>`;
         })
         .join('') || '<p class="empty">No vacancies today. Somebody will lose 5–0 at the weekend.</p>'
     }`

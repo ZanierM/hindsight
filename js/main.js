@@ -42,7 +42,8 @@ import {
   colours,
   grain,
   mini,
-  blank,
+  clubMark,
+  loadCrests,
   club,
   whistle,
   still,
@@ -77,7 +78,7 @@ async function title() {
   list = await Save.careers();
   gate = await Home.locked();
   front();
-  if (!gate) files().catch(() => {});
+  if (!gate) { loadCrests(); files().catch(() => {}); }
   /* whichever screen played last wins */
   check = Save.farCareers().then(far => {
     for (const f of far) {
@@ -122,7 +123,7 @@ function knock(b, a) {
     if (gate) {
       $('#pw').value = pw;
       toast("That isn't it. The steward has folded his arms.");
-    } else files().catch(() => {});
+    } else { loadCrests(); files().catch(() => {}); }
   };
 }
 act.resume = async cid => {
@@ -134,7 +135,7 @@ act.resume = async cid => {
   await Promise.race([check, wait(2500)]);
   const c = list.find(x => x.cid === cid);
   try {
-    await Save.load(c);
+    await Promise.all([Save.load(c), loadCrests()]);
     if (open_()) shut();
     const away = Date.now() - (S.G.at || Date.now());
     enter();
@@ -165,7 +166,7 @@ act.resume = async cid => {
 };
 act.others = () =>
   slip(
-    `<h2>Your careers</h2><p class="body">All of them think they were the real one.</p>${list.map(c => `<div class="row" style="grid-template-columns:30px 1fr auto">${mini(c.kit)}<button data-a="resume:${c.cid}" style="text-align:left;min-height:44px"><b>${esc(c.s)}</b><small>${esc(c.n)}, ${when(c, 1)}${c.w ? `, ${plural(c.w, 'thing')} won` : ''}</small></button><button class="chip" data-a="binc:${c.cid}">Throw away</button></div>`).join('')}`
+    `<h2>Your careers</h2><p class="body">All of them think they were the real one.</p>${list.map(c => `<div class="row" style="grid-template-columns:30px 1fr auto">${mini(c)}<button data-a="resume:${c.cid}" style="text-align:left;min-height:44px"><b>${esc(c.s)}</b><small>${esc(c.n)}, ${when(c, 1)}${c.w ? `, ${plural(c.w, 'thing')} won` : ''}</small></button><button class="chip" data-a="binc:${c.cid}">Throw away</button></div>`).join('')}`
   );
 act.binc = async (cid, t) => {
   if (t.dataset.sure == null) {
@@ -193,7 +194,7 @@ async function open_world(t0) {
   const b = $('#tb');
   if (b) b.innerHTML = '<div class="spin"></div>';
   try {
-    const [w, p, m] = await files();
+    const [[w, p, m]] = await Promise.all([files(), loadCrests()]);
     await wait(30);
     W.build(w, p, m, 1, t0);
     vacancies();
@@ -274,7 +275,7 @@ act.pastgo = async id => {
     localStorage.setItem('hind.name', n);
   } catch {}
   try {
-    const [w, p, m] = await files(),
+    const [[w, p, m]] = await Promise.all([files(), loadCrests()]),
       o = PS.list(w).find(x => x.id === id);
     await wait(20);
     G_.start(w, p, m, { club: PS.dress(Object.fromEntries(w), o).me, name: n, t0: 0, past: o });
@@ -361,7 +362,7 @@ function vacancies() {
   }
   $('#dock').hidden = true;
   paint(
-    `<div class="newspage"><div class="mast">The Gazette</div><div class="rule"><span>${fmtL(G.day)} ${year(G.day)}</span><span>Situations vacant</span></div><h2>Managers wanted</h2><p class="txt" style="margin-bottom:12px">${fresh ? 'For the new season. Apply within. Bring your own cones.' : 'Apply within. No timewasters. The last one was a timewaster.'}</p><div class="ads">${out.map(([c, t]) => `<button class="ad" data-a="pick:${c.id}">${blank(c.kit, 180, c.id % 3)}<span><h3>${esc(c.s)}</h3><p>${esc(t(c))}</p></span></button>`).join('')}</div><div class="btns"><button class="btn dark" data-a="any">Any other club in the world</button><button class="btn alt" data-a="from:${fresh ? START : 0}">${fresh ? 'Start mid-season instead' : 'Start from the first day of the season instead'}</button></div></div>`
+    `<div class="newspage"><div class="mast">The Gazette</div><div class="rule"><span>${fmtL(G.day)} ${year(G.day)}</span><span>Situations vacant</span></div><h2>Managers wanted</h2><p class="txt" style="margin-bottom:12px">${fresh ? 'For the new season. Apply within. Bring your own cones.' : 'Apply within. No timewasters. The last one was a timewaster.'}</p><div class="ads">${out.map(([c, t]) => `<button class="ad" data-a="pick:${c.id}">${clubMark(c, 52)}<span><h3>${esc(c.s)}</h3><p>${esc(t(c))}</p></span></button>`).join('')}</div><div class="btns"><button class="btn dark" data-a="any">Any other club in the world</button><button class="btn alt" data-a="from:${fresh ? START : 0}">${fresh ? 'Start mid-season instead' : 'Start from the first day of the season instead'}</button></div></div>`
   );
   toTop();
 }
@@ -385,7 +386,7 @@ act.anyl = id => {
   const G = S.G,
     t = Z.tab(id);
   slip(
-    `<h2>${esc(L(id).name)}</h2><button class="chip" data-a="any" style="margin:10px 0">All leagues</button>${t.map((x, k) => `<button class="row" style="grid-template-columns:28px 28px 1fr auto" data-a="pick:${x.c}"><span class="soft">${k + 1}</span>${mini(C(x.c).kit)}<b>${esc(C(x.c).s)}</b><span class="soft num">${x.p ? x.pts + ' pts' : ''}</span></button>`).join('')}`
+    `<h2>${esc(L(id).name)}</h2><button class="chip" data-a="any" style="margin:10px 0">All leagues</button>${t.map((x, k) => `<button class="row" style="grid-template-columns:28px 28px 1fr auto" data-a="pick:${x.c}"><span class="soft">${k + 1}</span>${mini(C(x.c))}<b>${esc(C(x.c).s)}</b><span class="soft num">${x.p ? x.pts + ' pts' : ''}</span></button>`).join('')}`
   );
 };
 const THANKS =
@@ -404,7 +405,7 @@ act.pick = c => {
   nm ||= keep;
   const t = G.cp[k.lg] ? Z.tab(k.lg).find(x => x.c === c) : null;
   slip(
-    `<div class="card-top">${blank(k.kit, 330, 1)}<div><h2>${esc(k.n)}</h2><p>${esc(L(k.lg).name)}, ${t?.p ? G_.ord(Z.place(c)) : 'season not started'}<br>${esc(k.gr)}${k.gr ? ', ' : ''}${k.cap.toLocaleString('en-GB')} seats</p></div></div><p class="body">This is a contract between ${esc(k.s)} and the undersigned. He will do his best. We will all pretend that's enough.</p><label for="nm" style="font-weight:650;font-size:15px">Your name</label><input class="inp hand" id="nm" maxlength="24" value="${esc(nm)}" autocomplete="name" style="font-size:32px;height:62px;margin-top:5px" placeholder="Sign here"><div class="btns"><button class="btn" data-a="sign1:${c}">Sign it</button></div>`
+    `<div class="card-top">${clubMark(k, 104)}<div><h2>${esc(k.n)}</h2><p>${esc(L(k.lg).name)}, ${t?.p ? G_.ord(Z.place(c)) : 'season not started'}<br>${esc(k.gr)}${k.gr ? ', ' : ''}${k.cap.toLocaleString('en-GB')} seats</p></div></div><p class="body">This is a contract between ${esc(k.s)} and the undersigned. He will do his best. We will all pretend that's enough.</p><label for="nm" style="font-weight:650;font-size:15px">Your name</label><input class="inp hand" id="nm" maxlength="24" value="${esc(nm)}" autocomplete="name" style="font-size:32px;height:62px;margin-top:5px" placeholder="Sign here"><div class="btns"><button class="btn" data-a="sign1:${c}">Sign it</button></div>`
   );
   $('#nm').oninput = e => {
     nm = e.target.value;
@@ -422,7 +423,7 @@ act.sign1 = async c => {
     localStorage.setItem('hind.name', n);
   } catch {}
   try {
-    const [w, p, m] = await files();
+    const [[w, p, m]] = await Promise.all([files(), loadCrests()]);
     await wait(20);
     G_.start(w, p, m, { club: +c, name: n, t0: S.G.t0 });
   } catch (e) {
@@ -671,7 +672,7 @@ const boot = async d => {
       try {
         const c = (await Save.careers()).find(x => x.cid === d.on);
         if (c) {
-          await Save.load(c);
+          await Promise.all([Save.load(c), loadCrests()]);
           return enter();
         }
       } catch {}

@@ -4,6 +4,7 @@ import { shirt, load, kitOf, hex, lum, contrast, numberInk, rgb } from './shirt.
 import { guess, pots, know } from './game.js';
 import { suits } from './core.js';
 import * as Z from './season.js';
+import { crestPack } from './home.js';
 import { fit } from './fit.js';
 export const $ = (q, e = document) => e.querySelector(q),
   $$ = (q, e = document) => [...e.querySelectorAll(q)];
@@ -69,9 +70,38 @@ export const cloth = (i, w = 240, v = 0, c) =>
   `<canvas data-k="${esc([kitFor(i, c), last(i), S.G.P.no[i], w, v].join('|'))}" width="${w}" height="${Math.round((w * 0.82) / 0.66)}" aria-hidden="true"></canvas>`;
 export const blank = (kit, w = 160, v = 0) =>
   `<canvas data-k="${esc([kit, '', '', w, v].join('|'))}" width="${w}" height="${Math.round((w * 0.82) / 0.66)}" aria-hidden="true"></canvas>`;
+// Historic scenarios reuse team numbers. Names and codes stay with the actual club.
+// Older career summaries only contain a short name, so skip ambiguous matches.
+const badges = new Map(), shorts = new Map();
+let loading;
+export function loadCrests() {
+  return loading ||= crestPack().then(pack => {
+    for (const [key, [shortName, data]] of Object.entries(pack)) {
+      badges.set(key, data);
+      shorts.set(shortName, shorts.has(shortName) ? null : key);
+    }
+  }).catch(() => { loading = null; });
+}
+function crest(c, cls, size, style = '') {
+  const key = c.n && c.k ? c.n + '|' + c.k : shorts.get(c.s);
+  let src = badges.get(key);
+  if (!src) return '';
+  if (!src.startsWith('blob:')) {
+    const bytes = Uint8Array.from(atob(src), x => x.charCodeAt(0));
+    src = URL.createObjectURL(new Blob([bytes], { type: 'image/webp' }));
+    badges.set(key, src);
+  }
+  const dimension = size ? `width:${size}px;height:${size}px;flex:none;` : '';
+  return `<img class="crest ${cls}" style="${dimension}${style}object-fit:contain;vertical-align:middle;pointer-events:none" alt="" src="${src}">`;
+}
+export const clubMark = (c, size) => crest(c, '', size) || blank(c.kit, size * 3);
+export const scoreMark = c => crest(c, 'kit s', 21, 'background:white;border-radius:4px;padding:1px;margin:0 3px;');
 /* ---- a little shirt for tables */
 const mk = new Map();
-export function mini(kit, cls = '') {
+export function mini(team, cls = '') {
+  const image = crest(team, 'kit ' + cls);
+  if (image) return image;
+  const kit = team.kit;
   const id = kit + cls;
   if (mk.has(id)) return mk.get(id);
   const k = kitOf(kit),
@@ -98,7 +128,7 @@ export function mini(kit, cls = '') {
   return s;
 }
 /* the same clip ids repeat across a page, which is fine: they're the same shape */
-export const club = (c, cls = 's') => `${mini(C(c).kit, cls)}${esc(C(c).s)}`;
+export const club = (c, cls = 's') => `${mini(C(c), cls)}${esc(C(c).s)}`;
 /* ---- the club's colours, everywhere */
 export function colours(c) {
   const r = document.documentElement.style,

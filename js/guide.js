@@ -92,7 +92,7 @@ const hits = q => {
         'Clubs',
         cl.map(
           c =>
-            `<button class="row" style="grid-template-columns:30px 1fr" data-a="cl:${c.id}">${mini(c.kit)}<b>${esc(c.n)}</b></button>`
+            `<button class="row" style="grid-template-columns:30px 1fr" data-a="cl:${c.id}">${mini(c)}<b>${esc(c.n)}</b></button>`
         )
       ) +
       h(
