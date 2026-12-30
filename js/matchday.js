@@ -56,7 +56,8 @@ import {
   toast,
   mini,
   club,
-  blank,
+  clubMark,
+  scoreMark,
   dots,
   bar,
   dress,
@@ -102,7 +103,7 @@ export function prep() {
     h = isMe(m[1]);
   if (!G.reh || G.reh.id !== n.id || G.reh.k !== n.k) G.reh = { id: n.id, k: n.k, asks: [] };
   slip(
-    `<div class="from"><b>${esc(compName(n.id, m))}</b><span style="margin-right:42px">${fmt(m[0])}</span></div><div class="card-top" style="margin-top:4px">${blank(o.kit, 330, 0)}<div><h2>${h ? '' : 'at '}${esc(o.s)}</h2><p>${o.mgr ? `${esc(o.mgr.n)}, ${esc(o.mgr.tag)}${RV.idea(o.mgr) ? ` who ${RV.idea(o.mgr).t}` : ''}<br>` : ''}Usually a ${SHAPES[styleOf(o.id).sh].n}</p><p style="margin-top:7px">${dots(o.id)}</p></div></div>${between(o, n)}<p><b>Watch:</b> ${k3.map(i => `<button data-a="man:${i}" style="text-decoration:underline;text-underline-offset:3px;padding:11px 0">${esc(last(i))}</button>`).join(', ')}</p>${noticed(o)}${EY.list().length ? `<button class="lnk" data-a="eyes:0">Our last match, in pictures</button>` : ''}<div id="pw">${worries(n)}</div><div class="lap" style="margin-top:16px" id="lap">${lap()}</div><div class="btns"><button class="btn alt sm" data-a="toboard">Go to the chalkboard</button></div>`
+    `<div class="from"><b>${esc(compName(n.id, m))}</b><span style="margin-right:42px">${fmt(m[0])}</span></div><div class="card-top" style="margin-top:4px">${clubMark(o, 104)}<div><h2>${h ? '' : 'at '}${esc(o.s)}</h2><p>${o.mgr ? `${esc(o.mgr.n)}, ${esc(o.mgr.tag)}${RV.idea(o.mgr) ? ` who ${RV.idea(o.mgr).t}` : ''}<br>` : ''}Usually a ${SHAPES[styleOf(o.id).sh].n}</p><p style="margin-top:7px">${dots(o.id)}</p></div></div>${between(o, n)}<p><b>Watch:</b> ${k3.map(i => `<button data-a="man:${i}" style="text-decoration:underline;text-underline-offset:3px;padding:11px 0">${esc(last(i))}</button>`).join(', ')}</p>${noticed(o)}${EY.list().length ? `<button class="lnk" data-a="eyes:0">Our last match, in pictures</button>` : ''}<div id="pw">${worries(n)}</div><div class="lap" style="margin-top:16px" id="lap">${lap()}</div><div class="btns"><button class="btn alt sm" data-a="toboard">Go to the chalkboard</button></div>`
   );
 }
 /* what their manager will have seen, because anybody could have */
@@ -503,7 +504,7 @@ export async function matchday(fx, done) {
       i >= 0
         ? `<button data-a="man:${i}" style="display:flex;gap:7px;align-items:center;min-height:30px;font-size:15.5px"><b class="num" style="width:22px;text-align:right">${P.no[i]}</b><span>${esc(last(i))}</span>${P.fit[i] < 72 ? '<span style="color:#ffc46b;font-size:13px">tired</span>' : ''}</button>`
         : '<span>Nobody</span>';
-  d.innerHTML = `<div class="tun"><div class="tint"></div><div class="z hi"><p style="font-size:15px;text-shadow:0 1px 5px #000">${esc(compName(fx.id, m))}${m[6] === 'n' ? '' : `, ${esc(h.gr || h.s)}`}</p><h1 style="margin-top:6px">${esc(h.s)} <br><span style="font-size:.6em;font-weight:600">against</span> ${esc(a.s)}</h1></div><div class="z lo"><div><p style="font-weight:700;margin-bottom:5px">${SHAPES[G.tac.sh].n}${
+  d.innerHTML = `<div class="tun"><div class="tint"></div><div class="z hi"><p style="font-size:15px;text-shadow:0 1px 5px #000">${esc(compName(fx.id, m))}${m[6] === 'n' ? '' : `, ${esc(h.gr || h.s)}`}</p><h1 style="margin-top:6px">${scoreMark(h)} ${esc(h.s)} <br><span style="font-size:.6em;font-weight:600">against</span> ${scoreMark(a)} ${esc(a.s)}</h1></div><div class="z lo"><div><p style="font-weight:700;margin-bottom:5px">${SHAPES[G.tac.sh].n}${
     ch.filter(c => c[0] >= 0).length
       ? `. ${esc(
           ch
@@ -595,7 +596,7 @@ act.kick = async () => {
     const q = kitOf(k);
     return hex(q.a);
   };
-  el().innerHTML = `<div class="view" data-a="skiphl"><canvas id="v3"></canvas><div class="sb"><span class="n" style="--c:${kc(st.kits[0])}">${esc(st.h.k)}</span><span class="s" id="sc" style="grid-column:span 2">0–0</span><span class="n aw" style="--c:${kc(st.kits[1])}">${esc(st.a.k)}</span><span class="ck" id="ck1">0'</span></div><div class="say" id="say"></div></div><div class="pan"><div class="tip" id="tip" role="status"></div><button class="momb" data-a="nums" aria-label="The numbers"><canvas class="mom" id="mom" width="720" height="76"></canvas><span>Numbers</span></button><div class="ctl"><button data-a="shouts">Shout<small id="vo">3 left</small></button><button data-a="subs">Change a man<small id="su">${v.max} left</small></button><button data-a="tacs">Change the plan<small id="tn">${SHAPES[tac.sh].n}</small></button><button data-a="speed" id="sp">Showing<small>${SHOW[st.speed]}</small></button></div></div>`;
+  el().innerHTML = `<div class="view" data-a="skiphl"><canvas id="v3"></canvas><div class="sb"><span class="n" style="--c:${kc(st.kits[0])}">${scoreMark(st.h)}${esc(st.h.k)}</span><span class="s" id="sc" style="grid-column:span 2">0–0</span><span class="n aw" style="--c:${kc(st.kits[1])}">${esc(st.a.k)}${scoreMark(st.a)}</span><span class="ck" id="ck1">0'</span></div><div class="say" id="say"></div></div><div class="pan"><div class="tip" id="tip" role="status"></div><button class="momb" data-a="nums" aria-label="The numbers"><canvas class="mom" id="mom" width="720" height="76"></canvas><span>Numbers</span></button><div class="ctl"><button data-a="shouts">Shout<small id="vo">3 left</small></button><button data-a="subs">Change a man<small id="su">${v.max} left</small></button><button data-a="tacs">Change the plan<small id="tn">${SHAPES[tac.sh].n}</small></button><button data-a="speed" id="sp">Showing<small>${SHOW[st.speed]}</small></button></div></div>`;
   crowdOn(clamp(st.h.cap / 50000, 0.25, 1));
   const cv = $('#v3');
   const evening = dow(fx.m[0]) !== 6 || month(fx.m[0]) > 9 || month(fx.m[0]) < 3;

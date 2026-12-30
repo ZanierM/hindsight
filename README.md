@@ -42,7 +42,13 @@ It's plain JavaScript modules with nothing to install or bundle. Serve the folde
 | `js/save.js`, `js/home.js`, `sw.js` | Saving, the gate, and the copy kept on the device |
 | `tools/lock.mjs` | Locks a new set of clubs and players |
 
+## Club crests
+
+The optional offline pack in `js/crests.bin` opens through the same gate as the club data. A club is matched by name and code so that historical clubs can reuse season IDs. Missing crests fall back to the original shirts. The pack uses representative crests, including newer versions for some historical clubs.
+
 ## Thanks
+
+- Club artwork from ESPN, [Football Team Logos](https://github.com/luukhopman/football-logos) and individual club articles on Wikipedia. Club marks belong to their respective owners.
 
 - Results, fixtures and match figures: open-matchday and pl-catalogue by [oladeeayo](https://github.com/oladeeayo). Squads: [open-football-database](https://github.com/ZOXEXIVO/open-football-database) and [football-datasets](https://github.com/salimt/football-datasets). Shirt numbers at the biggest clubs: Wikipedia. For personal use only, never for money.
 - Figures: the MakeHuman community (CC0). Movement: the Carnegie Mellon motion capture database, mocap.cs.cmu.edu, made with funding from NSF EIA-0196217.

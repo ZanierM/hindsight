@@ -28,6 +28,15 @@ const turn = async (pw, salt) =>
       b.slice(28)
     ),
   kept = async () => (key ||= (await get('gate')) || null);
+// The crest pack uses the same gate as the world, but is optional for play.
+export async function crestPack() {
+  const k = await kept();
+  if (!k) throw new Error('locked');
+  const r = await fetch('js/crests.bin');
+  if (!r.ok) throw new Error('no crest pack');
+  const raw = await look(new Uint8Array(await r.arrayBuffer()), k);
+  return new Response(new Blob([raw]).stream().pipeThrough(new DecompressionStream('gzip'))).json();
+}
 export async function files() {
   const k = await kept();
   if (!k) throw new Error('locked');
