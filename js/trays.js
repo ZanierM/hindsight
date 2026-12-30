@@ -45,7 +45,8 @@ export function tray(m) {
 }
 export const wants = m => !!m.ch && !m.done;
 /* does it stop the days going by? */
-export const stops = m => !!(m.big || m.stop || (m.ch && (m.bid != null || bell(tray(m)))));
+/* a kettle can wait on the desk by itself. Things that happen to be funny never stop the week */
+export const stops = m => !!(m.big || m.stop || (m.ch && !m.sid && (m.bid != null || bell(tray(m)))));
 const box = m => (m.arc ? 'old' : tray(m));
 export function find({ k = 'all', q = '', old = 0 } = {}) {
   const w = q.trim().toLowerCase(),

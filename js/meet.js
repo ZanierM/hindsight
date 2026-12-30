@@ -208,6 +208,7 @@ export function signed(i, o) {
   m.a0 = S.G.P.capps[i];
   m.fee = o?.T ? DL.total(o.T) : o?.fee || 0;
   if (o?.loan) m.loan = 1;
+  return m;
 }
 /* ten months on: how did he do, and who said so */
 function after(m) {

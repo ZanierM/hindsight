@@ -119,6 +119,7 @@ const card = () => {
     cid: G.cid,
     at: G.at,
     day: G.day,
+    y0: G.y0 ?? null,
     n: G.my.n,
     s: k ? k.s : 'Between jobs',
     kit: k ? k.kit : l ? C(l.c).kit : 'p e k k k',
@@ -210,7 +211,7 @@ async function before(cid, o) {
   }
 }
 /* goes up with every release that changes anything a career depends on */
-export const VER = 15;
+export const VER = 16;
 export const earlier = async cid => ((await get(shelf(cid))) || []).slice().sort((a, b) => b.day - a.day || b.at - a.at);
 export async function goBack(cid, k) {
   const b = await get(shelf(cid) + k);
@@ -231,6 +232,7 @@ export async function careers() {
         cid: k,
         at: o.at || 0,
         day: o.day,
+        y0: o.y0,
         n: o.my.n,
         s: c ? c.s : 'Between jobs',
         kit: c ? c.kit : 'p e k k k',
@@ -238,6 +240,19 @@ export async function careers() {
       });
     }
   } catch {}
+  /* older covers didn't say which summer the story started in, so look inside. Once */
+  let fixed = 0;
+  for (const c of l)
+    if (!('y0' in c) && !c.far)
+      try {
+        c.y0 = (await get(c.cid))?.y0 ?? null;
+        fixed = 1;
+      } catch {}
+  if (fixed)
+    await put(
+      'list',
+      l.filter(c => !c.far)
+    );
   return l.sort((a, b) => b.at - a.at);
 }
 export async function load(c) {

@@ -328,7 +328,8 @@ export function makeLeague(id, y) {
     q = G.cp[id],
     sm = SUMMER[id];
   /* last season's table goes in the drawer */
-  if (q.m.some(m => m[3] >= 0)) q.old = { y: q.y, s: l.cal === 'S', t: tab(id).map(x => [x.c, x.p, x.w, x.d, x.l, x.f, x.a, x.pts]), ded: q.ded };
+  if (q.m.some(m => m[3] >= 0))
+    q.old = { y: q.y, s: l.cal === 'S', t: tab(id).map(x => [x.c, x.p, x.w, x.d, x.l, x.f, x.a, x.pts]), ded: q.ded };
   q.teams = [...l.teams];
   q.m = [];
   q.v = (q.v || 0) + 1;
@@ -346,7 +347,9 @@ export function makeLeague(id, y) {
   if (id === 'USA1' && l.halves && (sprint || l.cal === 'A')) {
     const ds = sprint
       ? slots(ymd(y, 2, 20), ymd(y, 5, 8), rs.length, false, y)
-      : slots(ymd(y, 7, 17), ymd(y, 12, 12), 17, false, y).concat(slots(ymd(y + 1, 2, 6), ymd(y + 1, 4, 29), rs.length - 17, false, y));
+      : slots(ymd(y, 7, 17), ymd(y, 12, 12), 17, false, y).concat(
+          slots(ymd(y + 1, 2, 6), ymd(y + 1, 4, 29), rs.length - 17, false, y)
+        );
     rs.forEach((r, k) => r.forEach(([x, z], j) => q.m.push([ds[k] + (j < r.length * 0.7 ? 0 : 1), x, z, -1, -1, k + 1])));
     return;
   }
@@ -766,12 +769,15 @@ function seeded(q, w) {
 }
 // ---------- Europe
 export const EUN = { UCL: 'Champions League', UEL: 'Europa League', UECL: 'Conference League' };
+/* it wasn't always called that */
+export const eun = (id, y = 2026) =>
+  id === 'UEL' && y < 2009 ? 'UEFA Cup' : id === 'UECL' && y < 2021 ? 'Intertoto Cup' : EUN[id];
 export function makeEurope(id, t, y) {
   const G = S.G,
     eu = EUW(y),
     n = id === 'UECL' ? 6 : 8,
     w = id === 'UECL' ? [2, 3, 4, 5, 5, 5] : null,
-    q = (G.cp[id] = { id, name: EUN[id], t: 'E', m: [], teams: t, rd: [], y, v: 1, ko: eu.slice(8) });
+    q = (G.cp[id] = { id, name: eun(id, y), t: 'E', m: [], teams: t, rd: [], y, v: 1, ko: eu.slice(8) });
   const s = [...t].sort((a, b) => C(b).rep - C(a).rep),
     T = [];
   for (let i = 0; i < 36; i++) T.push(s[i]);
@@ -898,6 +904,12 @@ export function leagueCheck(id) {
     q.po = ko(id + 'P', l.name + ' play-offs', ok.slice(X.po[0] - 1, X.po[1]), !X.one);
     q.done = 1;
   }
-  if (X.ko) ko(id + 'K', X.ko[1], q.halves ? q.halves.flatMap(h => t.filter(c => h.includes(c)).slice(0, X.ko[0] / 2)) : t.slice(0, X.ko[0]), false);
+  if (X.ko)
+    ko(
+      id + 'K',
+      X.ko[1],
+      q.halves ? q.halves.flatMap(h => t.filter(c => h.includes(c)).slice(0, X.ko[0] / 2)) : t.slice(0, X.ko[0]),
+      false
+    );
   return out;
 }

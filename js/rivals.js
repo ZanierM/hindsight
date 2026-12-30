@@ -1,5 +1,6 @@
 // Who you're not allowed to lose to, who's in the other dugout, and who he used to be.
-import { S, C, F, name, last, age, clamp, hash, isMe, chance, pick, by } from './core.js';
+import { fresh } from './paper.js';
+import { S, C, F, name, last, age, clamp, hash, isMe, chance, pick, by, quals, T0, POS } from './core.js';
 import { trait } from './mind.js';
 
 /* the real ones. Everybody who lives there could write this list out in the dark */
@@ -109,19 +110,30 @@ export function after(op, a, b, x) {
       out.push({
         from: m.n,
         t: 'Well played, again',
-        b: `That's ${v.w} times out of ${v.p} now. I've stopped telling my wife who we've got. You know what I'm going to do before I do, and I'd like to know how, because some weeks I'd like to know myself.`
+        b: fresh([
+          `That's ${v.w} times out of ${v.p} now. I've stopped telling my wife who we've got. You know what I'm going to do before I do, and I'd like to know how, because some weeks I'd like to know myself.`,
+          `${v.w} out of ${v.p}. My chairman has asked if there's something personal. I said no, it's tactical, and he said that was worse.`,
+          `I had a plan for you this time. I had it laminated. That's ${v.w} out of ${v.p}, and I've got a laminated plan.`,
+          `We drew up the fixtures at home and my son put a frowning face next to yours. ${v.w} times out of ${v.p}. He's six. He's not wrong.`,
+          `${v.w} from ${v.p}. If you're ever stuck for work, come and tell me what I'm doing.`
+        ])
       });
     } else if (v.p >= 4 && v.l - v.w >= 3 && !v.said) {
       v.said = 1;
       out.push({
         from: m.n,
         t: 'See you next season',
-        b: `${v.l} out of ${v.p}. I do look forward to playing you. I shouldn't write it down, but my secretary says it's true, and she does the fixtures in green.`
+        b: fresh([
+          `${v.l} out of ${v.p}. I do look forward to playing you. I shouldn't write it down, but my secretary says it's true, and she does the fixtures in green.`,
+          `That's ${v.l} in ${v.p}. I don't want you to change anything. I've told everybody you're a very difficult opponent, so that it counts.`,
+          `${v.l} from ${v.p} now. My players ask when we've got you again. I tell them it's rude to ask.`,
+          `Another one. ${v.l} out of ${v.p}. If it helps, I've no idea what we're doing right either.`
+        ])
       });
     }
   }
   /* a feud needs a reason: a cup tie, a late one, a card, a big one */
-  const h = (x.ko ? 1.2 : 0) + (x.late ? 1 : 0) + x.red * 0.8 + (Math.abs(a - b) > 3 ? 1 : 0) + (x.big > 0.5 ? 1 : 0);
+  const h = (x.ko ? 1.2 : 0) + (x.late ? 1 : 0) + (x.red || 0) * 0.8 + (Math.abs(a - b) > 3 ? 1 : 0) + (x.big > 0.5 ? 1 : 0);
   if (h > 0.9 && heat(G.me, op, h))
     out.push({
       from: 'pike',
@@ -176,6 +188,28 @@ export const taste = m => {
   return h < 0.3 ? -1 : h > 0.78 ? 1 : 0;
 };
 
+/* what a manager's idea makes him look for: up to about a point and a half either way, on top of whether the man's any good */
+const LOOK = {
+  press: [1, 13, 4],
+  keep: [6, 8, 7],
+  wait: [0, 5, 14],
+  long: [3, 2, 10],
+  wide: [0, 9, 1],
+  shut: [5, 4, 3]
+};
+export const wants = m => {
+  const l = LOOK[m?.id];
+  if (!l || m.care) return () => 0;
+  return i => {
+    const q = quals(i),
+      a = S.G.P.ab[i] / 10,
+      t = T0[POS[S.G.P.p1[i]]];
+    let v = 0;
+    for (const k of l) v += q[k] - a - t[k];
+    return clamp(v * 0.07, -1.5, 1.5);
+  };
+};
+
 // ---------- the ones who couldn't stay away
 /* he's stopped playing. Some of them were always going to end up with a whistle */
 export function hung(i) {
@@ -203,7 +237,16 @@ export function hung(i) {
               : pick(['a thinker', 'a talker', 'a pragmatist', 'a charmer', 'a gambler']),
     /* they coach the way they were coached */
     id: c >= 0 && !isMe(c) ? C(c).mgr?.id : null,
-    my: was && G.me >= 0 ? 1 : 0
+    my: was && G.me >= 0 ? 1 : 0,
+    /* what he'd remember about you, if anybody asked him */
+    ...(was && G.me >= 0
+      ? {
+          i,
+          ty: G.dn?.[i]?.slice(0, 2) || [0, 0],
+          kp: (G.dy?.[i] || []).some(e => e[1] === 'kept') ? 1 : 0,
+          bk: (G.dy?.[i] || []).some(e => e[1] === 'broke') ? 1 : 0
+        }
+      : {})
   });
   if (l.length > 90) l.splice(0, l.length - 90);
 }
@@ -225,6 +268,7 @@ export function oldBoy(c) {
     id: x.id || think(),
     won: 0,
     old: 1,
-    my: x.my
+    my: x.my,
+    ...(x.ty ? { i: x.i, ty: x.ty, kp: x.kp, bk: x.bk } : {})
   };
 }

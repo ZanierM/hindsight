@@ -44,7 +44,11 @@ const GOALS = {
     why: "People have paid. They'd like to stand up now and again.",
     now: g => ({
       v: tb().p ? tb().f / tb().p : 0,
-      t: tb().p ? `${(tb().f / tb().p).toFixed(1)} a match` : 'Not started',
+      t: tb().p
+        ? tb().p < 4
+          ? `${tb().f} in ${tb().p}. Too early to say`
+          : `${(tb().f / tb().p).toFixed(1)} a match`
+        : 'Not started',
       ok: !tb().p || tb().f / tb().p >= g.n - 0.05
     }),
     done: g => tb().f / Math.max(1, tb().p) >= g.n - 0.05
@@ -55,7 +59,11 @@ const GOALS = {
     why: 'One-nil is a lovely score. You can go home and still remember it.',
     now: g => ({
       v: tb().p ? tb().a / tb().p : 0,
-      t: tb().p ? `${(tb().a / tb().p).toFixed(1)} a match` : 'Not started',
+      t: tb().p
+        ? tb().p < 4
+          ? `${tb().a} in ${tb().p}. Too early to say`
+          : `${(tb().a / tb().p).toFixed(1)} a match`
+        : 'Not started',
       ok: !tb().p || tb().a / tb().p <= g.n + 0.05
     }),
     done: g => tb().a / Math.max(1, tb().p) <= g.n + 0.05

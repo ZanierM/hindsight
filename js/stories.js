@@ -428,7 +428,7 @@ export const STORY = [
     from: 'nish',
     t: "Somebody's drone",
     b: "There's a drone over the training pitch. It's either the opposition or the lad from number twelve. I've waved at it in both languages.",
-    if: c => c.nx,
+    if: c => c.nx && (!c.G.y0 || c.G.day > 3600),
     ch: [
       [
         'Train in the wrong shape',

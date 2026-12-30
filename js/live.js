@@ -1,6 +1,6 @@
 // Your match, from the technical area.
 import { hook } from './hook.js';
-import { S, R, clamp, C, POS, last, suits, quals, isMe, hash, jobLevel } from './core.js';
+import { S, R, clamp, C, POS, last, suits, quals, isMe, hash, jobLevel, SUBS, BENCH } from './core.js';
 import { trait } from './mind.js';
 import { habits, roleOf, ROLES, ASKS } from './roles.js';
 import { SHAPES, STY, pickXI, bench, styleOf, power, stamp, hurt, frail, pace, shootout } from './squad.js';
@@ -272,7 +272,7 @@ export function make(id, k, xi, tac, sub, seed, plain) {
     foe = hook.foe?.(op, { plain, seed: sd, id, m }) || { t: styleOf(op) },
     os = { ...STY, ...foe.t },
     ox = foe.xi || pickXI(op, os.sh, { rest: 1 }),
-    ob = bench(op, ox, 9),
+    ob = bench(op, ox, BENCH()),
     X = me ? [ox, xi] : [xi, ox],
     T = me ? [os, tac] : [tac, os],
     ez = eased(X, T).map((e, s) => e + (s === me ? 0 : C(op).bz || 0)),
@@ -331,7 +331,7 @@ export function make(id, k, xi, tac, sub, seed, plain) {
     start: X.map(x => [...x]),
     sub: me ? [ob, sub] : [sub, ob],
     used: [0, 0],
-    max: q.t === 'F' ? 9 : 5,
+    max: q.t === 'F' ? 9 : SUBS(),
     T: T.map(t => ({ ...STY, ...t })),
     /* the plan you went out with, whatever you've done to it since */
     T0: { ...STY, ...tac },
@@ -979,7 +979,7 @@ export function needMore() {
 }
 export const extraTime = () => {
   M_.extra(V.M);
-  V.max = 6;
+  if (SUBS() === 5) V.max = 6;
   V.nextAI = V.M.t + 200;
 };
 export function penalties() {

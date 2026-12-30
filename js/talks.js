@@ -9,7 +9,11 @@ export const TALK = {
     b: [
       "He's standing in your doorway with his coat on, and it isn't because he's cold. He's not started for {weeks} weeks, and he's counted. He thinks he's better than the man who has. {knows}",
       "{pn} has worked out how many minutes he's had lately. He did it on the back of a team sheet. He'd like to know what he's done wrong, and he asked it very politely, which was worse.",
-      "He's not shouting. He's shut the door behind him, and sat down without being asked. {weeks} weeks, he says. He'd like a reason, and he'd like it to be a football one."
+      "He's not shouting. He's shut the door behind him, and sat down without being asked. {weeks} weeks, he says. He'd like a reason, and he'd like it to be a football one.",
+      "{pn} used to play here. That's how he put it. {weeks} weeks since he started, and he'd like to know if anybody's told the programme editor, because he's still in it.",
+      "He's knocked, which he never does. {pn} hasn't started for {weeks} weeks and he says he's trained better than he's ever trained, and Pat, who doesn't take sides, coughed. {knows}",
+      "{pn} asked if you had a minute and then used eleven of them. It came to this: {weeks} weeks, no start, and nobody's said why.",
+      "He's brought his boots in with him and put them on your desk. {pn} says they're clean, and that's his point."
     ],
     ch: (c, i, t) => [
       [
@@ -56,7 +60,12 @@ export const TALK = {
     b: [
       "{pn} is {age}. He's been outside your door for ten minutes, working up to knocking. He'd like to know if he's any nearer the team than he was in the summer.",
       "It's {pn}. He trains like he's being filmed. He wants to know what he has to do to get a game, and he's brought a pen.",
-      "{pn} would like a chance. He didn't say it like that. He said he'd carry the bags, if it helped, and then went red."
+      "{pn} would like a chance. He didn't say it like that. He said he'd carry the bags, if it helped, and then went red.",
+      "{pn} is {age} and he's done everything Pat's asked, including the thing with the tyres, which was a joke. He'd like to know when.",
+      "He's written it down so he'd get it right. It says: {pn}, {age}, ready. The word “ready” has been crossed out and put back.",
+      "{pn} asked what he should work on. You could see he was hoping you'd say “nothing, you're playing”. He's got a very honest face, for a footballer.",
+      "The coaches say {pn} stays behind until somebody turns the lights off. He's {age}. He wants to know if anybody's noticed, apart from the electricity company.",
+      "{pn} has been offered a night out by the older ones and said no, he might be needed. He's asking if he might be."
     ],
     ch: (c, i, t) => [
       [
@@ -166,7 +175,11 @@ export const TALK = {
     t: ['Eleven minutes', '{p} is warm. He is always warm', 'About the bench'],
     b: [
       "{pn} has come on {n} times in the last few matches, and never with more than a quarter of an hour left. He says he's got the cleanest shirt at the club. He's joking. He isn't joking.",
-      "{pn} says by the time he's found out who he's marking, the fourth official's got the board up. He'd like a proper go, or he'd like to know why not."
+      "{pn} says by the time he's found out who he's marking, the fourth official's got the board up. He'd like a proper go, or he'd like to know why not.",
+      "{pn} has come on {n} times, mostly to stand in a wall. He'd like to start one and see what the first half looks like.",
+      "{pn} has worked out that he's warmed up for longer than he's played. He says he's now the fittest spectator in the league.",
+      'He does the running up and down, he takes the bib off, he gets eight minutes. {pn} would like to be tired, just once, in front of people.',
+      "{pn} said his nan leaves before he comes on, because of the bus. That's {n} times now. He'd like her to see one."
     ],
     ch: (c, i, t) => [
       [
@@ -198,7 +211,10 @@ export const TALK = {
     t: ['{p} would like his own position back', "It isn't complicated, he says", 'Wrong side of the pitch'],
     b: [
       "{pn} is a {pos}. He's told you before. He's been playing somewhere else for {n} matches and he says it's like being asked to write with your foot.",
-      "He'll play anywhere for the team, he says, and then he says he's a {pos}. {pn} would like to be one again before he forgets how."
+      "He'll play anywhere for the team, he says, and then he says he's a {pos}. {pn} would like to be one again before he forgets how.",
+      "{pn} went to the wrong place for a team photograph, out of habit. {n} matches now. He's a {pos}, and he'd like it back.",
+      "He can do it, he says, he's not saying he can't. He's saying he's a {pos}, and he's got {n} matches' worth of evidence, and none of it's flattering.",
+      '{pn} asked Pat what a {pos} does these days. Pat told him. {pn} said that sounded nice.'
     ],
     ch: (c, i, t) => [
       [
@@ -229,7 +245,9 @@ export const TALK = {
     t: ["{p} didn't shake your hand", 'The board keeps coming up with his number on it', 'A water bottle has been kicked'],
     b: [
       "{pn} has been taken off early {n} times in a month. He's not angry, he says. The water bottle disagrees. He'd like to finish a match again some time.",
-      "He says he's starting to flinch when the fourth official bends down. {pn} wants to know if it's his legs, his football or his face."
+      "He says he's starting to flinch when the fourth official bends down. {pn} wants to know if it's his legs, his football or his face.",
+      "{pn} says he's forgotten what a final whistle sounds like from the grass. {n} times in a month, off early. He'd like to hear one.",
+      "He's not saying anything about it. He's just told Sheila to stop washing the bottom half of his shirt, because it doesn't get used. {n} times in a month."
     ],
     ch: (c, i, t) => [
       [
@@ -267,7 +285,9 @@ export const TALK = {
     t: ['Somebody left a payslip on the photocopier', '{p} can do sums', 'About the money'],
     b: [
       "{pn} knows what {other} earns. Everybody knows what {other} earns. He'd like to talk about why it's {x} what he gets, given who plays every week.",
-      "It isn't about the money, says {pn}, and then it's about the money. {other} is on {x} his wages. He thinks that's a funny way to say thank you."
+      "It isn't about the money, says {pn}, and then it's about the money. {other} is on {x} his wages. He thinks that's a funny way to say thank you.",
+      '{pn} and {other} share a lift in. This morning {pn} asked him to put petrol in, and it came out that {other} is on {x} what he is. It was a quiet drive.',
+      "He isn't jealous, he says. {pn} just thinks that if {other} is worth {x} what he's worth, somebody ought to be able to tell which one's which on a Saturday."
     ],
     ch: (c, i, t) => [
       [
@@ -314,7 +334,9 @@ export const TALK = {
     t: ['{p} is eating lunch on his own', "He's still using the visitors' peg", 'The new man'],
     b: [
       "{pn} has been here {weeks} weeks and he still knocks before he goes into the dressing room. He's a good player, says Pat. He's just not here yet.",
-      "It isn't the football. {pn} has learned everybody's name and nobody's told him the jokes. He says he's fine. Sheila says he isn't, and Sheila's never wrong about pegs."
+      "It isn't the football. {pn} has learned everybody's name and nobody's told him the jokes. He says he's fine. Sheila says he isn't, and Sheila's never wrong about pegs.",
+      "{pn} goes straight home. {weeks} weeks he's been here. He says he likes it at home. There's nobody there, says Sheila, so she took him a pie.",
+      "They laughed at something at lunch and {pn} laughed too, about a second later. He's been here {weeks} weeks. {leader} noticed. That's why he's in your doorway and not {pn}."
     ],
     ch: (c, i, t) => [
       [
@@ -363,7 +385,9 @@ export const TALK = {
     t: ["{p} isn't himself", "Nothing's coming off for {p}", '{p} has stopped asking for the ball'],
     b: [
       "Everything {pn} tries at the moment hits a shin. He's stopped trying some of it. He came to say he knows, and he's sorry, and he looked like he hadn't slept.",
-      "{pn} says he'd understand if you left him out. Nobody says that who's all right."
+      "{pn} says he'd understand if you left him out. Nobody says that who's all right.",
+      "{pn} hid in the warm-up. Not literally, though Pat did have to look for him. He'd like to talk about it, if you've got the good biscuits.",
+      "It's all going a yard behind him. {pn} says he's tried trying harder and he's tried not trying, and he'd like to know if there's a third one."
     ],
     ch: (c, i, t) => [
       [

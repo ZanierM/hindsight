@@ -26,12 +26,14 @@ import {
   seasonOf,
   suits,
   jobLevel,
-  Cap
+  Cap,
+  era
 } from './core.js';
 import { SHAPES, avgRat } from './squad.js';
 import * as W from './life.js';
 import * as Z from './season.js';
 import { trait } from './mind.js';
+import * as PP from './threads.js';
 
 export const clause = i => S.G.cl?.[i];
 const cl = i => ((S.G.cl ||= {})[i] ||= {}),
@@ -91,8 +93,13 @@ export function asking(i) {
       big ? "They don't need to sell, and they said so before you'd sat down." : "He's one of the first names on their sheet."
     ]);
   } else if (yrsLeft(i) < 0.7) l.push([0.12, "He's nearly out of contract, and somebody has shown them a calendar."]);
+  const tm = isMe(c) ? null : PP.terms(c);
+  if (tm) {
+    m += tm[0];
+    l.push([Math.abs(tm[0]) + 0.1, tm[1]]);
+  }
   l.sort((x, y) => y[0] - x[0]);
-  return { v: roundM(W.ask(i) * m), y: l[0]?.[1] || '', poor, young: age(i) < 24 };
+  return { v: W.dear(W.ask(i) * m), y: l[0]?.[1] || '', poor, young: age(i) < 24 };
 }
 /* the number in their heads. The same one tomorrow, however many times you hang up and ring back */
 export const mind = i => Math.round(asking(i).v * (0.94 + hash(i, 900 + seasonOf(S.G.day)) * 0.17));
@@ -345,8 +352,9 @@ export function dress(b) {
     b.y = 0;
     return b;
   }
-  if (b.fee > 6e5 && hash(b.id, 71) < (b.fee > k.bud * 0.5 ? 0.6 : 0.25)) b.inst = roundM(b.fee * (0.3 + hash(b.id, 72) * 0.25));
-  if (hash(b.id, 73) < 0.3 && b.fee > 3e5) b.bon = roundM(b.fee * 0.12);
+  if (b.fee > 6e5 * era('fee') && hash(b.id, 71) < (b.fee > k.bud * 0.5 ? 0.6 : 0.25))
+    b.inst = roundM(b.fee * (0.3 + hash(b.id, 72) * 0.25));
+  if (hash(b.id, 73) < 0.3 && b.fee > 3e5 * era('fee')) b.bon = roundM(b.fee * 0.12);
   return b;
 }
 export const terms = b => ({ fee: b.fee - (b.inst || 0), inst: b.inst || 0, bon: b.bon || 0, so: b.so || 0, bb: b.bb || 0 });
@@ -422,8 +430,8 @@ export const queue = (i, c) => {
 };
 export const QUEUE = ["He'd start.", "He'd be in and out.", "He'd carry the bibs."];
 const part = () => (month(S.G.day) < 6 ? 0.5 : 1);
-export const loanFee = i => (value(i) < 2e5 ? 0 : roundM(value(i) * 0.06 * part()));
-export const price = i => Math.max(5e4, roundM(asking(i).v * 1.08));
+export const loanFee = i => (value(i) < 2e5 * era('fee') ? 0 : roundM(value(i) * 0.06 * part()));
+export const price = i => Math.max(5e4 * era('fee'), roundM(asking(i).v * 1.08));
 export const LOAN = () => ({ sh: 1, opt: '' });
 /* they're lending him to get him some football, or to get him off the bill */
 export function asks(i, t) {
@@ -613,12 +621,24 @@ const NUM = n =>
     hurt: ['Injured, and bored.', "Injured. He's watched every box set they've got."],
     early: ["They've hardly played yet. Ask me next month.", "It's too early to say anything, and I'm not going to."],
     settle: ['Finding his way round. He knows where the kettle is.', "Settling in. Early days, and he's not complaining."],
-    over: ["Better than I'd hoped. I went twice, and the second time it was for fun.", 'Playing like he owns the place.'],
+    over: [
+      "Better than I'd hoped. I went twice, and the second time it was for fun.",
+      'Playing like he owns the place.',
+      'They’ve started singing at him. I think it’s kindly meant.',
+      'He’s the best one there, and he’s the only one who looks surprised.'
+    ],
     fine: [
       "About what we agreed. That's rare enough to mention.",
-      'Getting his football. You can see it doing him good from the car park.'
+      'Getting his football. You can see it doing him good from the car park.',
+      'He’s playing, he’s eating, and he’s learnt to iron. That’s what it’s for.',
+      'No complaints from them, and none from him, so I had a pie and came home.'
     ],
-    few: ["He's not getting many chances. I'd have a word with them.", 'Sat down more than he should be.'],
+    few: [
+      "He's not getting many chances. I'd have a word with them.",
+      'Sat down more than he should be.',
+      'I drove two hours to watch him put a bib on.',
+      'He’s warming a seat that was warm already.'
+    ],
     worry: ["He's going backwards. I'd not leave it.", 'Not coming on. If anything he’s coming off.'],
     recall: ["He went out to play and he's sitting down.", "They're not using him. I'd have him home."]
   };
@@ -636,7 +656,9 @@ export function postcards(away) {
     b:
       l
         .slice(0, 7)
-        .map(x => `${name(x.i)}, ${C(S.G.P.club[x.i]).s}. ${TONE[x.h.k][(x.i + n) % 2]} ${x.h.ev}`.trim())
+        .map(x =>
+          `${name(x.i)}, ${C(S.G.P.club[x.i]).s}. ${TONE[x.h.k][(x.i + Math.floor(n / 28)) % TONE[x.h.k].length]} ${x.h.ev}`.trim()
+        )
         .join('\n\n') +
       (bad.length
         ? `\n\n${W.windowOpen() ? `The window's open. I'd fetch ${bad.length > 1 ? 'them' : last(bad[0].i)} home.` : "Nothing to be done till the window's open. I'm only telling you so you can be annoyed as well."}`

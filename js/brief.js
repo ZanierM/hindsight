@@ -15,6 +15,7 @@ import * as DR from './drill.js';
 import * as RC from './records.js';
 import * as G_ from './game.js';
 import * as OF from './office.js';
+import * as H from './hind.js';
 
 const NUM = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten'],
   num = n => NUM[n] || String(n),
@@ -75,7 +76,7 @@ export function items() {
         Cap(who),
         fr
           ? 'A friendly. Nobody get hurt.'
-          : `${RV.derby(G.me, o) ? 'The derby. ' : ''}${G.reh?.id === f.id && G.reh.k === f.k && G.reh.w != null ? `Nish says ${Math.round(G.reh.w * 100)}% we win.` : 'Nish hasn’t played it yet.'}`,
+          : `${RV.derby(G.me, o) ? 'The derby. ' : ''}${G.reh?.id === f.id && G.reh.k === f.k && G.reh.w != null ? `Nish ${G.reh.key && G.reh.key !== H.sheet() ? 'said' : 'says'} ${Math.round(G.reh.w * 100)}% we win${G.reh.key && G.reh.key !== H.sheet() ? ', before you changed the team' : ''}.` : 'Nish hasn’t played it yet.'}`,
         'prep',
         'match'
       );

@@ -29,6 +29,7 @@ export function dress(w, o) {
     ids[n] = i;
   }
   for (const n in o.gr) {
+    if (ids[n] == null) continue;
     clubs[ids[n]][5] = o.gr[n][0];
     clubs[ids[n]][6] = o.gr[n][1];
   }
@@ -40,16 +41,75 @@ export function dress(w, o) {
       clubs[ids[n]][3] = id;
       clubs[ids[n]][7] = n === o.me ? o.rep : v / 10 + 1.5;
     }
+  /* everybody else goes back to the division they were in. One comes up, whoever's in the way goes down to where he came from */
+  const div = Object.fromEntries(w.leagues.map(l => [l.id, [...l.teams]])),
+    by = {};
+  clubs.forEach((c, i) => c[1] && (by[c[1]] ??= i));
+  const at = i => Object.keys(div).find(l => div[l].includes(i)),
+    lv = {};
+  for (const n in o.lv || {}) if (by[n] != null && ids[n] == null) lv[by[n]] = o.lv[n];
+  for (const l in o.want_ || {}) {
+    const want = new Set(o.want_[l].map(n => by[n]));
+    for (const i of want) {
+      const from = at(i);
+      if (i == null || !from || from === l) continue;
+      const out = div[l].find(j => !want.has(j));
+      if (out == null) break;
+      div[l][div[l].indexOf(out)] = i;
+      div[from][div[from].indexOf(i)] = out;
+      clubs[i][3] = l;
+      clubs[out][3] = from;
+    }
+  }
+  /* the ones nobody has written down are as good as the division they've landed in */
+  for (const l in o.want_ || {}) {
+    const v = div[l]
+      .map(i => lv[i])
+      .filter(Boolean)
+      .sort((a, b) => a - b);
+    div[l].forEach((i, k) => (lv[i] ??= (v[0] || 640) - 6 - (k % 5) * 3));
+  }
+  for (const i in lv) clubs[i][7] = lv[i] / 10 + 1.5;
+  for (const n in o.gr) if (ids[n] == null && by[n] != null) [clubs[by[n]][5], clubs[by[n]][6]] = o.gr[n];
   const leagues = w.leagues.map(l =>
-      l.id === o.a ? { ...l, teams: o.A.map(x => ids[x[0]]) } : l.id === o.b ? { ...l, teams: o.B.map(x => ids[x[0]]) } : l
+      l.id === o.a
+        ? { ...l, teams: o.A.map(x => ids[x[0]]) }
+        : l.id === o.b
+          ? { ...l, teams: o.B.map(x => ids[x[0]]) }
+          : { ...l, teams: div[l.id] }
     ),
     inn = o.A.map(x => ids[x[0]]),
     was = new Set([...Object.values(ids)]),
     euro = {};
   let k = 0;
-  for (const id in w.euro)
-    euro[id] = { ...w.euro[id], teams: w.euro[id].teams.map(c => (was.has(c) ? inn[k++ % inn.length] : c)) };
-  return { ...w, clubs, leagues, euro, ded: Object.entries(o.ded).map(([n, v]) => [ids[n], v, 1]), ids, copy, me: ids[o.me] };
+  if (o.eu) {
+    /* the ones who'd really qualified, then whoever's left from countries nobody watches */
+    const got = new Set(),
+      home = new Set([...Object.keys(o.want_ || {}), o.a, o.b]),
+      spare = Object.values(w.euro)
+        .flatMap(e => e.teams)
+        .filter(c => !was.has(c) && !home.has(clubs[c][3]));
+    for (const id in w.euro) {
+      const t = (o.eu[id] || []).map(n => ids[n] ?? by[n]).filter(c => c != null && !got.has(c) && got.add(c));
+      for (const c of [
+        ...w.euro[id].teams.filter(c => spare.includes(c)),
+        ...spare,
+        ...inn,
+        ...div.ENG1,
+        ...div.ESP1,
+        ...div.GER1,
+        ...div.FRA1
+      ])
+        if (t.length < w.euro[id].teams.length && !got.has(c)) {
+          got.add(c);
+          t.push(c);
+        }
+      euro[id] = { ...w.euro[id], teams: t };
+    }
+  } else
+    for (const id in w.euro)
+      euro[id] = { ...w.euro[id], teams: w.euro[id].teams.map(c => (was.has(c) ? inn[k++ % inn.length] : c)) };
+  return { ...w, clubs, leagues, euro, ded: Object.entries(o.ded).map(([n, v]) => [ids[n], v, 1]), ids, copy, lv, me: ids[o.me] };
 }
 export function crowd(csv, w, o) {
   const [head, ...rows] = csv.split('\n'),
@@ -83,9 +143,14 @@ export function settle(w, o) {
       P.flag[i] &= ~F.REAL;
     }
   resetPool();
-  for (const [n, v] of [...o.A, ...o.B]) {
-    if (!v) continue;
-    const c = w.ids[n];
+  const list = [...o.A, ...o.B].filter(x => x[1]).map(([n, v]) => [w.ids[n], v]);
+  for (const c in w.lv || {}) list.push([+c, w.lv[c]]);
+  for (const l in o.cut || {})
+    for (const c of G.lg[l]?.teams || []) {
+      list.push([c, Math.round(level(c) * 10) + o.cut[l]]);
+      C(c).rep = clamp(C(c).rep + o.cut[l] / 10, 35, 95);
+    }
+  for (const [c, v] of list) {
     for (let k = 0; k < 3; k++) {
       const d = Math.round(v - level(c) * 10);
       for (const i of G.sq[c]) {

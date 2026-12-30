@@ -43,7 +43,8 @@ import {
   roundW,
   START,
   Cap,
-  jobLevel
+  jobLevel,
+  era
 } from './core.js';
 import { SHAPES, HURT, avgRat, eff } from './squad.js';
 import * as Z from './season.js';
@@ -85,6 +86,7 @@ import * as BR from './board.js';
 import * as KD from './kids.js';
 import * as RV from './rivals.js';
 import * as CA from './career.js';
+import * as PP from './threads.js';
 import * as AU from './audience.js';
 import * as SU from './summer.js';
 import * as RC from './records.js';
@@ -136,6 +138,8 @@ const opp = m => (isMe(m[1]) ? m[2] : m[1]),
 const CAPN = s => s.replace(/^./, c => c.toUpperCase());
 // ---------- the desk
 export function desk() {
+  /* anything that's answered itself since you last sat down */
+  if (!S.live) G_.tidy();
   const G = S.G,
     d = G.day,
     k = G.me < 0 ? null : C(G.me);
@@ -196,6 +200,7 @@ const letter = (m, n) =>
 const wants = m => {
   const by = G_.dueBy(m),
     n = by == null ? 9 : by - S.G.day;
+  if (m.kick != null && by === m.kick) return n < 1 ? 'Wants an answer before kick-off' : 'Wants an answer before the match';
   return by == null
     ? 'Wants an answer'
     : n < 1
@@ -208,6 +213,7 @@ let kept = null;
 act.mail = id => {
   const m = G_.item(+id);
   if (!m) return;
+  G_.tidy();
   const G = S.G;
   kept = m;
   if (!m.ch) m.read = 1;
@@ -387,9 +393,9 @@ export function headlines() {
     if (
       isMe(a) ||
       isMe(b) ||
-      f > 4e7 ||
-      (f > 3e6 && ((a >= 0 && C(a).lg === my) || (b >= 0 && C(b).lg === my))) ||
-      (f > 1.2e7 && ((a >= 0 && near(a)) || (b >= 0 && near(b))))
+      f > 4e7 * era('fee') ||
+      (f > 3e6 * era('fee') && ((a >= 0 && C(a).lg === my) || (b >= 0 && C(b).lg === my))) ||
+      (f > 1.2e7 * era('fee') && ((a >= 0 && near(a)) || (b >= 0 && near(b))))
     )
       o.push({
         d,
@@ -607,6 +613,7 @@ act.career = () => {
   const G = S.G,
     m = G.my,
     kn = CA.known(),
+    pp = PP.people(),
     p = sum(m.clubs.map(c => c.p)),
     w = sum(m.clubs.map(c => c.w));
   slip(
@@ -627,7 +634,16 @@ act.career = () => {
             )
             .join('')}`
         : ''
-    }${G.me >= 0 ? `<h3 class="sub">Your contract</h3><div class="kv"><span>Until</span><span>${CA.whenOf()}</span><span>Paid</span><span>${money(CA.con().w)} a week</span>${m.earn ? `<span>Earned so far</span><span>${money(m.earn)}</span>` : ''}<span>If they sack you</span><span>${money(CA.owedMe())}</span></div>` : m.earn ? `<p class="soft">Earned so far: ${money(m.earn)}</p>` : ''}${kn.length ? `<h3 class="sub">What you're known for</h3>${kn.map(k => `<div class="row" style="grid-template-columns:1fr"><span><b>${esc(k.n)}</b><small>${esc(k.t)}</small></span></div>`).join('')}` : ''}${m.der ? `<p class="soft">Derbies: won ${m.der[0]}, drawn ${m.der[1]}, lost ${m.der[2]}</p>` : ''}${m.hon.length ? `<h3 class="sub">Won</h3>${m.hon.map(h => `<div class="row" style="grid-template-columns:1fr auto"><b>${esc(h.n)}</b><span class="soft">${h.y}</span></div>`).join('')}` : ''}${G.me >= 0 ? '<div class="btns"><button class="btn alt sm" data-a="jobs">See who else is looking</button><button class="btn alt sm" data-a="walk">Resign</button></div>' : ''}<div class="btns"><button class="btn alt sm" data-a="recs">The records</button><button class="btn alt sm" data-a="bye">Retire</button></div>`
+    }${G.me >= 0 ? `<h3 class="sub">Your contract</h3><div class="kv"><span>Until</span><span>${CA.whenOf()}</span><span>Paid</span><span>${money(CA.con().w)} a week</span>${m.earn ? `<span>Earned so far</span><span>${money(m.earn)}</span>` : ''}<span>If they sack you</span><span>${money(CA.owedMe())}</span></div>` : m.earn ? `<p class="soft">Earned so far: ${money(m.earn)}</p>` : ''}${kn.length ? `<h3 class="sub">What you're known for</h3>${kn.map(k => `<div class="row" style="grid-template-columns:1fr"><span><b>${esc(k.n)}</b><small>${esc(k.t)}</small></span></div>`).join('')}` : ''}${pp.length ? `<h3 class="sub">Other managers</h3>${pp.map(k => `<div class="row" style="grid-template-columns:1fr auto"><span><b>${esc(k.n)}</b><small>${esc(k.t)}</small></span><span class="hand">${k.w}</span></div>`).join('')}` : ''}${
+      G.me >= 0
+        ? `<h3 class="sub">Down the corridor</h3>${PP.desk()
+            .map(
+              k =>
+                `<div class="row" style="grid-template-columns:1fr auto"><span><b>${k.n}</b><small>${esc(k.t)}</small></span><span class="hand">${k.w}</span></div>`
+            )
+            .join('')}`
+        : ''
+    }${m.der ? `<p class="soft">Derbies: won ${m.der[0]}, drawn ${m.der[1]}, lost ${m.der[2]}</p>` : ''}${m.hon.length ? `<h3 class="sub">Won</h3>${m.hon.map(h => `<div class="row" style="grid-template-columns:1fr auto"><b>${esc(h.n)}</b><span class="soft">${h.y}</span></div>`).join('')}` : ''}${G.me >= 0 ? '<div class="btns"><button class="btn alt sm" data-a="jobs">See who else is looking</button><button class="btn alt sm" data-a="walk">Resign</button></div>' : ''}<div class="btns"><button class="btn alt sm" data-a="recs">The records</button><button class="btn alt sm" data-a="bye">Retire</button></div>`
   );
 };
 act.walk = () =>
@@ -871,6 +887,8 @@ const sits = y => {
       const s = y.sit[k],
         d = (s.p - s.e) / s.n,
         se = Math.sqrt(s.v) / s.n;
+      if (s.n < 6)
+        return `<div class="sumr"><span>${LG.SIT[k]}<br><small class="soft">${plural(s.n, 'match', 'matches')}. He wants six before he'll put a number on it</small></span><b class="soft">not yet</b></div>`;
       return `<div class="sumr"><span>${LG.SIT[k]}<br><small class="soft">${plural(s.n, 'match', 'matches')}, ${(s.p / s.n).toFixed(1)} points each. He'd say ${(s.e / s.n).toFixed(1)}</small></span><b class="${Math.abs(d) > 1.96 * se ? (d > 0 ? 'good' : 'bad') : ''}">${LG.sg(d, 1)}</b></div>`;
     });
   return l.length
@@ -1685,7 +1703,7 @@ const elsewhere = () => {
     my = C(G.me).lg,
     l = G.deals
       .filter(([d, i, a, b]) => !isMe(a) && !isMe(b) && b >= 0 && G.day - d < 45)
-      .map(d => [d, (C(d[3]).lg === my ? 2 : 0) + (d[4] || 0) / 2e7 + C(d[3]).rep / 40 - (G.day - d[0]) / 12])
+      .map(d => [d, (C(d[3]).lg === my ? 2 : 0) + (d[4] || 0) / (2e7 * era('fee')) + C(d[3]).rep / 40 - (G.day - d[0]) / 12])
       .sort((x, y) => y[1] - x[1])
       .slice(0, 9)
       .map(x => x[0])
@@ -2048,8 +2066,8 @@ const mineIn = id => {
 const legend = (X, n) => {
   const o = [];
   if (X.ucl) o.push(`Top ${X.ucl}: Champions League`);
-  if (X.uel) o.push(`next ${X.uel}: Europa League`);
-  if (X.uecl) o.push(`next ${X.uecl}: Conference League`);
+  if (X.uel) o.push(`next ${X.uel}: ${Z.eun('UEL', seasonOf(S.G.day) + 1)}`);
+  if (X.uecl) o.push(`next ${X.uecl}: ${Z.eun('UECL', seasonOf(S.G.day) + 1)}`);
   if (X.u) o.push(`Top ${X.u} go up`);
   if (X.h) o.push(`Top ${X.h} in each half: play-offs`);
   if (X.ko && !X.h) o.push(`Top ${X.ko[0]}: ${X.ko[1]}`);

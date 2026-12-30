@@ -49,7 +49,7 @@ const TAB = {
     )}${chips('half', [['', 'All of it'], ...hs.map(h => [h, ['', 'First half', 'Second half', 'Extra time', 'More of it'][h]])], st.half)}${men.length > 1 ? `<label class="who"><span>Who</span><select data-c="who" aria-label="Who">${[['', 'Everybody'], ...men.map(i => [i, name(i)])].map(([v, n]) => `<option value="${v}" ${String(st.who) === String(v) ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select></label>` : ''}${pitch(l.map(dot).join(''), 1)}<p class="key"><span><i style="background:${US};border-color:#fff"></i>Goal</span><span><i style="background:${US}66;border-color:${US}"></i>Saved</span><span><i style="border-color:${US}"></i>Missed</span><span><i style="border-color:${US};border-style:dashed"></i>Blocked</span><span>Bigger is a better chance</span></p>${
       q && l.includes(q)
         ? `<div class="call"><div><b>${mins(q)}' ${esc(name(q[3]))}</b><b>${EY.HOW[q[7]]}</b></div><p>${EY.KIND[q[8]]}, ${Math.round(Math.hypot(105 - q[4], 34 - q[5]) * 1.094)} yards out. Worth ${(q[6] / 100).toFixed(2)} of a goal: ${q[6] > 45 ? 'you’d expect him to score' : q[6] > 25 ? 'a very good chance' : q[6] > 11 ? 'a fair chance' : q[6] > 5 ? 'half a chance' : 'hopeful'}.${q[9] >= 0 ? ` ${esc(nm(q[9]))} made it.` : ''}</p>${st.live && film(q) ? `<button class="chip" data-a="eyrun:${st.one}">Watch it again</button>` : ''}</div>`
-        : `<p class="soft">${plural(l.length, 'shot')}, worth ${(sum(l.map(q => q[6])) / 100).toFixed(1)} goals. ${g ? `${Cap(plural(g, 'went in', 'went in'))}.` : 'None went in.'} Tap one.</p>`
+        : `<p class="soft">${plural(l.length, 'shot')}, worth ${EY.tenths(sum(l.map(q => q[6])))} goals. ${g ? `${Cap(plural(g, 'went in', 'went in'))}.` : 'None went in.'} Tap one.</p>`
     }`;
   },
   /* ---- the night, as it went */
@@ -67,7 +67,7 @@ const TAB = {
         v += q[6] / 100;
         p += `V${Y(v).toFixed(2)}`;
       }
-      return `<path d="${p}H${X(end)}" fill="none" stroke="${col(s)}" stroke-width=".9" stroke-linejoin="round"/><text x="${X(end) - 0.5}" y="${Y(v) - 1.4}" text-anchor="end" fill="${col(s)}">${v.toFixed(1)}</text>`;
+      return `<path d="${p}H${X(end)}" fill="none" stroke="${col(s)}" stroke-width=".9" stroke-linejoin="round"/><text x="${X(end) - 0.5}" y="${Y(v) - 1.4}" text-anchor="end" fill="${col(s)}">${EY.tenths(v * 100)}</text>`;
     };
     const run = (s, q) => sum(d.sh.filter(z => z[2] === s && T(z) <= T(q)).map(z => z[6])) / 100;
     const ico = { sub: '⇄', plan: '✎', shout: '!', talk: '“', red: '■', inj: '+', osub: '⇄' },
@@ -82,7 +82,7 @@ const TAB = {
       mineEv
         .map(e => {
           const a = EY.around(d, e);
-          return `<div class="call"><div><b>${mins(e)}' ${esc(e[2] === 'red' ? `${e[4]} sent off` : e[2] === 'inj' ? `${e[4]} hurt` : e[4])}</b></div><p>Us ${a.b[0].toFixed(1)} before, ${a.a[0].toFixed(1)} after. ${esc(them(d))} ${a.b[1].toFixed(1)}, then ${a.a[1].toFixed(1)}.</p></div>`;
+          return `<div class="call"><div><b>${mins(e)}' ${esc(e[2] === 'red' ? `${e[4]} sent off` : e[2] === 'inj' ? `${e[4]} hurt` : e[4])}</b></div><p>Us ${EY.tenths(a.b[0] * 100)} before, ${EY.tenths(a.a[0] * 100)} after. ${esc(them(d))} ${EY.tenths(a.b[1] * 100)}, then ${EY.tenths(a.a[1] * 100)}.</p></div>`;
         })
         .join('') || '<p class="soft">You didn’t touch anything.</p>'
     }`;

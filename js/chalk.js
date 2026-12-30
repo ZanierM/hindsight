@@ -1,5 +1,6 @@
 // The chalkboard: put men where you want them, draw where they should run, and tell them what they're for.
-import { S, C, POS, PNAME, name, last, clamp, suits, fitNow, jobLevel, quals } from './core.js';
+import { S, C, POS, PNAME, name, last, clamp, suits, fitNow, jobLevel, quals, BENCH } from './core.js';
+import * as PP from './threads.js';
 import { SHAPES, STY, eff } from './squad.js';
 import * as G_ from './game.js';
 import { $, $$, esc, act, slip, shut, toast, cloth, dress, bar, posS } from './ui.js';
@@ -571,6 +572,7 @@ act.patdo = k => patDo(PA.before(Z.nextFor(S.G.me))[+k]?.do);
 export function patDo(y) {
   const G = S.G;
   if (!y) return;
+  PP.did('pat', 2.4, 'You did what he said');
   if (y.wk) {
     DR.pick(y.wk);
     tab = 'week';
@@ -581,7 +583,7 @@ export function patDo(y) {
     const o = G.xi.indexOf(b);
     if (o >= 0) G.xi[o] = a;
     else {
-      G.sub = [a, ...G.sub.filter(i => i !== b)].slice(0, 9);
+      G.sub = [a, ...G.sub.filter(i => i !== b)].slice(0, BENCH());
     }
     G.xi[j] = b;
     G.pat = 0;

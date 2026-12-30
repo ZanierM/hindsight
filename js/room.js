@@ -19,7 +19,8 @@ import {
   fitNow,
   yrsLeft,
   Cap,
-  month
+  month,
+  LMON
 } from './core.js';
 import { SHAPES, easing } from './squad.js';
 import { ST } from './match.js';
@@ -568,7 +569,8 @@ function quarrel() {
 
 // ---------- who's at the door
 /* everybody with something to say, how badly he wants to say it, and what about */
-export function queue() {
+/* loose: would he still be saying it, never mind whether he's said it lately */
+export function queue(loose) {
   const G = S.G,
     P = G.P,
     r = room(),
@@ -579,7 +581,8 @@ export function queue() {
     ago = k => G.day - (r.last[k] ?? -999),
     add = (k, i, w, x) => {
       /* the same man not twice in three weeks, the same subject not twice in a month, and the same man on the same subject not for ages */
-      if (ago('i' + i) > 24 && ago(k) > Math.min(30, TALK[k].gap * 0.6) && ago(k + ':' + i) > TALK[k].gap) o.push({ k, i, w, x });
+      if (loose || (ago('i' + i) > 24 && ago(k) > Math.min(30, TALK[k].gap * 0.6) && ago(k + ':' + i) > TALK[k].gap))
+        o.push({ k, i, w, x });
     };
   if (r.low >= 2) {
     const l = leaders(5).filter(i => trust(i) < 42);
@@ -701,12 +704,17 @@ function say({ k, i, x = {} }) {
     t = tr => trait(i, tr),
     c = { bd: G.bd, over: over(), sup: support() },
     F_ = s => post.fill(s, i, x);
+  /* he's been in about this before, and he remembers what you said */
+  const was = G.inbox.find(m => m.talk === k && m.i === i && m.said?.[0] && G.day - m.d > 40 && G.day - m.d < 900),
+    then_ = was
+      ? `\n\n${pick(['He was in about the same thing in', 'You had this talk in', 'Same chair, same subject, in'])} ${LMON[month(was.d) - 1]}. You said: ${/^[“"]/.test(was.said[0]) ? was.said[0] : `“${was.said[0]}”`}${/[.?!”"]$/.test(was.said[0]) ? '' : '.'}${pick([" He hasn't forgotten.", ' He can do your voice.', " He's brought it back with him.", ''])}`
+      : '';
   r.last.any = r.last[k] = r.last['i' + i] = r.last[k + ':' + i] = G.day;
   if (k === 'row') r.row = null;
   post.mail({
     from: T.from || (k === 'row' ? 'pat' : name(i)),
     t: F_(pick(T.t)),
-    b: F_(fresh(T.b)),
+    b: F_(fresh(T.b)) + then_,
     i,
     j: x.j,
     talk: k,

@@ -1,6 +1,7 @@
 // Frank and his two cousins. What they know depends on where they've been, and what they say depends on who they are.
 import { S, C, name, last, age, clamp, hash, isMe, Cap } from './core.js';
 import * as W from './life.js';
+import * as PP from './threads.js';
 
 export const PLACES = [
   { k: 'isles', n: 'Britain', cc: 'gb sc ie wa gi' },
@@ -89,7 +90,19 @@ export function send(i) {
     .sort((a, b) => (n.at[a] === j ? 0 : 1) - (n.at[b] === j ? 0 : 1) || a - b)[0];
   if (k == null) return null;
   const there = n.at[k] === j;
-  G.scout.push({ i, s: k, by: G.day + (there ? 2 : FAR.has(j) ? 6 : 4) + Math.floor(hash(i, G.day) * 2) });
+  G.scout.push({
+    i,
+    s: k,
+    by:
+      G.day +
+      Math.max(
+        1,
+        (there ? 2 : FAR.has(j) ? 6 : 4) +
+          Math.floor(hash(i, G.day) * 2) -
+          (PP.good('frank') ? 1 : 0) +
+          (PP.cold('frank') ? 1 : 0)
+      )
+  });
   return MEN[k];
 }
 export const again = i => {

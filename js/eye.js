@@ -53,6 +53,8 @@ const pack = (a, top) => {
 };
 export const open = s => [...s].map(c => parseInt(c, 36) / 35);
 /* the whole match, small enough to keep */
+/* chances are kept in hundredths of a goal and read out in tenths. One way of doing it, for every page */
+export const tenths = h => (Math.round(Math.round(h) / 10) / 10).toFixed(1);
 export function digest(v = LV.V, me = v.me) {
   const M = v.M,
     who = wearer(v),
@@ -239,7 +241,7 @@ function worked(v, me, d) {
     add(
       'line',
       clear.length < 2 ? 1 : -1,
-      `You pushed up. ${off[1] ? `It caught them offside ${tm(off[1])}` : 'It never caught them offside'}, and they got in behind it ${clear.length ? `for ${pl(clear.length, 'clear chance')}, worth ${x_(clear).toFixed(1)} of a goal` : 'for no clear chances at all'}.`
+      `You pushed up. ${off[1] ? `It caught them offside ${tm(off[1])}` : 'It never caught them offside'}, and they got in behind it ${clear.length ? `for ${pl(clear.length, 'clear chance')}, worth ${tenths(x_(clear) * 100)} of a goal` : 'for no clear chances at all'}.`
     );
   if (t.line < 0)
     add(

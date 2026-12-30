@@ -158,6 +158,8 @@ export const K = {
   l2: 5,
   p2: 8,
   md: 0.35,
+  mu: 0.47,
+  lp: 0.4,
   tp: 0.012,
   tq: 0.39,
   wi: 1.6,
@@ -168,7 +170,6 @@ export const K = {
   prT: 0.46,
   sk: 26,
   thru: -2.25,
-  tw: 0.5,
   fin: 0.32,
   bx: 16,
   bf: 22,
@@ -1228,7 +1229,9 @@ function shoot(M, p, X, Y, c = {}) {
   const d = c.d ?? nearest(M, o, k ? PL - X : X, k ? PW - Y : Y),
     nd = hyp(M.px[d] - (k ? PL - X : X), M.py[d] - (k ? PW - Y : Y));
   if (!c.pen && !c.fk) {
-    x *= (1 + K.dq * M.tac[o].line) * (1 + K.md * M.tac[o].ment);
+    /* a high line's only as safe as the people chasing the ball in front of it. Nobody can pick a pass with somebody standing on his foot */
+    const q = M.tac[o];
+    x *= (1 + K.dq * q.line * (q.line > 0 ? 1 - K.lp * q.press : 1)) * (1 + (q.ment > 0 ? K.mu : K.md) * q.ment);
     x *= c.head ? K.hx : clamp(0.6 + 0.15 * Math.min(nd, 4.5), 0.6, 1.2);
     if (c.one) x = Math.max(x, 0.3) * 1.12;
     let bl = 0;
@@ -1270,11 +1273,14 @@ function shoot(M, p, X, Y, c = {}) {
     d_[1] += xg;
   }
   const long = hyp(PL - X, Y - 34) > 19;
+  /* what it was worth, for the average man who takes shots, in this league: that's the only figure anybody is ever shown. Whole hundredths, so that a
+     list of chances, a player's row, the line on the graph and the total at the top all add up to the same thing */
+  const worth = Math.max(0.01, Math.round((c.pen ? xg : sig(Math.log(xg / (1 - xg)) + K.lb + M.lb)) * 100) / 100);
   M.ps[p * NS + ST.shot]++;
-  M.ps[p * NS + ST.xg] += xg;
+  M.ps[p * NS + ST.xg] += worth;
   M.ts[k * NT + TS.shot]++;
-  M.ts[k * NT + TS.xg] += xg;
-  M.xgl.push([M.t, k, xg, p]);
+  M.ts[k * NT + TS.xg] += worth;
+  M.xgl.push([M.t, k, worth, p]);
   if (c.by >= 0 || (M.last >= 0 && M.last !== p)) M.ps[(c.by ?? M.last) * NS + ST.key]++;
   const skill = c.head
       ? 0.5 * M.sk[b + fin] + 0.5 * M.sk[b + air]
@@ -1287,7 +1293,7 @@ function shoot(M, p, X, Y, c = {}) {
   M.pgl?.push([k, pg]);
   M.bx = k ? PL - X : X;
   M.by = k ? PW - Y : Y;
-  const inf = { xg, X, Y, ...c };
+  const inf = { xg: worth, X, Y, ...c };
   const post = { by: c.by ?? M.last };
   if (r < pg) {
     M.g[k]++;
@@ -1726,7 +1732,7 @@ export function step(M) {
           K.thru +
             K.dt * Math.max(0, T.direct) +
             K.tq * T.tempo +
-            D.line * (K.tl + 0.22 * (sk[j * NA + pac] - sk[q * NA + pac])) +
+            D.line * (D.line > 0 ? 1 - K.lp * D.press : 1) * (K.tl + 0.22 * (sk[j * NA + pac] - sk[q * NA + pac])) +
             K.tm * D.ment -
             /* they've all gone home, so there's no behind to put it in */
             (D.cps < 0 && M.t - M.turn < 10 ? 0.9 : 0) +

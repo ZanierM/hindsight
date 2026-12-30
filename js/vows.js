@@ -1,4 +1,5 @@
 // Everything you've promised anybody: what you said, when you said it, how it's going, and the moment it's done. Kept or broken once each, never twice.
+import { fresh } from './paper.js';
 import { S, C, F, name, last, clamp, pick, money, Cap } from './core.js';
 import * as Z from './season.js';
 import * as W from './life.js';
@@ -162,7 +163,13 @@ const LET = {
   ],
   start: i => [
     `${last(i)} has brought the date with him`,
-    `Four weeks ago you gave ${last(i)} your word. He's got it here, on a piece of paper, with the date on it. He hasn't started since. He'd like to leave, and the rest of the dressing room has gone a bit quiet.`
+    fresh([
+      `Four weeks ago you gave ${last(i)} your word. He's got it here, on a piece of paper, with the date on it. He hasn't started since. He'd like to leave, and the rest of the dressing room has gone a bit quiet.`,
+      `You said ${last(i)} would start. That was four weeks ago, and he's still sitting next to me with his shin pads on. He wants to go. He told me before he told you, because he knew where I'd be.`,
+      `${last(i)} told his dad he'd be playing. His dad's been to four matches. They've both had enough, and the lads have heard about it.`,
+      `A month, and ${last(i)} has started nothing except this letter. He's asked to leave. The others have noticed what your word goes for.`,
+      `${last(i)} doesn't want another chat. He had one four weeks ago, he says, and it was a good one, and here we are. He'd like to go somewhere they pick him.`
+    ])
   ],
   pos: (i, v) => [
     `${last(i)} has stopped asking`,
@@ -170,7 +177,12 @@ const LET = {
   ],
   deal: i => [
     `${last(i)} has the date written down`,
-    `Six weeks ago you said there'd be a new contract. ${last(i)} hasn't heard from anybody. His agent has heard from two other clubs.`
+    fresh([
+      `Six weeks ago you said there'd be a new contract. ${last(i)} hasn't heard from anybody. His agent has heard from two other clubs.`,
+      `${last(i)} bought a pen for it. That was six weeks ago. He's started using it for the crossword.`,
+      `You told ${last(i)} the contract was coming. He's stopped asking the post room, because they'd stopped looking up.`,
+      `Six weeks, and no contract. ${last(i)} says he understands. He said it the way people do when they've rung their agent.`
+    ])
   ],
   loan: i => [
     `${last(i)} is still here`,
@@ -203,7 +215,11 @@ function kept(i, v) {
     return post.mail({
       from: 'pat',
       t: `${last(i)} got his start`,
-      b: pick([
+      b: fresh([
+        `${last(i)} started, like you said. He's asked me to thank you, because he doesn't trust himself to do it without being daft.`,
+        `You said it and you did it. ${last(i)} keeps looking at the team sheet in case it changes back.`,
+        `${last(i)}'s mum rang. She says thank you, and is he eating. I said yes to both.`,
+        `That's ${last(i)} started, as promised. Three of the others have asked for “a quick word” since. You've made a rod there.`,
         `You said ${last(i)} would start, and he started. He's told the lads, he's told his mum and he's told the man at the petrol station. They all believe you now.`,
         `A promise, kept, at this club. ${last(i)} shook my hand by mistake. I've not washed it.`
       ]),

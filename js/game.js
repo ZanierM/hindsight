@@ -50,7 +50,9 @@ import {
   ATN,
   resetPool,
   by,
-  number
+  number,
+  era,
+  BENCH
 } from './core.js';
 import { SHAPES, STY, pickXI, walking, bench, bestShape, easing, styleOf, HURT, avgRat, eff } from './squad.js';
 import * as Z from './season.js';
@@ -61,6 +63,8 @@ import { spot, turnOver } from './ledger.js';
 import { fresh } from './paper.js';
 import { trait, learn } from './mind.js';
 import * as RM from './room.js';
+import * as ST_ from './stale.js';
+import * as PP from './threads.js';
 import * as VW from './vows.js';
 import * as DY from './diary.js';
 import * as SD from './side.js';
@@ -149,7 +153,7 @@ export function take(c, first) {
   if (G.me >= 0) leave('moved');
   G.me = c;
   /* you don't inherit the last lot's overdraft */
-  k.bank = Math.max(k.bank || 0, Math.round(1.5e4 * Math.exp((k.rep - 40) * 0.11)));
+  k.bank = Math.max(k.bank || 0, Math.round(1.5e4 * era('fee') * Math.exp((k.rep - 40) * 0.11)));
   if (k.mgr && !k.mgr.care && !first) (G.bench ||= []).push(k.mgr);
   const old = k.mgr;
   k.mgr = null;
@@ -505,7 +509,7 @@ export function auto() {
   /* a word about one place in one shape doesn't mean anything in another */
   if (G.say && G.say.sh !== G.tac.sh) G.say = null;
   G.xi = pickXI(G.me, G.tac.sh, SD.opts());
-  G.sub = bench(G.me, G.xi, 9);
+  G.sub = bench(G.me, G.xi, BENCH());
   link();
 }
 export function link() {
@@ -538,7 +542,7 @@ export function mend() {
   walking(G.me, G.xi);
   const on = new Set(G.xi);
   G.sub = G.sub.filter(i => !on.has(i) && P.club[i] === G.me && fitNow(i));
-  for (const i of bench(G.me, G.xi, 9)) if (G.sub.length < 9 && !G.sub.includes(i)) G.sub.push(i);
+  for (const i of bench(G.me, G.xi, BENCH())) if (G.sub.length < BENCH() && !G.sub.includes(i)) G.sub.push(i);
   link();
   return ch;
 }
@@ -596,7 +600,8 @@ export const dueBy = m => {
       const b = S.G.bids.find(b => b.id === m.bid);
       return b && b.st === 0 ? b.d + 6 : null;
     }
-    return m.big ? null : m.d + 9;
+    /* she wants it for the morning of the match. After that it's history */
+    return m.big ? null : Math.min(m.kick ?? 1e9, m.d + 9);
   },
   /* somebody's still standing there: the ones that matter, once each, and anything that runs out tomorrow */
   waiting = () => {
@@ -631,6 +636,7 @@ export function answer(m, k) {
   m.said = [c[0], r];
   m.sd = G.day;
   if (m.from === 'pike' && !m.ru && !m.pull) AU.pressed(m, k);
+  if (m.from === 'pike') PP.quoted(m, k);
   /* they hadn't finished */
   if (G.next2) {
     m.nx = mail({ ...G.next2, pv: m.id }).id;
@@ -699,7 +705,7 @@ function gloves() {
     ]
   });
 }
-const scale = () => Math.max(400, Math.round(8e4 * Math.exp((C(S.G.me).rep - 82) * 0.11)));
+const scale = () => Math.max(400, Math.round(8e4 * era('fee') * Math.exp((C(S.G.me).rep - 82) * 0.11)));
 export const remember = (i, w, x) => {
   const G = S.G;
   (G.mem[i] ||= []).push([w, G.day, G.me, x]);
@@ -796,6 +802,8 @@ export function endDay() {
   G.today = [];
   W.playDay(true);
   wrap();
+  /* contracts run out at midnight, and somebody's name was on the team sheet */
+  if (G.me >= 0 && G.xi && [...G.xi, ...(G.sub || [])].some(i => i >= 0 && G.P.club[i] !== G.me)) mend();
 }
 /* after your match, or a day without one */
 export function wrap() {
@@ -838,6 +846,10 @@ function printed() {
     yr: r.id
   });
 }
+/* anything the last hour has answered. Called the moment something happens, so nobody asks you about it afterwards */
+export const tidy = () => {
+  for (const m of ST_.tidy(ctx)) if (m.from === 'pike' && m.kick != null) AU.ducked();
+};
 /* you've just played */
 export function wrapMatch() {
   const G = S.G;
@@ -872,7 +884,10 @@ export function wrapMatch() {
       id: r[1]
     });
     if (n_ > 4 && RC.best()[0]?.[0] === G.day && G.front?.d === G.day) RC.clip(G.front.h, G.front.p, 2);
-    RV.after(us ? w_ : h_, g_[0], g_[1], { ko: q_.t !== 'L' && !(q_.t === 'E' && r[0][5] < 50), late }).forEach(mail);
+    const how_ = { ko: ko_, late, red: l_?.d === G.day ? l_.rd || 0 : 0, big: ko_ && q_.rd?.at(-1)?.ties.length <= 2 ? 1 : 0 };
+    RV.after(us ? w_ : h_, g_[0], g_[1], how_).forEach(mail);
+    PP.played(us ? w_ : h_, g_[0], g_[1], how_).forEach(mail);
+    PP.team(xi_);
     G.my.rep = clamp(G.my.rep + (w === 'W' ? 0.22 : w === 'L' ? -0.14 : 0), 20, 96);
   }
   /* whatever you told Pat, you told him about that one */
@@ -883,6 +898,7 @@ export function wrapMatch() {
   W.playDay(true);
   poach();
   wrap();
+  tidy();
 }
 /* letters that turned up while nobody was at the desk */
 function doormat() {
@@ -912,7 +928,18 @@ function things() {
         mail({
           from: 'anneke',
           t: `${last(x.i)} is back`,
-          b: `${name(x.i)} can train again. He's at about seventy per cent and one hundred per cent of the talking.`,
+          b: fresh([
+            `${name(x.i)} can train again. He's at about seventy per cent and one hundred per cent of the talking.`,
+            `${name(x.i)} is out on the grass this morning. Easy with him. He'll tell you he's fine, and he's told me he's fine since the ambulance.`,
+            `You can have ${name(x.i)} back. I'd give him a week of cones before anybody kicks him.`,
+            `${name(x.i)} has passed everything I've got. The legs take longer than the paperwork, so not the whole ninety, please.`,
+            `${name(x.i)} ran, turned, stopped and asked what was for lunch. That's a full recovery, in that order. He's short of a match or two.`,
+            `I've signed ${name(x.i)} off. He's kept the crutches. He says they're good for getting a seat.`,
+            `${name(x.i)} trained with the others and nobody had to carry him in. He'll be stiff on Thursday, and he'll say it's the bed.`,
+            `${name(x.i)} is finished with me. I'll miss the quiet. Bring him on late, if you can, before you start him.`,
+            `That's ${name(x.i)} done. He's about three-quarters of the player on his poster, and the rest is a fortnight away.`,
+            `${name(x.i)} can join in. I've taken the tape off and he's asked for it back, for the look of it.`
+          ]),
           i: x.i
         });
     } else if (x.k === 'pulled') {
@@ -997,6 +1024,7 @@ function daily() {
   ND.daily().forEach(mail);
   gloves();
   TL.daily().forEach(mail);
+  PP.daily().forEach(mail);
   SC.daily().forEach(mail);
   doormat();
   window_();
@@ -1066,13 +1094,7 @@ function daily() {
       if (d % 2) for (const i of G.sq[G.me]) if (P.mor[i] < 78) P.mor[i]++;
     }
   }
-  /* he's gone, so whatever he wanted to talk about has gone with him */
-  for (const m of G.inbox)
-    if (m.ch && !m.done && m.talk && m.i != null && P.club[m.i] !== G.me) {
-      m.done = 1;
-      m.read = 1;
-      m.said = ['', `${last(m.i)} doesn't work here any more. You can hear the pegs.`];
-    }
+  tidy();
   if (dow(d) === 1) {
     TR.monday();
     RM.weekly();
@@ -1124,6 +1146,8 @@ function daily() {
     RM.monthly();
     DR.month();
     DY.monthly();
+    const so = PP.monthly();
+    if (so) mail(so);
     const pc = month(d) !== 7 && DL.postcards(lent());
     if (pc) mail(pc);
   }
@@ -1182,6 +1206,7 @@ function press() {
     from: 'pike',
     t: pick(['One question', 'Before you go', 'On the record?', 'Have you got a second?']),
     b: fill(q.q),
+    kick: Z.nextFor(G.me)?.m[0],
     ch: q.ch.map(([l, r, x]) => [fill(l), fill(r), x])
   });
 }
@@ -1212,7 +1237,8 @@ export function story() {
       x && x.roll ? { ...x, roll: [x.roll[0], [f(x.roll[1][0]), x.roll[1][1]], [f(x.roll[2][0]), x.roll[2][1]]] } : x
     ]),
     i,
-    sid: s.id
+    sid: s.id,
+    ...(s.id === 'bus' ? { kick: Z.nextFor(G.me)?.m[0] } : {})
   });
   return true;
 }
@@ -1541,7 +1567,7 @@ export function poach() {
   mail({
     from: c.n,
     t: `${c.s} have rung`,
-    b: `They rang from a withheld number and coughed a lot, but it was ${c.n}. ${/^\d/.test(stands(c.id)) ? `${c.s} are ${stands(c.id)} and need` : `The season hasn't started and ${c.s} already need`} a manager. They would like it to be you.`,
+    b: `${fresh([`They rang from a withheld number and coughed a lot, but it was ${c.n}.`, `Somebody asked if you were “happy”, in the voice people use for it. It was ${c.n}.`, `A man who said he was selling conservatories turned out to be on the board at ${c.n}.`, `${c.n} got the number from a man who got it from a man. They were very sorry to ring at teatime.`, `It was ${c.n}. They said it was hypothetical, four times, and then asked about your notice period.`])} ${/^\d/.test(stands(c.id)) ? `${c.s} are ${stands(c.id)} and need` : `The season hasn't started and ${c.s} already need`} a manager. They would like it to be you.`,
     ch: [
       [`Go to ${c.s}`, 'You tell the players on Monday. Sheila keeps the jacket.', { do: 'join' }],
       [
@@ -1606,6 +1632,12 @@ export function mendOld() {
   const G = S.G,
     N = { COP: 'Coppa Italia', SCP: 'Scottish Cup', TDP: 'Taça de Portugal' };
   if (!G?.my) return;
+  if (W.oldMoney())
+    mail({
+      from: 'nish',
+      t: 'About the noughts',
+      b: `Somebody's been pricing footballers as if it were twenty years from now. I've put it right: fees, wages, everybody's bank account, all of it, in proportion. Nobody's better or worse off than he was. Any offer that was in the post has been withdrawn, because the number on it was silly.`
+    });
   DY.mend();
   /* caretakers used to forget to count */
   for (const c of G.clubs) if (c.mgr) for (const k of 'pwd') if (!isFinite(c.mgr[k] ?? NaN)) c.mgr[k] = 0;
@@ -1646,8 +1678,13 @@ const award = () => {
   mail({
     from: 'pike',
     t: `Manager of the month`,
-    b: `You've won ${nm}. There's a small silver whistle on a block. Every manager who has ever won this lost the next game, but I'm sure you're different.`,
-    big: 1
+    b: fresh([
+      `You've won ${nm}. There's a small silver whistle on a block. Every manager who has ever won this lost the next game, but I'm sure you're different.`,
+      `${Cap(nm)} is yours. It comes with a bottle of something and a photograph where you're looking at the wrong camera.`,
+      `They've given you ${nm}. Pat has put the last one on the shelf next to it. They look like a very small brass band.`,
+      `${Cap(nm)}. It's glass, so I've moved it away from the edge, and from Pat.`,
+      `A van came with ${nm}. You sign for it, you hold it, and somebody from the league says “lovely”. I'd not get attached to Saturday.`
+    ])
   });
 };
 
@@ -2152,7 +2189,11 @@ export function sign(i, wage, yrs, rel) {
   SC.bought(i);
   if (!o?.loan) RC.bought(i, o?.T ? DL.total(o.T) : o?.fee || 0, ND.why(i));
   WD.late_(i);
-  MT.signed(i, o);
+  {
+    const f_ = MT.signed(i, o);
+    if (f_?.v?.frank > 0) PP.did('frank', 7, `You signed ${last(i)} when he said to`);
+    else if (f_?.v?.frank < 0) PP.did('frank', -5, `You signed ${last(i)} after he said no`);
+  }
   G.offers = G.offers.filter(x => x.i !== i);
   delete G.talk['t' + i];
   remember(i, 'signed', o?.fee || 0);

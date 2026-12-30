@@ -40,6 +40,7 @@ import * as LG from './ledger.js';
 import * as RM from './room.js';
 import * as DY from './diary.js';
 import * as TL from './tales.js';
+import * as PP from './threads.js';
 import * as EY from './eye.js';
 import * as LK from './look.js';
 import * as VD from './verdict.js';
@@ -83,7 +84,7 @@ export const now = () => st;
 // ---------- the dress rehearsal
 /* one night of matches, then a few questions. Changing the team yourself and asking for the whole night again costs a question too,
    and what he's got wrong about the other lot he gets wrong every time, so asking twice doesn't get you closer */
-const maxQ = () => 3 + (S.G.nish || 0),
+const maxQ = () => 3 + (S.G.nish || 0) + (PP.good('nish') ? 1 : 0) - (PP.cold('nish') ? 1 : 0),
   left = r => maxQ() - r.asks.length - (r.again || 0);
 let ask = null;
 export function prep() {
@@ -106,10 +107,17 @@ export function prep() {
 }
 /* what their manager will have seen, because anybody could have */
 const noticed = o => {
-  const l = FOE.seen();
+  const l = FOE.seen(),
+    few = (S.G.led?.m || []).filter(m => m.c === S.G.me).length;
+  /* nobody's an expert on two matches, whatever it says on the television */
+  if (o.mgr && few < 3 && !FOE.lastTime(o.id))
+    return `<p style="margin-top:9px"><b>${esc(last_(o.mgr.n))} hasn't much to go on.</b> ${few ? `He's got ${few === 1 ? 'one of your matches' : 'two of your matches'} to look at` : "Nobody's seen you pick a team here yet"}, so expect what he usually does. Nish wants three before he'll say what anybody sees in us.</p>`;
+  const was = FOE.lastTime(o.id);
   return o.mgr && l.length
-    ? `<p style="margin-top:9px"><b>${esc(last_(o.mgr.n))} has been to watch us.</b> He'll have noticed ${l.map(x => esc(x.t)).join(l.length > 2 ? ', ' : ' and ')}. ${['He misses a lot.', 'He sees most things.', "He doesn't miss much."][FOE.brain(o.id) > 13 ? 2 : FOE.brain(o.id) > 8 ? 1 : 0]}</p>`
-    : '';
+    ? `<p style="margin-top:9px"><b>${esc(last_(o.mgr.n))} has been to watch us.</b> He'll have noticed ${l.map(x => esc(x.t)).join(l.length > 2 ? ', ' : ' and ')}. ${['He misses a lot.', 'He sees most things.', "He doesn't miss much."][FOE.brain(o.id) > 13 ? 2 : FOE.brain(o.id) > 8 ? 1 : 0]}${was ? ` ${esc(was)}` : ''}</p>`
+    : was
+      ? `<p style="margin-top:9px">${esc(was)}</p>`
+      : '';
 };
 const last_ = n => n.split(' ').slice(1).join(' ') || n;
 const worries = n =>
@@ -268,7 +276,9 @@ const between = (o, n) => {
         : d === 2
           ? "It's become one of those. There's no reason for it on a map."
           : '',
-      v ? `You've met ${v.p === 1 ? 'once' : v.p === 2 ? 'twice' : `${v.p} times`}: won ${v.w}, drawn ${v.d}, lost ${v.l}.` : ''
+      v?.p
+        ? `You've met ${v.p === 1 ? 'once' : v.p === 2 ? 'twice' : `${v.p} times`}: won ${v.w}, drawn ${v.d}, lost ${v.l}.`
+        : ''
     ].filter(Boolean);
   return l.length ? `<p>${l.join(' ')}</p>` : '';
 };
@@ -1251,7 +1261,7 @@ const statRows = () => {
     r('Possession', p, 100 - p, x => x + '%') +
     STATS.map(([k, l]) => {
       const s = LV.stat(k);
-      return r(l, s[0], s[1], k === 'xg' ? x => x.toFixed(1) : undefined);
+      return r(l, s[0], s[1], k === 'xg' ? x => EY.tenths(x * 100) : undefined);
     }).join('')
   );
 };
@@ -1714,6 +1724,7 @@ act.hqstop = () => {
   const j = S.job;
   if (!j) return;
   S.job = null;
+  PP.did('nish', -4, 'You told him to stop halfway through');
   H.halt(j.tg);
   Save.del('job');
   toast('He’s put it down. That one won’t be in the book.');
@@ -1761,6 +1772,10 @@ act.hindp = async () => {
 /* an old report, off the pile */
 act.rep = n => {
   const l = VD.list();
+  if (typeof n === 'string' && l[+n] && !l[+n].rd_) {
+    l[+n].rd_ = 1;
+    PP.did('nish', 1.6, 'You read one of his reports to the end');
+  }
   if (typeof n !== 'string' || !l[+n])
     return slip(
       `<div class="lap hsb"><h3 style="font-size:23px">The reports</h3><p class="soft">The last five.</p>${l.map((b, k) => `<button class="sumr" style="width:100%;text-align:left" data-a="rep:${k}"><span>${esc(VD.title(b))}<br><small class="soft">${fmt(b.d)}. ${plural(b.all.length, 'decision')}</small></span><b>${LG.sg(b.pre + b.inn)}</b></button>`).join('') || '<p class="empty">None yet.</p>'}<div class="btns"><button class="btn alt sm" data-a="hs">Back to the book</button></div></div>`,

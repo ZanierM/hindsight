@@ -22,6 +22,7 @@ import {
   yrsLeft,
   Cap
 } from './core.js';
+import { KEYS } from './live.js';
 import * as W from './life.js';
 import * as OW from './owners.js';
 import * as RM from './room.js';
@@ -120,12 +121,101 @@ const TAGS_ = {
     t: k => `Beat what the board asked ${k.up > 1 ? 'more than once' : 'once'}`
   },
   box: { n: "Doesn't panic", v: k => k.war * 1.1, t: k => `Came back from ${plural(k.war, 'last warning')}` },
+  /* the ones you can see from the stand, from the last sixty matches */
+  press: {
+    n: 'Hunts it down',
+    v: () => (tacs().press ?? 0) - 0.35,
+    t: () => 'Your teams press. The other lot complain about it'
+  },
+  deep: { n: 'Sits and waits', v: () => -(tacs().line ?? 0) - 0.35, t: () => 'Your teams defend a long way from halfway' },
+  keep: { n: 'Keeps the ball', v: () => -(tacs().direct ?? 0) - 0.35, t: () => 'Your teams would rather have it than not' },
+  long: { n: 'Gets it forward', v: () => (tacs().direct ?? 0) - 0.35, t: () => 'Your teams don’t hang about with it' },
+  brave: { n: 'Goes for it', v: () => (tacs().ment ?? 0) - 0.35, t: () => 'Your teams go and look for another one' },
+  tink: {
+    n: 'Can’t leave it alone',
+    v: () => (tacs().shs || 0) * 0.35 - 0.6,
+    t: () => `${num(tacs().shs)} different shapes lately`
+  },
+  same: {
+    n: 'Never changes a team',
+    v: () => (tacs().n > 24 && tacs().ch < 1.3 ? 1 : 0),
+    t: () => 'You can write his eleven down in August'
+  },
+  word: {
+    n: 'Does what he says',
+    v: () => (vows()[0] >= 4 && vows()[0] > vows()[1] * 4 ? 0.7 + vows()[0] * 0.08 : 0),
+    t: () => `Kept ${num(vows()[0])} promises${vows()[1] ? ` and broken ${num(vows()[1])}` : ' and broken none'}`
+  },
+  liar: {
+    n: 'Says things',
+    v: () => (vows()[1] >= 3 && vows()[1] > vows()[0] * 0.5 ? 0.7 + vows()[1] * 0.12 : 0),
+    t: () => `Broken ${num(vows()[1])} promises lately`
+  },
+  stays: {
+    n: 'Stays',
+    v: () => {
+      const c = S.G.my.clubs.at(-1),
+        y = c.to ? 0 : (S.G.day - c.from) / 365;
+      return y >= 4 ? y * 0.25 : 0;
+    },
+    t: () => `${num(Math.floor((S.G.day - S.G.my.clubs.at(-1).from) / 365))} years in the same chair`
+  },
   calls: {
     n: 'Thinks on his feet',
     v: () => (S.G.my.hsp || 0) * 0.35,
     t: () => `Your decisions are ${(S.G.my.hsp || 0).toFixed(1)} points up, says Nish`
   }
 };
+const num = n => ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten'][n] ?? String(n);
+let tm_ = { k: '' };
+/* how his teams have actually been set up */
+const tacs = () => {
+  const l = (S.G.led?.m || []).filter(m => m.t).slice(-60),
+    k = l.length + '|' + (l.at(-1)?.d ?? 0) + S.G.my.n;
+  if (tm_.k === k) return tm_;
+  if (l.length < 20) return (tm_ = { k });
+  const av = q => l.reduce((a, m) => a + (m.t[KEYS.indexOf(q)] || 0), 0) / l.length,
+    shs = {};
+  for (const m of l) shs[m.sh] = (shs[m.sh] || 0) + 1;
+  return (tm_ = {
+    k,
+    n: l.length,
+    press: av('press'),
+    line: av('line'),
+    direct: av('direct'),
+    ment: av('ment'),
+    ch: l.reduce((a, m) => a + (m.ch || 0), 0) / l.length,
+    shs: Object.values(shs).filter(x => x > 2).length
+  });
+};
+/* the last four years of giving your word */
+const vows = () => {
+  const l = (S.G.vs || []).filter(v => S.G.day - v.e < 1460);
+  return [l.filter(v => v.ok > 0).length, l.filter(v => v.ok < 0).length];
+};
+/* once a year somebody writes down what you are. It isn't always what you were */
+export function become() {
+  const G = S.G,
+    now = known().map(x => x.k),
+    l = (G.my.ids ||= []),
+    was = l.at(-1);
+  if (!now.length) return null;
+  l.push({ y: seasonOf(G.day), k: now });
+  if (l.length > 30) l.shift();
+  if (!was || was.k.includes(now[0])) return null;
+  const a = TAGS_[was.k[0]],
+    b = TAGS_[now[0]],
+    x = known()[0];
+  return a && b
+    ? [
+        `Whatever happened to the old one?`,
+        [
+          `When this newspaper last wrote about ${G.my.n}, a year ago, it had him down as a manager of whom people say: “${a.n}.” Nobody says that now. They say: “${b.n}.” ${Cap(x.t)}.`,
+          'He was asked when he changed. He said he hadn’t, and that everybody else had moved.'
+        ]
+      ]
+    : null;
+}
 export function known() {
   const k = kn();
   if (k.m < 15) return [];
@@ -242,7 +332,13 @@ export const chance_ = c => {
           spend: { fund: -1, debt: -1.2, rich: 0.6 },
           over: { local: 0.6, fund: 0.6, rich: 0.6, fan: 0.6, debt: 0.6 },
           room: { fan: 0.6, local: 0.6 },
-          box: { debt: 0.5 }
+          box: { debt: 0.5 },
+          press: { fan: 0.4, rich: 0.3 },
+          brave: { fan: 0.6, rich: 0.4 },
+          deep: { local: 0.3, fan: -0.4 },
+          word: { local: 0.8, fan: 0.6, fund: 0.4 },
+          liar: { local: -1, fan: -1, fund: -0.4 },
+          stays: { local: 0.6, fan: 0.4 }
         }[k.k]?.[t] || 0),
       0
     );

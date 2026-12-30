@@ -2,6 +2,7 @@
 import {
   S,
   R,
+  RICH,
   ri,
   rf,
   pick,
@@ -49,7 +50,10 @@ import {
   seasonOf,
   seasonName,
   resetPool,
-  fmt
+  fmt,
+  era,
+  late,
+  rich
 } from './core.js';
 import * as DL from './deal.js';
 import * as OW from './owners.js';
@@ -360,7 +364,7 @@ export function build(world, playersCsv, matchesCsv, seed = 1, t0 = START, old =
   if (old) for (const id in w.euro) Z.makeEurope(id, w.euro[id].teams, Y);
   for (const id in old ? {} : w.euro) {
     const e = w.euro[id],
-      q = (G.cp[id] = { id, name: Z.EUN[id], t: 'E', m: [], teams: [...e.teams], rd: [], y: 2026, v: 1, ko: eu });
+      q = (G.cp[id] = { id, name: Z.eun(id, Y), t: 'E', m: [], teams: [...e.teams], rd: [], y: 2026, v: 1, ko: eu });
     for (const [r, d, a, b, h, x] of e.res) q.m.push([d, a, b, fresh ? -1 : h, fresh ? -1 : x, r]);
     for (const [r, d, a, b] of e.fix) q.m.push([d, a, b, -1, -1, r]);
   }
@@ -422,7 +426,46 @@ export function build(world, playersCsv, matchesCsv, seed = 1, t0 = START, old =
       P.fit[i] = 70;
     }
   mould();
+  if (G.y0) G.er = 1;
   return G;
+}
+/* careers that began in another summer before anybody noticed they were paying this summer's prices. Everything shrinks together, so
+   nobody's richer or poorer than he was, and offers written in the old money go in the bin */
+export function oldMoney() {
+  const G = S.G,
+    P = G.P;
+  if (!G.y0 || G.er) return false;
+  G.er = 1;
+  const f = era('fee');
+  for (const c of G.clubs) {
+    const was = RICHN[c.lg] || 0.75,
+      x = (f * purseOf(c.lg)) / was,
+      w = (era('pay') * rich(c.lg)) / (RICH[c.lg] ?? 0.72);
+    c.bud = roundM(Math.max(0, (c.bud || 0) * x));
+    c.bank = Math.round((c.bank || 0) * x);
+    for (const i of G.sq[c.id]) P.wage[i] = Math.max(100, roundW(P.wage[i] * w));
+    if (isMe(c.id) && G.my.con) G.my.con.w = roundW(G.my.con.w * w);
+  }
+  for (const k in G.cl || {}) {
+    const x = G.cl[k];
+    if (x.rel) x.rel = roundM(x.rel * f);
+    if (x.bon) x.bon.amt = roundM(x.bon.amt * f);
+    if (x.bb) x.bb.f = roundM(x.bb.f * f);
+    if (x.so) x.so.paid = roundM(x.so.paid * f);
+  }
+  for (const d of G.due || [])
+    for (const k of ['v', 'f', 'fee', 'amt']) if (typeof d[k] === 'number' && d[k] > 1000) d[k] = roundM(d[k] * f);
+  for (const k in G.lo || {}) for (const q of ['f', 'fee']) if (G.lo[k][q] > 1000) G.lo[k][q] = roundM(G.lo[k][q] * f);
+  for (const b of G.bids) if (b.st === 0) b.st = -1;
+  for (const m of G.inbox)
+    if (m.ch && !m.done && (m.bid != null || m.go === 'deal')) {
+      m.done = m.read = 1;
+      m.said = ['', 'Withdrawn. They’d put the wrong number of noughts on it.'];
+    }
+  G.offers = [];
+  G.talk = {};
+  if (G.fin) for (const k in G.fin) if (k !== 'from' && typeof G.fin[k] === 'number') G.fin[k] = Math.round(G.fin[k] * f);
+  return true;
 }
 /* a side from outside the forty leagues: a name, a ground and eighteen people who also have jobs */
 export function visitors(n, cc, lv) {
@@ -486,9 +529,19 @@ function crew(c, lv) {
   }
 }
 export const budget = c =>
-  4e7 * (RICHN[c.lg] || 0.75) * Math.exp((Math.min(c.rep, 90) - 82) * 0.15) * (c.rep < 75 ? Math.exp((c.rep - 75) * 0.085) : 1);
+  4e7 *
+  purseOf(c.lg) *
+  era('fee') *
+  Math.exp((Math.min(c.rep, 90) - 82) * 0.15) *
+  (c.rep < 75 ? Math.exp((c.rep - 75) * 0.085) : 1);
 /* television pays for a lot of left-backs: what even the smallest club in the division has to spend */
 const FLOOR = { ENG1: 6.5e7, ESP1: 1e7, ITA1: 1.6e7, GER1: 1.4e7, FRA1: 9e6, ENG2: 3e6 };
+/* the same purse, twenty years earlier: Italy and Spain could keep up, and nobody had heard from Riyadh */
+const RICHO = { ENG1: 1.35, ENG2: 0.75, ESP1: 1.15, ITA1: 1.15, GER1: 0.9, FRA1: 0.85, SAU1: 0.3, USA1: 0.25, TUR1: 0.9 },
+  FLOORO = { ENG1: 4.5e7, ESP1: 1.4e7, ITA1: 1.8e7, GER1: 1.4e7, FRA1: 1.1e7, ENG2: 4e6 },
+  mix = (a, b) => (S.G.y0 ? a + (b - a) * late() : b),
+  floorOf = lg => (FLOOR[lg] ? mix(FLOORO[lg], FLOOR[lg]) * era('fee') : 0);
+export const purseOf = lg => mix(RICHO[lg] ?? 0.75, RICHN[lg] || 0.75);
 const RICHN = { ENG1: 1.5, ENG2: 1.1, ESP1: 0.95, ITA1: 0.9, GER1: 0.95, FRA1: 0.8, SAU1: 2.4, USA1: 1.1, TUR1: 1.0 };
 export const windowOpen = (d = S.G.day) => {
     const m = month(d),
@@ -769,7 +822,7 @@ function gate(q, m) {
     c = C(G.me),
     n = Math.round(c.cap * full(c, q, G.fan, m));
   const tk = { 1: 42, 2: 27, 3: 24, 4: 22, 5: 23 }[L(c.lg)?.tier] || 20;
-  const v = Math.round(n * tk * (c.cc === 'gb' ? 1 : 0.8) * (q.t === 'F' ? 0.4 : 1));
+  const v = Math.round(n * tk * era('all') * (c.cc === 'gb' ? 1 : 0.8) * (q.t === 'F' ? 0.4 : 1));
   G.gate = n;
   c.bank += v;
   G.fin.gate += v;
@@ -901,31 +954,48 @@ export function night() {
   if (m === 6 && d === 30) contracts();
   if ((m === 7 && d === 20) || (m === 1 && d === 20)) fill();
 }
+/* television then, as a share of television now. In Italy the big clubs sold their own, and sold them well */
+const TVO = {
+  ENG1: 0.3,
+  ENG2: 0.35,
+  ESP1: 0.38,
+  ITA1: 0.62,
+  GER1: 0.36,
+  FRA1: 0.8,
+  SAU1: 0.04,
+  USA1: 0.1,
+  TUR1: 0.5,
+  BRA1: 0.25
+};
+/* the next contract's always a bit bigger than the last one, and wages know it before anybody else does */
+const grown = () => 1 + 0.015 * clamp(seasonOf(S.G.day) - 2026, 0, 40);
 export const tvMoney = c =>
   Math.round(
-    {
-      ENG1: 2.3e6,
-      ENG2: 2.1e5,
-      ENG3: 4.2e4,
-      ENG4: 2.8e4,
-      ENG5: 1.1e4,
-      ESP1: 1.25e6,
-      ITA1: 1.05e6,
-      GER1: 1.2e6,
-      FRA1: 6e5,
-      SAU1: 2.2e6,
-      USA1: 5e5,
-      SCO1: 9e4,
-      TUR1: 2.6e5,
-      BRA1: 3.8e5
-    }[c.lg] || 1.1e5 * Math.exp((c.rep - 68) * 0.09)
+    grown() *
+      ({
+        ENG1: 2.3e6,
+        ENG2: 2.1e5,
+        ENG3: 4.2e4,
+        ENG4: 2.8e4,
+        ENG5: 1.1e4,
+        ESP1: 1.25e6,
+        ITA1: 1.05e6,
+        GER1: 1.2e6,
+        FRA1: 6e5,
+        SAU1: 2.2e6,
+        USA1: 5e5,
+        SCO1: 9e4,
+        TUR1: 2.6e5,
+        BRA1: 3.8e5
+      }[c.lg] || 1.1e5 * Math.exp((c.rep - 68) * 0.09)) *
+      (S.G.y0 ? mix(TVO[c.lg] ?? 0.4, 1) : 1)
   ) +
   wageCap(c) * 0.62;
 export const wageCap = c => {
   const G = S.G;
   return Math.round(
     Math.max(sum(G.sq[c.id].map(i => G.P.wage[i])) * 0.4, 0) * 0 +
-      24 * 620 * Math.exp((c.rep - 52) * 0.148) * (RICHN[c.lg] || 0.8) * 0.95
+      24 * 620 * Math.exp((c.rep - 52) * 0.148) * (S.G.y0 ? purseOf(c.lg) : RICHN[c.lg] || 0.8) * 0.95 * era('pay')
   );
 };
 
@@ -1006,7 +1076,8 @@ export function monthly() {
       const lv = lvOf(c);
       if (ab > lv - 6 || a < 22) {
         P.end[i] = year(G.day) - 2000 + (a > 31 ? 1 : ri(2, 4)) + (month(G.day) > 6 ? 1 : 0);
-        P.wage[i] = Math.max(P.wage[i], fairWage(ab, k.lg, a));
+        /* he can ask for what he was on. Whether they still think he's worth it is another matter */
+        P.wage[i] = roundW(Math.max(P.wage[i] * (a > 29 ? 0.8 : 0.9), fairWage(ab, k.lg, a)));
       }
     }
   }
@@ -1327,7 +1398,7 @@ function newYear() {
   fixClashes();
   repDrift();
   for (const c of G.clubs) {
-    c.bud = roundM(Math.max(budget(c), FLOOR[c.lg] || 0) * rf(0.8, 1.2) * (c.up === y ? 1.25 : 1) * OW.purse(c));
+    c.bud = roundM(Math.max(budget(c), floorOf(c.lg)) * rf(0.8, 1.2) * (c.up === y ? 1.25 : 1) * OW.purse(c));
     c.sec = clamp(c.sec * 0.5 + 34, 30, 90);
     /* a new season, and nobody knows who's going to click */
     c.bz = gau(0, 1.15);
@@ -1400,9 +1471,8 @@ function europe(T, y) {
       got.add(c);
       q[id].push(c);
     };
-  for (const id of ['UCL', 'UEL', 'UECL'])
-    if (G.cp[id]?.win != null && id !== 'UCL') put(id === 'UEL' ? 'UCL' : 'UEL', G.cp[id].win);
-    else if (id === 'UCL') put('UCL', G.cp.UCL?.win);
+  put('UCL', G.cp.UCL?.win);
+  put('UCL', G.cp.UEL?.win);
   const cw = {
     gb: G.cp.FAC?.win,
     sc: G.cp.SCP?.win,
@@ -1413,7 +1483,9 @@ function europe(T, y) {
     nl: G.cp.KNV?.win,
     pt: G.cp.TDP?.win
   };
-  for (const e of ['ucl', 'uel', 'uecl'])
+  for (const e of ['ucl', 'uel', 'uecl']) {
+    /* whoever won the third one goes up into the second, unless he's won something better at home, in which case he goes there */
+    if (e === 'uel') put('UEL', G.cp.UECL?.win);
     for (const id in Z.LGX) {
       const t = T[id];
       if (!t || !Z.LGX[id][e] || G.lg[id].tier !== 1) continue;
@@ -1430,6 +1502,7 @@ function europe(T, y) {
         }
       }
     }
+  }
   const rest = G.lg.EUR.teams
     .map(c => [c, C(c).rep + gau(0, 2.2)])
     .sort((a, b) => b[1] - a[1])
@@ -1452,6 +1525,11 @@ function europe(T, y) {
 }
 
 // ---------- clubs doing business with each other
+/* there's a point where nobody has the next million, whoever he is */
+export const dear = v => {
+  const c = 1.1e8 * era('fee');
+  return roundM(v > c ? c * Math.sqrt(v / c) : v);
+};
 export const ask = i => {
   const G = S.G,
     P = G.P,
@@ -1460,10 +1538,10 @@ export const ask = i => {
   const lv = lvOf(c),
     k = P.ab[i] / 10 - lv,
     v = value(i);
-  return roundM(
+  return dear(
     v *
       (1.08 +
-        clamp(k * 0.075, -0.25, 0.8) +
+        clamp(k * 0.075, -0.25, 0.8) * (L(C(c).lg)?.tier > 1 ? 0.45 : 1) +
         (age(i) < 22 && P.pot[i] > P.ab[i] + 60 ? 0.3 : 0) -
         (P.flag[i] & F.WANTS ? 0.28 : 0) -
         (P.lst[i] ? 0.22 : 0) +
@@ -1502,7 +1580,7 @@ export const keen = (i, c) => {
     0.5 +
     (name_(A) - (o >= 0 ? name_(C(o)) : name_(A) - 6)) * 0.055 +
     (P.flag[i] & (F.WANTS | F.UNHAPPY) ? 0.3 : 0) +
-    (A.lg === 'SAU1' ? 0.25 : 0);
+    (A.lg === 'SAU1' ? 0.25 * late() ** 3 : 0);
   s += a > lv - 3 ? 0.1 : -0.18;
   if (a > lv + 7) s -= 0.25;
   /* no club isn't the same as no standards */
@@ -1653,7 +1731,7 @@ function shed(c, lv) {
     i = s[Math.floor(R() * Math.min(4, s.length))];
   if (i == null) return;
   const a = P.ab[i] / 10,
-    f = roundM(Math.min(value(i) * 0.75, 1.2e7));
+    f = roundM(Math.min(value(i) * 0.75, 1.2e7 * era('fee')));
   let w = null;
   for (let t = 0; t < 60 && !w; t++) {
     const x = G.clubs[Math.floor(R() * G.clubs.length)];
@@ -1703,8 +1781,9 @@ function buy(c, ix, look) {
   const [p, v] = need(c.id);
   if (p < 0 || (v < (full > 26 ? 2.2 : 0.6) && full > 22)) return;
   /* half the time look at who's for sale, half the time at who isn't */
-  const rich = c.bud > 5e7 ? 1.5 : 0,
-    like = RV.taste(c.mgr);
+  const rich = c.bud > 5e7 * era('fee') ? 1.5 : 0,
+    like = RV.taste(c.mgr),
+    eyeFor = RV.wants(c.mgr);
   let b = -1,
     bs = -1e9,
     bf = 0;
@@ -1739,7 +1818,9 @@ function buy(c, ix, look) {
         a +
         Math.max(0, P.pot[i] / 10 - a) * (0.28 - like * 0.18) -
         Math.max(0, g - 28.5 - like * 1.5) * 0.9 -
-        (f / Math.max(1, c.bud)) * 2.6;
+        (f / Math.max(1, c.bud)) * 2.6 +
+        /* a man who wants it chased buys people who chase */
+        eyeFor(i);
       if (s > bs) {
         bs = s;
         b = i;
@@ -1821,6 +1902,7 @@ export function borrow() {
         P.ab[i] / 10 < lv - 4 &&
         P.inj[i] <= G.day &&
         !(G.asked?.[i] > G.day - 200) &&
+        !(Math.max(-99, ...Object.values(G.asked || {})) > G.day - 9) &&
         !G.xi.includes(i)
     );
   if (!l.length) return null;
@@ -1829,10 +1911,37 @@ export function borrow() {
   return c ? { i, c: c.id } : null;
 }
 /* somebody wants one of yours */
+/* one conversation about one man at a time. A club that's been told no doesn't ring back the same week, the others hear about it, and nobody
+   unloads a lorry of offers on one desk. Unless he's for sale, or there's a number in his contract that says they needn't ask */
+export function mayAsk(c, i) {
+  const G = S.G,
+    P = G.P,
+    w = seasonOf(G.day) * 2 + (month(G.day) < 7 ? 1 : 0),
+    k = (G.knk ||= { w, p: {}, d: -99 }),
+    sale = P.lst[i] === 1,
+    off = !!(P.flag[i] & F.WANTS);
+  if (k.w !== w) Object.assign(k, { w, p: {} });
+  if (G.bids.some(b => b.i === i && b.st === 0)) return false;
+  const r = DL.clause(i)?.rel;
+  if (r && C(c).bud > r && r < ask(i) * 1.02) return true;
+  if (sale) return G.bids.filter(b => b.st === 0).length < 4;
+  const h = k.p[i] || { n: 0, d: -99, c: [] };
+  if (h.c.includes(c) || h.n >= (off ? 4 : 2)) return false;
+  if (G.day - h.d < (off ? 7 : 18)) return false;
+  /* he's only just got here, or only just signed */
+  if (!off && P.since[i] && G.day - P.since[i] < 150) return false;
+  if (G.bids.filter(b => b.st === 0).length >= 2) return false;
+  return G.day - k.d >= (daysLeft() < 4 ? 1 : 5);
+}
 export function offer(c, i) {
   const G = S.G;
-  if (G.bids.some(b => b.i === i && b.st === 0)) return;
+  if (!mayAsk(c, i)) return false;
+  const h = (G.knk.p[i] ||= { n: 0, d: -99, c: [] });
+  h.n++;
+  h.d = G.knk.d = G.day;
+  h.c.push(c);
   const f = roundM(ask(i) * rf(0.72, 1.02));
   G.bids.push(DL.dress({ id: G.mid++, i, c, fee: f, max: roundM(ask(i) * rf(0.95, 1.35)), d: G.day, st: 0 }));
   G.today.push({ k: 'bid', b: G.bids.at(-1).id });
+  return true;
 }

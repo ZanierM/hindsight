@@ -1,5 +1,6 @@
 // Nish's book. For every decision: whether it was a sensible thing to do at the time, what it was worth over hundreds of matches,
 // how sure he is of that, and what actually happened next. Those are four different things and he keeps them in four different columns.
+import { hook } from './hook.js';
 import { S, C, F, POS, PNAME, name, last, clamp, sum, Cap, money, hash } from './core.js';
 import { SHAPES } from './squad.js';
 import { fresh, goals } from './paper.js';
@@ -481,9 +482,12 @@ function match(r, st, got, exp) {
       +x.se.toFixed(3)
     ]),
     n: st.rest ?? 9,
-    ch: st.changed ?? 0
+    ch: st.changed ?? 0,
+    rd: (v.log || []).filter(l => l.k === 'red').length
   });
   while (B.m.length > 130) B.m.shift();
+  /* and he writes his up as well */
+  if (v.id !== 'FRI') hook.noted?.(v, got, exp);
 }
 const M_ = v => v.M,
   lung = (M, me) => sum([1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(j => M.fit[me * 11 + j])) / 10;

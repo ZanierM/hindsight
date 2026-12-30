@@ -4,6 +4,16 @@ export let D0 = Date.UTC(2026, 6, 1);
 export const setEpoch = y => {
     D0 = Date.UTC(y || 2026, 6, 1);
   },
+  /* read a date from a story that starts in a different summer from this one */
+  inYear = (y, f) => {
+    const was = D0;
+    setEpoch(y);
+    try {
+      return f();
+    } finally {
+      D0 = was;
+    }
+  },
   START = 180; // day 0 is 1 July 2026; the game opens on day 180, Monday 28 December
 export const POS = ['GK', 'RB', 'CB', 'LB', 'DM', 'CM', 'AM', 'RW', 'LW', 'ST'],
   PI = Object.fromEntries(POS.map((p, i) => [p, i]));
@@ -365,6 +375,71 @@ export function madeUp(nat) {
 }
 
 // ---------- money
+/* what a pound was worth to a football club, season by season, with this summer as one. Fees went up most, then television, then wages.
+   After the last line nothing moves: nobody knows, and we're not going to guess */
+const ERA = {
+    fee: [
+      [1996, 0.1],
+      [2001, 0.27],
+      [2006, 0.21],
+      [2010, 0.3],
+      [2014, 0.42],
+      [2017, 0.78],
+      [2022, 0.88],
+      [2026, 1]
+    ],
+    pay: [
+      [1996, 0.09],
+      [2001, 0.21],
+      [2006, 0.27],
+      [2010, 0.38],
+      [2014, 0.5],
+      [2018, 0.72],
+      [2022, 0.87],
+      [2026, 1]
+    ],
+    all: [
+      [1996, 0.45],
+      [2006, 0.6],
+      [2016, 0.76],
+      [2026, 1]
+    ]
+  },
+  RICH06 = { ENG1: 1.3, ENG2: 0.85, ESP1: 1.12, ITA1: 1.15, GER1: 0.92, FRA1: 0.88, SAU1: 0.35, USA1: 0.35, TUR1: 0.85 };
+const line = (l, y) => {
+  if (y <= l[0][0]) return l[0][1];
+  for (let k = 1; k < l.length; k++)
+    if (y <= l[k][0]) {
+      const [a, u] = l[k - 1],
+        [b, v] = l[k];
+      return u + ((v - u) * (y - a)) / (b - a);
+    }
+  return 1;
+};
+/* only the stories that start in another summer need to know. Prices move once a year, in July */
+let eraY = 0,
+  eraV = null;
+export const era = k => {
+  if (!S.G?.y0) return 1;
+  const y = seasonOf(S.G.day);
+  if (y !== eraY || !eraV) {
+    eraY = y;
+    eraV = Object.fromEntries(Object.entries(ERA).map(([k, l]) => [k, line(l, y)]));
+  }
+  return eraV[k];
+};
+/* the rules move as well: three substitutes and seven on the bench until 2020 */
+export const SUBS = () => (S.G?.y0 && seasonOf(S.G.day) < 2020 ? 3 : 5),
+  BENCH = () => (S.G?.y0 && seasonOf(S.G.day) < 2020 ? 7 : 9);
+/* how far along we are from then to now */
+export const late = () => (S.G?.y0 ? clamp((seasonOf(S.G.day) - 2006) / 20, 0, 1) : 1);
+/* which countries had the money */
+export const rich = lg => {
+  const b = RICH[lg] ?? 0.72;
+  if (!S.G?.y0) return b;
+  const a = RICH06[lg] ?? 0.72;
+  return a + (b - a) * late();
+};
 export const worth = (ab, a, pot = ab, yrs = 2) => {
   let v = 7e4 * Math.exp((ab - 50) * 0.1815);
   if (ab > 84) v *= 1 - (ab - 84) * 0.012;
@@ -391,13 +466,15 @@ export const yrsLeft = i => 2000 + S.G.P.end[i] + 0.5 - (year(S.G.day) + (month(
 export const value = i => {
   const P = S.G.P;
   return roundM(
-    worth(P.ab[i] / 10, age(i), P.pot[i] / 10, yrsLeft(i)) * (P.club[i] >= 0 ? 0.75 + 0.25 * (RICH[C(P.club[i]).lg] || 0.8) : 0.6)
+    worth(P.ab[i] / 10, age(i), P.pot[i] / 10, yrsLeft(i)) *
+      era('fee') *
+      (P.club[i] >= 0 ? 0.75 + 0.25 * (S.G.y0 ? rich(C(P.club[i]).lg) : RICH[C(P.club[i]).lg] || 0.8) : 0.6)
   );
 };
 export const fairWage = (ab, lg, a = 26) =>
   Math.max(
-    250,
-    roundW(560 * Math.exp((ab - 50) * 0.1555) * (RICH[lg] || 0.72) * (a < 21 ? 0.55 : a < 23 ? 0.8 : a > 33 ? 0.85 : 1))
+    S.G?.y0 ? 150 : 250,
+    roundW(560 * Math.exp((ab - 50) * 0.1555) * rich(lg) * era('pay') * (a < 21 ? 0.55 : a < 23 ? 0.8 : a > 33 ? 0.85 : 1))
   );
 export const roundM = v => {
     const m = v < 1e4 ? 500 : v < 1e5 ? 5e3 : v < 1e6 ? 2.5e4 : v < 1e7 ? 1e5 : 5e5;

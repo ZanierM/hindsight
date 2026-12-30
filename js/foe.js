@@ -65,6 +65,27 @@ export function film() {
     .map(([i, k]) => [+i, k])
     .filter(([i]) => P.club[i] === G.me && P.inj[i] <= G.day)
     .sort((a, b) => b[1] - a[1]);
+  /* tired legs and late goals; the one at the back everybody goes at; and whether you ever change anything */
+  const late = sum(l.map(m => m.gs.filter(g => !g[1] && g[0] >= 76).length)),
+    legs = av(m => m.lg ?? 60),
+    same = l.every(m => m.sh === l[0].sh && m.t.every((x, q) => x === l[0].t[q])) && n > 3;
+  let soft = null;
+  {
+    const sl = SHAPES[G.tac.sh].s,
+      bk = l
+        .at(-1)
+        .xi.map((i, k) => [i, k])
+        .filter(
+          ([i, k]) => k && sl[k] && i >= 0 && P.club[i] === G.me && P.inj[i] <= G.day && ['LB', 'CB', 'RB'].includes(POS[sl[k].p])
+        )
+        .filter(([i]) => l.filter(m => m.xi.includes(i)).length >= Math.min(3, n))
+        .map(([i, k]) => [i, POS[sl[k].p], jobLevel(i, sl[k].p)])
+        .sort((a, b) => a[2] - b[2]);
+    if (bk.length > 2) {
+      const rest = sum(bk.slice(1).map(x => x[2])) / (bk.length - 1);
+      if (rest - bk[0][2] > 4.5) soft = { i: bk[0][0], p: bk[0][1], x: rest - bk[0][2], top: bk.at(-1) };
+    }
+  }
   const shs = {};
   for (const m of l) shs[m.sh] = (shs[m.sh] || 0) + 1;
   const sh = Object.entries(shs).sort((a, b) => b[1] - a[1])[0];
@@ -77,6 +98,10 @@ export function film() {
     sf,
     sa,
     best,
+    late,
+    legs,
+    same,
+    soft,
     sh: +sh[0],
     shn: sh[1]
   };
@@ -188,8 +213,87 @@ export const READS = [
     seen: z => `what happens to us at corners (${z.n} let in lately)`,
     did: () => 'He aimed everything from a dead ball at the far post, because he had seen us defend one',
     wrong: () => 'He had a week to look at how we defend corners and then took them all short'
+  },
+  {
+    k: 'soft',
+    see: f => (f.soft ? { w: 0.5 + f.soft.x * 0.1, ...f.soft } : null),
+    do: (o, z) => at(o, z.p),
+    bad: (o, z) => at(o, z.top[1]),
+    seen: z => `${last(z.i)}, who's the one everybody goes at`,
+    did: z => `He sent everything at ${last(z.i)}`,
+    wrong: z => `He sent everything at ${last(z.top[0])}, who enjoyed it`
+  },
+  {
+    k: 'late',
+    see: f => (f.late >= 3 || f.legs < 47 ? { w: 0.7 + f.late * 0.15, n: f.late } : null),
+    /* keep something back, then go for the last twenty-five minutes */
+    do: (o, z, f, xi, r) => {
+      r.late = 1;
+      if (o.press > 0) up(o, 'press', -1);
+    },
+    bad: o => up(o, 'tempo', 1),
+    seen: z =>
+      z.n >= 3
+        ? `how many we let in after 75 minutes (${z.n} in our last few)`
+        : 'how little we have left in the last twenty minutes',
+    did: () => 'He kept his fast ones for the last half hour, because we go quiet then',
+    wrong: () => 'He tried to run us off our feet from the start, and it was his lot who sat down'
   }
 ];
+/* our left-back is on their right */
+const at = (o, p) => {
+  o.bld = p === 'LB' ? 4 : p === 'RB' ? 3 : 1;
+  o.ins = put(
+    o.ins,
+    slot(o.sh, p === 'LB' ? ['RW', 'RB'] : p === 'RB' ? ['LW', 'LB'] : ['ST']).slice(0, 1),
+    p === 'CB' ? { fwd: 1, drb: 1 } : { drb: 1, crs: 1 }
+  );
+};
+// ---------- he's met you before
+/* what he tried last time and how it went, kept under his name, so it goes with him when he changes clubs. v is how many points better than
+   he'd any right to expect he's done with it, added up */
+const notes = n => S.G.my.vs?.[n]?.pl || {};
+const lean = (n, k, b) => {
+  const x = notes(n)[k];
+  /* a poor one does what he did last time whether it worked or not */
+  return x ? clamp((x[1] / (x[0] + 1)) * (0.2 + b * 0.05), -0.55, 0.7) : 0;
+};
+/* v the match, got what we took from it, exp what we'd have expected to */
+export function noted(v, got, exp) {
+  if (!v.foe?.mgr) return;
+  const m = ((S.G.my.vs ||= {})[v.foe.mgr] ||= { p: 0, w: 0, d: 0, l: 0 });
+  const pl = (m.pl ||= {});
+  for (const x of v.foe.did) {
+    const y = (pl[x.k] ||= [0, 0, 0]);
+    y[0]++;
+    y[1] = Math.round((y[1] * 0.8 + (exp - got) * 0.6) * 100) / 100;
+    y[2] = x.bad ? 1 : 0;
+  }
+  m.lt = { k: v.foe.did.map(x => x.k), ok: exp - got > 0.3 ? 1 : exp - got < -0.3 ? -1 : 0, sh: v.T0.sh };
+}
+const SHORT = {
+  flank: 'doubling up on our stronger side',
+  star: 'man-marking our scorer',
+  high: 'running in behind',
+  press: 'going over our press',
+  break: 'keeping his full-backs at home',
+  deep: 'waiting outside our box',
+  corners: 'packing his box at our corners',
+  dead: 'aiming his corners at the far post',
+  soft: 'going at our weakest defender',
+  late: 'saving his fast ones for the end',
+  shape: 'changing his shape to suit ours'
+};
+/* what you'd remember about the last time, if you were the sort who wrote it down */
+export const lastTime = c => {
+  const n = C(c).mgr?.n,
+    v = n && S.G.my.vs?.[n];
+  if (!v?.lt) return '';
+  const w = v.lt.k.map(k => SHORT[k]).filter(Boolean);
+  return w.length
+    ? `Last time he tried ${w.join(' and ')}${v.lt.ok > 0 ? ', and it did him good, so expect it again' : v.lt.ok < 0 ? ", and it got him nowhere, so he'll have thought of something else" : ''}.`
+    : '';
+};
 const up = (o, k, d) => (o[k] = clamp((o[k] || 0) + d, k === 'cps' ? -1 : -2, 2)),
   put = (ins, ks, q) => {
     const r = { ...ins };
@@ -331,12 +435,15 @@ export function plan(c, { plain: any, seed, id, m }) {
     const l = READS.map((x, k) => [x, x.see(f), k])
         .filter(x => x[1])
         /* the plainer it is the likelier he saw it */
-        .map(x => [...x, x[1].w * (0.6 + 0.8 * h(20 + x[2]))])
+        .map(x => [...x, x[1].w * (0.6 + 0.8 * h(20 + x[2])) * (1 + lean(r.mgr, x[0].k, b))])
         .sort((x, y) => y[3] - x[3]),
-      n = b > 15 ? 3 : b > 11 ? 2 : b > 6 ? 1 : 0;
+      /* a side that's done the same thing five weeks running is easier to write down */
+      n = (b > 15 ? 3 : b > 11 ? 2 : b > 6 ? 1 : 0) + (f.same && b > 6 ? 1 : 0);
     for (const [x, z, k] of l.slice(0, n)) {
-      const bad = h(40 + k) < clamp((14 - b) * 0.05, 0.02, 0.42);
-      (bad ? x.bad : x.do)(o, z, f, xi);
+      /* getting it wrong once teaches most people. Not him, always, but most people */
+      const once = notes(r.mgr)[x.k]?.[2] ? 0.4 : 1,
+        bad = h(40 + k) < clamp((14 - b) * 0.05, 0.02, 0.42) * once * (f.same ? 0.6 : 1);
+      (bad ? x.bad : x.do)(o, z, f, xi, r);
       r.did.push({ k: x.k, bad, t: bad ? x.wrong(z) : x.did(z) });
     }
     /* a different shape because of yours, if he's got the men for it and he's clever enough to know that he has */
@@ -390,7 +497,7 @@ export function think() {
   let n = 0;
   for (let j = 0; j < 11; j++) n += M.on[s * 11 + j];
   const dr = V.foe.t.dr,
-    w = n < 11 ? 'ten' : m > dr.at && M.half < 3 ? (d > 0 ? 'lead' : d < 0 ? 'trail' : 'level') : '';
+    w = n < 11 ? 'ten' : m > dr.at && M.half < 3 ? (d > 0 ? 'lead' : d < 0 || (V.foe.late && m > 66) ? 'trail' : 'level') : '';
   if (w && w !== V.foe.w && vr() < 0.45 + b * 0.028) {
     const was = V.foe.w;
     V.foe.w = w;
@@ -427,6 +534,7 @@ export function think() {
     }
   }
   if (m > 24 && M.half < 3) weak(s, b, m, him, X);
+  if (m > 28 && M.half < 3) adjust(s, b, m, d, him, X);
   /* it isn't working. A new shape, if he's the sort */
   if (M.half === 2 && m < 60 && d < 0 && b > 12 && !V.foe.new && vr() < 0.3 && !V.foe.w) {
     V.foe.new = 1;
@@ -442,15 +550,73 @@ export function think() {
     say(`${him} has moved the magnets. ${X.s} are in a ${SHAPES[l[0][0]].n} now.`);
   }
 }
+/* what's actually happening, which isn't always what he came for. Twice a match at most, and only what he can see from where he's standing */
+function adjust(s, b, m, d, him, X) {
+  const F = V.foe,
+    M = V.M,
+    me = V.me;
+  if (b < 8 || (F.adj || 0) >= (b > 13 ? 2 : 1) || m < (F.am || 0) || F.w || vr() > 0.05 + b * 0.012) return;
+  const ln = [9, 10, 11].map(q => M.ts[me * 13 + q]),
+    all = sum(ln),
+    us = M.ts[me * 13 + E.TSI.xg],
+    them = M.ts[s * 13 + E.TSI.xg],
+    k = ln[0] > ln[2] ? 0 : 2,
+    z = { s: k, x: ln[k] / (all || 1) };
+  const done = t => {
+    F.adj = (F.adj || 0) + 1;
+    F.am = m + 22;
+    say(t);
+  };
+  /* everything's coming down one side, and it's hurting */
+  if (all > 14 && z.x > 0.42 && us > 0.4 && F.sd !== k && !F.did.some(x => x.k === 'flank' && !x.bad)) {
+    const o = { sh: V.T[s].sh, ins: { ...V.T[s].ins } };
+    READS[0].do(o, z);
+    LV.retactic(s, { ins: o.ins });
+    F.t = { ...F.t, ins: o.ins };
+    F.sd = k;
+    return done(
+      fresh([
+        `${him} has noticed it's all coming down our ${k ? 'right' : 'left'}. He's sent somebody over to stand there.`,
+        `${X.s} are doubling up on our ${k ? 'right' : 'left'}. The other side's quieter now, if anybody's interested.`,
+        `${him} has been pointing at our ${k ? 'right' : 'left'} for five minutes, and one of them has finally looked up.`
+      ])
+    );
+  }
+  /* being taken apart: a yard deeper and closer together, whatever the score */
+  if (us - them > 0.8 && d <= 0 && !F.sh2) {
+    F.sh2 = 1;
+    const T = V.T[s],
+      t = { line: clamp((T.line || 0) - 1, -2, 2), cmp: 1, cps: Math.min(0, T.cps || 0) };
+    LV.retactic(s, t);
+    F.t = { ...F.t, ...t };
+    return done(
+      fresh([
+        `${him} has seen enough of that. ${X.s} have dropped five yards and closed up.`,
+        `${X.s} have got closer together. ${him} drew it on his hand.`,
+        `There's less room in the middle than there was. ${him} has spotted it's where we were having our fun.`
+      ])
+    );
+  }
+  /* he's on top without scoring. A good one leaves it alone; the gamblers and the impatient ones don't */
+  if (them - us > 0.9 && d <= 0 && b < 12 && !F.sh2) {
+    F.sh2 = 1;
+    const t = { ment: clamp((V.T[s].ment || 0) + 1, -2, 2) };
+    LV.retactic(s, t);
+    F.t = { ...F.t, ...t };
+    return done(`${him} wants more of the same, louder. ${X.s} are leaving gaps behind them now.`);
+  }
+}
 /* who's tired, who's booked, who's having a shocker, and what the score needs */
 function subs(s, b, d, m) {
   const G = S.G,
     M = V.M,
     sl = SHAPES[V.T[s].sh].s,
-    from = 58 + Math.round((12 - b) * 0.8);
+    from = 58 + Math.round((12 - b) * 0.8) - (d < 0 && b > 13 ? 6 : 0);
   let hurtOn = 0;
   for (let j = 0; j < 11; j++) if (M.on[s * 11 + j] && M.fitk[s * 11 + j] < 1) hurtOn = 1;
-  if (V.used[s] >= 5 || (m < from && !hurtOn) || vr() > (hurtOn ? 0.9 : m > 78 ? 0.55 : 0.34)) return;
+  if (V.used[s] >= V.max || (m < from && !hurtOn) || vr() > (hurtOn ? 0.9 : m > 78 ? 0.55 : 0.34)) return;
+  /* the sensible ones keep one in their pocket, in case somebody falls over */
+  if (!hurtOn && b > 8 && V.max - V.used[s] === 1 && m < 82) return;
   let a = null,
     av = 0;
   for (let j = 1; j < 11; j++) {
@@ -473,6 +639,10 @@ function subs(s, b, d, m) {
       (M.yel[p] ? (b > 9 ? 2.6 : 1) + (back ? 1 : 0) : 0) +
       (M.fitk[p] < 1 ? 20 : 0) +
       (d < 0 && fwd ? 1.6 : d > 0 && back ? 1.2 : 0) +
+      /* pace, for tired legs, if that's what he came for */
+      (V.foe.late && fwd && m > 60 ? clamp((quals(c[0])[0] - 68) * 0.12, 0, 2) : 0) -
+      /* nobody takes off the one who might get him out of it */
+      (d < 0 && b > 8 && M.ps[p * E.NS + E.ST.goal] ? 2.5 : 0) +
       (6.2 - LV.rate(i)[0]) * (b > 8 ? 1.6 : 0.4) +
       vr() * (1 + (19 - b) * 0.35);
     if (v > av) {
@@ -537,3 +707,4 @@ function weak(s, b, m, him, X) {
 }
 LV.hook.foe = plan;
 LV.hook.think = think;
+LV.hook.noted = noted;

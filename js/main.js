@@ -19,7 +19,8 @@ import {
   year,
   LDAY,
   LMON,
-  money
+  money,
+  inYear
 } from './core.js';
 import * as G_ from './game.js';
 import * as W from './life.js';
@@ -88,6 +89,7 @@ async function title() {
     if (far.length && !busy) front();
   });
 }
+const when = (c, y) => inYear(c.y0, () => fmtL(c.day) + (y || c.y0 ? ` ${year(c.day)}` : ''));
 const at = c => (c.s === 'Between jobs' ? 'Carry on looking for work' : `Carry on at ${esc(c.s)}`);
 function front() {
   const b = $('#tb');
@@ -96,7 +98,7 @@ function front() {
     s = $('#sky');
   if (s) s.textContent = gate ? '' : sky;
   if (gate) return knock(b, a);
-  b.innerHTML = `${a ? `<button class="btn" data-a="resume:${a.cid}">${at(a)}<small>${fmtL(a.day)}${a.far ? ', from your other screen' : ''}</small></button>` : ''}${list.length > 1 ? '<button class="btn alt" data-a="others">Another career</button>' : ''}<button class="btn ${a ? 'alt' : ''}" data-a="new">${a ? 'Start again somewhere else' : 'Find a job'}</button><button class="lnk" data-a="openf">Open a saved copy</button>`;
+  b.innerHTML = `${a ? `<button class="btn" data-a="resume:${a.cid}">${at(a)}<small>${when(a)}${a.far ? ', from your other screen' : ''}</small></button>` : ''}${list.length > 1 ? '<button class="btn alt" data-a="others">Another career</button>' : ''}<button class="btn ${a ? 'alt' : ''}" data-a="new">${a ? 'Start again somewhere else' : 'Find a job'}</button><button class="lnk" data-a="openf">Open a saved copy</button>`;
 }
 Home.sign(t => {
   sky = t;
@@ -105,7 +107,7 @@ Home.sign(t => {
 });
 /* a private ground: one password, once, and it's remembered */
 function knock(b, a) {
-  b.innerHTML = `${a ? `<button class="btn" data-a="resume:${a.cid}">${at(a)}<small>${fmtL(a.day)}</small></button>` : ''}<form id="gate"><label for="pw">This ground is private. What's the password?</label><input class="inp" id="pw" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="go"><button class="btn">Open the gate</button></form>`;
+  b.innerHTML = `${a ? `<button class="btn" data-a="resume:${a.cid}">${at(a)}<small>${when(a)}</small></button>` : ''}<form id="gate"><label for="pw">This ground is private. What's the password?</label><input class="inp" id="pw" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="go"><button class="btn">Open the gate</button></form>`;
   const f = $('#gate'),
     i = $('#pw');
   f.onsubmit = async e => {
@@ -163,7 +165,7 @@ act.resume = async cid => {
 };
 act.others = () =>
   slip(
-    `<h2>Your careers</h2><p class="body">All of them think they were the real one.</p>${list.map(c => `<div class="row" style="grid-template-columns:30px 1fr auto">${mini(c.kit)}<button data-a="resume:${c.cid}" style="text-align:left;min-height:44px"><b>${esc(c.s)}</b><small>${esc(c.n)}, ${fmtL(c.day)} ${year(c.day)}${c.w ? `, ${plural(c.w, 'thing')} won` : ''}</small></button><button class="chip" data-a="binc:${c.cid}">Throw away</button></div>`).join('')}`
+    `<h2>Your careers</h2><p class="body">All of them think they were the real one.</p>${list.map(c => `<div class="row" style="grid-template-columns:30px 1fr auto">${mini(c.kit)}<button data-a="resume:${c.cid}" style="text-align:left;min-height:44px"><b>${esc(c.s)}</b><small>${esc(c.n)}, ${when(c, 1)}${c.w ? `, ${plural(c.w, 'thing')} won` : ''}</small></button><button class="chip" data-a="binc:${c.cid}">Throw away</button></div>`).join('')}`
   );
 act.binc = async (cid, t) => {
   if (t.dataset.sure == null) {

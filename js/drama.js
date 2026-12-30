@@ -1,4 +1,5 @@
 // January and August, when everybody loses their heads: somebody else wants him, the paper says somebody else wants him, his agent wants something, his knee says no, and it all shuts at eleven.
+import { fresh } from './paper.js';
 import {
   S,
   C,
@@ -310,7 +311,7 @@ export function late() {
     return {
       from: C(c).n,
       t: `Do you want ${last(i)}?`,
-      b: `${C(c).s} have bought somebody they didn't mean to and there's no peg left for ${name(i)}. You can have him for ${money(f)}, which is less than they'd have told you yesterday. He needs an answer today. So does his wife.`,
+      b: `${fresh([`${C(c).s} have bought somebody they didn't mean to and there's no peg left for ${name(i)}.`, `${C(c).s} have one squad number left and two men to put it on. ${name(i)} is the other one.`, `${name(i)} has fallen out with somebody at ${C(c).s} over a parking space, and it's been a long summer.`, `${C(c).s} need the money before midnight, and ${name(i)} is what they've got.`, `${C(c).s}'s new man has looked at ${name(i)} and said “no”. That was the whole meeting.`])} You can have him for ${money(f)}, which is less than they'd have told you yesterday. He needs an answer today. So does his wife.`,
       i,
       f,
       big: 1,

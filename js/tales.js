@@ -4,8 +4,10 @@ import * as RM from './room.js';
 import * as DY from './diary.js';
 import * as RC from './records.js';
 import * as RV from './rivals.js';
+import * as PP from './threads.js';
 import * as Z from './season.js';
 import { HURT } from './squad.js';
+import { fresh } from './paper.js';
 
 const YRS = [
   'no years',
@@ -256,11 +258,29 @@ export function press() {
     return null;
   }
   if (was && G.day - was.d < 300) return null;
-  if (!chance(0.09)) return null;
+  /* she asks about people there's something to say about, and never when she's just asked */
+  if (
+    G.day - (told().k.jab ?? -99) < 55 ||
+    !chance(RV.derby(G.me, o) || Math.abs(PP.regard(m.n)) > 14 || Z.place(o) < 5 ? 0.12 : 0.025)
+  )
+    return null;
+  told().k.jab = G.day;
+  const r_ = PP.regard(m.n);
   return {
+    kick: f.m[0],
     from: 'pike',
     t: `${last_(m.n)}, on Saturday`.replace('on Saturday', 'and you'),
-    b: `You've got ${m.n}'s ${C(o).s} next. Do you rate him? On the record, please. I've got a very small space to fill.`,
+    b:
+      r_ <= -15
+        ? `${m.n} on Saturday. I hear you two don't exchange cards. ${RV.met(m.n)?.y ? `(${RV.met(m.n).y[1]}. I've got a file.) ` : ''}Anything you'd like to say to him through me?`
+        : r_ >= 15
+          ? `${m.n} next, and I'm told you get on. It's no use to me, that. Is he any good, or are you just being friendly?`
+          : fresh([
+              `You've got ${m.n}'s ${C(o).s} next. Do you rate him? On the record, please. I've got a very small space to fill.`,
+              `${m.n}. One line. I had a man booked to talk about parking, and he couldn't park.`,
+              `What do you make of ${m.n}? He's told me what he makes of you, and I'd like the set.`,
+              `${C(o).s} next. If you had to describe ${m.n} to somebody who'd never seen his teams, and wanted to, what would you say?`
+            ]),
     ch: [
       [
         '“One of the good ones.”',
@@ -281,6 +301,11 @@ export const DO = {
   jab: (m, f) => {
     (S.G.jab ||= {})[f.n] = { d: S.G.day, k: f.k };
     if (f.k === 'dig') RV.heat(S.G.me, f.c, 0.8);
+    PP.warm(
+      f.n,
+      f.k === 'dig' ? -22 : 15,
+      f.k === 'dig' ? `You told the Gazette he was hard to watch` : `You said something nice about him in the Gazette`
+    );
   }
 };
 /* some letters aren't funny */
