@@ -1,6 +1,6 @@
 /* Keeps the whole game on the device, so that it opens in airplane mode. A version is always kept complete:
    never half of one and half of another. tools/build.mjs fills in the version and the list. */
-const NAME = 'hindsight-87a14779a6',
+const NAME = 'hindsight-d510487ccf',
   HOME = new URL('./', self.location).href,
   FILES = [
     'css/style.css',

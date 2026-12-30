@@ -187,8 +187,8 @@ export function slip(html, o = {}) {
   const y = o.keep ? $('.slip .in')?.scrollTop : 0;
   v.innerHTML = `<div class="veil" data-a="shut"></div><div class="slip ${o.cls || ''}" role="dialog" aria-modal="true" tabindex="-1"><button class="x" data-a="shut" aria-label="Close">×</button><div class="in">${html}</div></div>`;
   dress(v);
-  /* unfolded, it's a second page: one thing after another turns up there without sliding in each time */
-  if (o.keep || (fit.two && v.classList.contains('on'))) {
+  /* it slides in once. Whatever comes after it, an answer or another letter, turns up in the same place */
+  if (o.keep || v.classList.contains('on')) {
     v.classList.add('on');
     $('.slip .in').scrollTop = o.keep ? y : 0;
   } else {

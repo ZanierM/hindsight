@@ -82,6 +82,9 @@ const found = () => {
     : `<p class="empty">${T.q ? 'Nothing with that in it. Sheila has looked twice.' : { ask: 'Nobody wants anything. Enjoy it.', old: 'Nothing put away yet.' }[T.k] || 'Empty. It won’t last.'}</p>`;
 };
 act.trays = k => {
+  /* back from a letter: the pile's where he left it */
+  const y = typeof k === 'string' && TR.TN[k] ? 0 : T.y || 0;
+  T.y = 0;
   if (typeof k === 'string' && TR.TN[k]) {
     T.k = k;
     T.q = '';
@@ -100,11 +103,15 @@ act.trays = k => {
     {
       done: () => {
         from.trays = 0;
+        T.y = 0;
+        const y = $('#page').scrollTop;
         if (S.G && $('#page .desk')) act.tab('desk');
+        $('#page').scrollTop = y;
       }
     }
   );
   $('.folders [aria-pressed="true"]')?.scrollIntoView?.({ block: 'nearest', inline: 'center' });
+  if (y) $('.slip .in').scrollTop = y;
   $('#tq').oninput = e => {
     T.q = e.target.value;
     $('#tl').innerHTML = found();
@@ -126,6 +133,7 @@ act.tidy = () => {
   again(act.trays);
 };
 act.mailt = id => {
+  T.y = $('.slip .in')?.scrollTop || 0;
   from.trays = 1;
   act.mail(id);
 };
